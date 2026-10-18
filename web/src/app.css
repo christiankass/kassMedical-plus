@@ -1,0 +1,117 @@
+:root {
+  --bleu: #0b5cad;
+  --bleu-fonce: #08447f;
+  --vert: #0f8a6c;
+  --rouge: #b42318;
+  --fond: #f3f6fa;
+  --carte: #ffffff;
+  --texte: #1c2733;
+  --gris: #5b6b7c;
+  --bord: #dbe3ec;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.6rem; margin: 0 0 0.3rem; }
+h2 { font-size: 1.1rem; margin: 0 0 0.4rem; }
+a { color: var(--bleu); }
+
+.logo { font-weight: 700; font-size: 1.5rem; color: var(--bleu); text-decoration: none; }
+.logo span { color: var(--vert); }
+.centre { text-align: center; margin-top: 20vh; }
+.sous-titre { color: var(--gris); margin: 0 0 1.5rem; }
+.petit { font-size: 0.9rem; color: var(--gris); }
+
+.carte {
+  background: var(--carte);
+  border: 1px solid var(--bord);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+button {
+  font: inherit;
+  background: var(--bleu);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 0.65rem 1.2rem;
+  cursor: pointer;
+}
+button:hover { background: var(--bleu-fonce); }
+button:disabled { opacity: 0.6; cursor: default; }
+button.secondaire { background: transparent; color: var(--bleu); border: 1px solid var(--bord); }
+button.secondaire:hover { background: var(--fond); }
+
+label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.95rem; }
+input {
+  font: inherit;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+}
+input:focus { outline: 2px solid var(--bleu); border-color: transparent; }
+
+.alerte, .info { padding: 0.6rem 0.8rem; border-radius: 8px; margin: 0; }
+.alerte { background: #fdecea; color: var(--rouge); }
+.info { background: #e8f1fb; color: var(--bleu-fonce); }
+
+/* Connexion */
+.page-connexion { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+.connexion { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 1rem; }
+.connexion h1 { text-align: center; font-size: 2rem; }
+.connexion .clinique { text-align: center; margin: -0.8rem 0 0; color: var(--gris); }
+.demo { background: #fff8e6; border-radius: 8px; padding: 0.7rem 0.8rem; font-size: 0.9rem; }
+.demo p { margin: 0.3rem 0 0; }
+
+/* Cadre de l'application */
+.cadre { display: flex; min-height: 100vh; }
+.menu {
+  width: 250px;
+  flex-shrink: 0;
+  background: var(--carte);
+  border-right: 1px solid var(--bord);
+  padding: 1.2rem 0.8rem;
+}
+.menu .logo { display: block; padding: 0 0.6rem; }
+.menu .clinique { padding: 0 0.6rem; color: var(--gris); font-size: 0.9rem; margin: 0.2rem 0 1.2rem; }
+.menu nav { display: flex; flex-direction: column; gap: 2px; }
+.menu nav a { padding: 0.55rem 0.6rem; border-radius: 6px; text-decoration: none; color: var(--texte); }
+.menu nav a:hover { background: var(--fond); }
+.menu nav a.actif { background: #e8f1fb; color: var(--bleu-fonce); font-weight: 600; }
+
+.principal { flex: 1; min-width: 0; }
+.barre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.8rem 1.5rem;
+  background: var(--carte);
+  border-bottom: 1px solid var(--bord);
+}
+.barre .role { color: var(--gris); margin-left: 0.6rem; }
+main { padding: 1.5rem; }
+
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+.tuile { text-decoration: none; color: inherit; }
+.tuile:hover { border-color: var(--bleu); }
+.tuile p { color: var(--gris); margin: 0; }
+
+.bientot { color: var(--gris); }
+.refus { max-width: 520px; border-color: #f4c7c3; }
+.refus h1 { color: var(--rouge); }
+
+.tableau { padding: 0; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+th { background: var(--fond); }
+tr.refus td { color: var(--rouge); }
+
+@media (max-width: 720px) {
+  .cadre { flex-direction: column; }
+  .menu { width: auto; border-right: none; border-bottom: 1px solid var(--bord); }
+  .menu nav { flex-direction: row; flex-wrap: wrap; }
+}

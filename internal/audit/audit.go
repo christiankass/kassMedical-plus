@@ -1,0 +1,68 @@
+// Package audit tient le journal d'audit : qui a fait quoi, et quand.
+// Le journal est en ajout seul (la base refuse toute modification).
+package audit
+
+import (
+	"database/sql"
+	"log"
+	"time"
+)
+
+// Actions enregistrées.
+const (
+	Connexion      = "connexion"
+	EchecConnexion = "echec_connexion"
+	CompteBloque   = "compte_bloque"
+	Deconnexion    = "deconnexion"
+	SessionExpiree = "session_expiree"
+	OuverturePage  = "ouverture_page"
+	AccesRefuse    = "acces_refuse"
+	CreationCompte = "creation_compte"
+)
+
+// Entree est une ligne du journal.
+type Entree struct {
+	ID            int64  `json:"id"`
+	Horodatage    string `json:"horodatage"`
+	UtilisateurID *int64 `json:"utilisateurId,omitempty"`
+	Identifiant   string `json:"identifiant"`
+	Action        string `json:"action"`
+	Cible         string `json:"cible"`
+	Details       string `json:"details"`
+	AdresseIP     string `json:"adresseIp"`
+}
+
+// Enregistrer ajoute une entrée au journal. Un échec d'écriture est
+// signalé dans la console mais ne bloque pas l'utilisateur.
+func Enregistrer(db *sql.DB, e Entree) {
+	if e.Horodatage == "" {
+		e.Horodatage = time.Now().UTC().Format(time.RFC3339)
+	}
+	_, err := db.Exec(`INSERT INTO journal_audit
+		(horodatage, utilisateur_id, identifiant, action, cible, details, adresse_ip)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		e.Horodatage, e.UtilisateurID, e.Identifiant, e.Action, e.Cible, e.Details, e.AdresseIP)
+	if err != nil {
+		log.Printf("journal d'audit : %v", err)
+	}
+}
+
+// Derniers renvoie les n entrées les plus récentes.
+func Derniers(db *sql.DB, n int) ([]Entree, error) {
+	rows, err := db.Query(`SELECT id, horodatage, utilisateur_id, identifiant, action, cible, details, adresse_ip
+		FROM journal_audit ORDER BY id DESC LIMIT ?`, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	res := []Entree{}
+	for rows.Next() {
+		var e Entree
+		if err := rows.Scan(&e.ID, &e.Horodatage, &e.UtilisateurID, &e.Identifiant,
+			&e.Action, &e.Cible, &e.Details, &e.AdresseIP); err != nil {
+			return nil, err
+		}
+		res = append(res, e)
+	}
+	return res, rows.Err()
+}
