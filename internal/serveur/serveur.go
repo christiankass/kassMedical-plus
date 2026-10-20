@@ -55,6 +55,22 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
 	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
 
+	// Dossier patient (accueil et soignants ; la partie médicale est vérifiée en plus)
+	pat := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("patients", h)) }
+	mux.HandleFunc("GET /api/patients", pat(s.chercherPatients))
+	mux.HandleFunc("POST /api/patients", pat(s.creerPatient))
+	mux.HandleFunc("GET /api/patients/{id}", pat(s.lirePatient))
+	mux.HandleFunc("PUT /api/patients/{id}", pat(s.modifierPatient))
+	mux.HandleFunc("PUT /api/patients/{id}/actif", pat(s.activerPatient))
+	mux.HandleFunc("POST /api/patients/{id}/prise-en-charge", pat(s.changerPriseEnCharge))
+	mux.HandleFunc("PUT /api/patients/{id}/medical", pat(s.enregistrerMedical))
+	mux.HandleFunc("POST /api/patients/{id}/allergies", pat(s.ajouterAllergie))
+	mux.HandleFunc("PUT /api/patients/{id}/allergies/{aid}", pat(s.activerAllergie))
+	mux.HandleFunc("POST /api/patients/{id}/constantes", pat(s.ajouterConstantes))
+	mux.HandleFunc("POST /api/patients/{id}/documents", pat(s.ajouterDocument))
+	mux.HandleFunc("GET /api/patients/{id}/documents/{did}", pat(s.lireDocument))
+	mux.HandleFunc("PUT /api/patients/{id}/documents/{did}", pat(s.activerDocument))
+
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
 	mux.HandleFunc("POST /api/admin/connexion", s.connexionAdmin)

@@ -25,6 +25,15 @@ const (
 	ModificationParametres = "modification_parametres"
 	ModificationCompte     = "modification_compte"
 	ChangementMotDePasse   = "changement_mot_de_passe"
+
+	// Étape 3
+	CreationPatient      = "creation_patient"
+	ModificationPatient  = "modification_patient"
+	OuvertureDossier     = "ouverture_dossier"
+	ModificationMedicale = "modification_medicale"
+	AjoutConstantes      = "ajout_constantes"
+	AjoutDocument        = "ajout_document"
+	ConsultationDocument = "consultation_document"
 )
 
 // Entree est une ligne du journal.
