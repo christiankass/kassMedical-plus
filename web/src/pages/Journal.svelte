@@ -32,6 +32,12 @@
     rendez_vous: 'Rendez-vous',
     arrivee_patient: 'Arrivée d’un patient',
     modification_file: 'File d’attente',
+    ouverture_consultation: 'Consultation ouverte',
+    modification_consultation: 'Consultation modifiée',
+    demande_examen: 'Examen demandé',
+    demande_avis: 'Avis demandé',
+    reponse_avis: 'Avis donné',
+    cloture_consultation: 'Consultation clôturée',
   };
   const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque'];
 
