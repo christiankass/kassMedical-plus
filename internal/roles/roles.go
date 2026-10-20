@@ -30,6 +30,8 @@ var Libelles = map[Role]string{
 	Caissier:   "Caissier",
 	Directeur:  "Directeur de la clinique",
 	Patient:    "Patient",
+
+	Administrateur: "Administrateur kassMedical+",
 }
 
 // Personnel liste les rôles qu'un directeur peut donner à un compte de sa

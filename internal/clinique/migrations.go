@@ -1,10 +1,5 @@
 package clinique
 
-import (
-	"database/sql"
-	"fmt"
-)
-
 // migrations contient les évolutions successives du schéma d'une base de
 // clinique. On n'en modifie jamais une déjà publiée : on en ajoute une
 // nouvelle à la fin. PRAGMA user_version retient la dernière appliquée.
@@ -103,29 +98,4 @@ CREATE TABLE organismes (
 	cree_le              TEXT NOT NULL
 );
 `,
-}
-
-func migrer(db *sql.DB) error {
-	var version int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
-		return err
-	}
-	for i := version; i < len(migrations); i++ {
-		tx, err := db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(migrations[i]); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("migration %d : %w", i+1, err)
-		}
-		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-	}
-	return nil
 }
