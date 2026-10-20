@@ -59,7 +59,7 @@ code, .mono { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; 
 
 /* Marque */
 .marque { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--encre); font-weight: 700; font-size: 1.1rem; }
-.marque span { color: var(--soin); }
+.marque .plus { color: var(--soin); }
 .croix { width: 32px; height: 32px; border-radius: var(--r-md); background: var(--soin); display: grid; place-items: center; flex: none; }
 .croix svg { width: 18px; height: 18px; }
 

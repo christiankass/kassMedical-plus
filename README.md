@@ -12,9 +12,16 @@ Le périmètre du produit est décrit dans le [PRD](docs/PRD.md).
 2. Placez-le dans un dossier, par exemple `C:\kassMedical`, puis double-cliquez dessus.
 3. Une fenêtre noire s'ouvre (c'est le serveur : laissez-la ouverte), puis le navigateur affiche `http://localhost:8080`.
 
-Les données sont rangées dans le dossier `donnees` à côté de l'exécutable : un fichier `.db` par clinique.
+Les données sont rangées dans le dossier `donnees` à côté de l'exécutable : `plateforme.db` pour les comptes administrateurs kassMedical+, et un fichier `.db` par clinique dans `donnees\cliniques`.
 
-Au premier lancement, une **clinique de démonstration** est créée avec un compte par rôle (`directeur`, `medecin`, `infirmier`, `accueil`, `laborantin`, `pharmacien`, `caissier`), tous avec le mot de passe `demo2026`. Elle sera remplacée par la vraie création de clinique à l'étape 2.
+### Premier lancement
+
+1. La fenêtre noire affiche un **code d'installation** (par exemple `574-531`).
+2. Le navigateur demande ce code, puis crée le **compte administrateur kassMedical+**.
+3. Dans l'espace administrateur, **Nouvelle clinique** crée l'espace d'une clinique : nom, code, pays (la monnaie suit), logo et premier compte directeur.
+4. Le directeur se connecte avec le code de la clinique, puis ouvre **Paramètres de la clinique** : coordonnées, logo, services, salles, types de consultation et leurs prix, organismes conventionnés et comptes du personnel.
+
+L'espace administrateur est à l'adresse `http://localhost:8080/#/admin`. Il ne montre jamais les données des patients.
 
 Options : `kassmedical.exe -port 9000 -donnees D:\kassMedical\donnees -navigateur=false`.
 
@@ -36,10 +43,15 @@ Pendant le travail sur les écrans, `npm run dev` (dans `web/`) recharge la page
 | Dossier | Rôle |
 |---|---|
 | `cmd/kassmedical` | Point d'entrée : l'exécutable unique |
-| `internal/clinique` | Un fichier SQLite par clinique, et l'évolution de son schéma |
+| `internal/base` | Ouverture des fichiers SQLite et évolution de leur schéma (migrations) |
+| `internal/clinique` | Un fichier SQLite par clinique |
+| `internal/plateforme` | Base de kassMedical+ : comptes administrateurs, code d'installation |
+| `internal/parametres` | Paramétrage d'une clinique : coordonnées, logo, services, salles, tarifs, organismes |
+| `internal/pays` | Pays cibles et leurs monnaies |
 | `internal/auth` | Comptes, mots de passe, sessions, blocage après échecs |
 | `internal/roles` | Rôles et droits d'accès de chacun aux modules |
 | `internal/audit` | Journal d'audit (ajout seul, la base refuse modification et effacement) |
 | `internal/serveur` | API HTTP et service des écrans |
+| `internal/demo` | Clinique de démonstration utilisée par les tests |
 | `internal/web` | Écrans compilés intégrés à l'exécutable |
-| `web` | Code source des écrans (Svelte) |
+| `web` | Code source des écrans (Svelte), design décrit dans [docs/DESIGN.md](docs/DESIGN.md) |
