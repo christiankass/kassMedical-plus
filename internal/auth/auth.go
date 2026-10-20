@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,6 +45,16 @@ type Utilisateur struct {
 	Identifiant string     `json:"identifiant"`
 	NomComplet  string     `json:"nomComplet"`
 	Role        roles.Role `json:"role"`
+}
+
+var identifiantValide = regexp.MustCompile(`^[a-zA-Z0-9._-]{3,32}$`)
+
+// VerifierIdentifiant vérifie la forme d'un identifiant de connexion.
+func VerifierIdentifiant(identifiant string) error {
+	if !identifiantValide.MatchString(identifiant) {
+		return errors.New("l'identifiant doit faire de 3 à 32 caractères, sans espace ni accent (lettres, chiffres, point, tiret)")
+	}
+	return nil
 }
 
 // VerifierMotDePasse applique la règle de robustesse des mots de passe.

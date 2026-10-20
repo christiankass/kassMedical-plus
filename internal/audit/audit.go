@@ -18,6 +18,13 @@ const (
 	OuverturePage  = "ouverture_page"
 	AccesRefuse    = "acces_refuse"
 	CreationCompte = "creation_compte"
+
+	// Étape 2
+	Installation           = "installation"
+	CreationClinique       = "creation_clinique"
+	ModificationParametres = "modification_parametres"
+	ModificationCompte     = "modification_compte"
+	ChangementMotDePasse   = "changement_mot_de_passe"
 )
 
 // Entree est une ligne du journal.
