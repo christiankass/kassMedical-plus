@@ -15,6 +15,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
+	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
@@ -30,6 +31,11 @@ const NomCookie = "km_session"
 type Serveur struct {
 	Cliniques  *clinique.Registre
 	Plateforme *plateforme.Plateforme
+
+	// Mise à jour automatique (absente dans les tests).
+	MiseAJour  *miseajour.Gestionnaire
+	Exe        string           // chemin du programme en cours
+	Redemarrer func(numero int) // relance le serveur après installation
 }
 
 // Handler renvoie le routeur HTTP complet.
@@ -96,6 +102,12 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/consultations/{id}/avis", cons(s.demanderAvis))
 	mux.HandleFunc("POST /api/consultations/{id}/cloture", cons(s.cloturerConsultation))
 	mux.HandleFunc("POST /api/avis/{id}/reponse", cons(s.repondreAvis))
+
+	// Mise à jour du programme (directeur et administrateur kassMedical+)
+	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))
+	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("parametres", s.installerMiseAJour)))
+	mux.HandleFunc("GET /api/admin/mise-a-jour", s.administrateur(s.etatMiseAJour))
+	mux.HandleFunc("POST /api/admin/mise-a-jour/installation", s.administrateur(s.installerMiseAJour))
 
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
@@ -204,6 +216,8 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		// Installation est vrai tant que le compte administrateur
 		// kassMedical+ n'a pas été créé.
 		Installation bool `json:"installation"`
+		// Version est le numéro du programme (0 : version de test).
+		Version int `json:"version"`
 	}
 	installee, err := s.Plateforme.Installee()
 	if err != nil {
@@ -211,6 +225,9 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.Installation = !installee
+	if s.MiseAJour != nil {
+		rep.Version = s.MiseAJour.Actuelle
+	}
 	codes, err := s.Cliniques.Codes()
 	if err != nil {
 		erreurInterne(w, err)

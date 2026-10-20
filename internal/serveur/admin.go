@@ -28,7 +28,8 @@ const NomCookieAdmin = "km_admin"
 type cleAdmin struct{}
 
 func adminDe(r *http.Request) *auth.Utilisateur {
-	return r.Context().Value(cleAdmin{}).(*auth.Utilisateur)
+	u, _ := r.Context().Value(cleAdmin{}).(*auth.Utilisateur)
+	return u
 }
 
 // administrateur n'appelle suivant que pour une session administrateur valide.

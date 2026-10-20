@@ -114,6 +114,10 @@ export const api = {
     cloturer: (id, sortir) => appel('POST', `/api/consultations/${id}/cloture`, { sortir }),
   },
 
+  // Mise à jour du programme (directeur)
+  miseAJour: () => appel('GET', '/api/mise-a-jour'),
+  installerMiseAJour: () => appel('POST', '/api/mise-a-jour/installation', {}),
+
   // Espace administrateur kassMedical+
   installation: (d) => appel('POST', '/api/installation', d),
   admin: {
@@ -123,6 +127,8 @@ export const api = {
     cliniques: () => appel('GET', '/api/admin/cliniques'),
     creerClinique: (d) => appel('POST', '/api/admin/cliniques', d),
     journal: () => appel('GET', '/api/admin/journal'),
+    miseAJour: () => appel('GET', '/api/admin/mise-a-jour'),
+    installerMiseAJour: () => appel('POST', '/api/admin/mise-a-jour/installation', {}),
   },
 };
 
