@@ -6,15 +6,15 @@
 <style>
 /* Mise en page : colonne unique de planches empilées ; l'application = barre latérale fixe + zone de travail en grille stricte. */
 :root {
-  --fond: #F3F6F5;
+  --fond: #F8FBFA;
   --surface: #FFFFFF;
-  --surface-2: #E8EEEC;
-  --trait: #D3DEDB;
-  --encre: #10282B;
-  --encre-2: #4E6366;
-  --soin: #0B6E5F;
-  --soin-fort: #08584C;
-  --soin-pale: #DDEFEA;
+  --surface-2: #EEF4F2;
+  --trait: #DCE6E3;
+  --encre: #1A3135;
+  --encre-2: #56696C;
+  --soin: #0C8571;
+  --soin-fort: #0A6F5E;
+  --soin-pale: #E2F4EF;
   --sur-soin: #FFFFFF;
   --ocre: #A8661F;
   --ocre-pale: #F6E9D8;
@@ -30,24 +30,6 @@
   --f-texte: "Source Sans 3", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --f-donnee: "IBM Plex Mono", Consolas, "Courier New", monospace;
   --r-sm: 4px; --r-md: 8px; --r-lg: 12px;
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --fond: #0C1A1C; --surface: #132427; --surface-2: #1B3034; --trait: #2A4246;
-  --encre: #E4EEEC; --encre-2: #9DB3B1;
-  --soin: #3DBFA6; --soin-fort: #63D3BC; --soin-pale: #12362F; --sur-soin: #06201B;
-  --ocre: #E0A35A; --ocre-pale: #3A2A16;
-  --succes: #4CC27A; --succes-pale: #143222; --attention: #E9A23B; --attention-pale: #3A2A10;
-  --critique: #F0705F; --critique-pale: #3E1A16; --info: #6AA6E8; --info-pale: #15273D;
-  color-scheme: dark;
-} }
-:root[data-theme="dark"] {
-  --fond: #0C1A1C; --surface: #132427; --surface-2: #1B3034; --trait: #2A4246;
-  --encre: #E4EEEC; --encre-2: #9DB3B1;
-  --soin: #3DBFA6; --soin-fort: #63D3BC; --soin-pale: #12362F; --sur-soin: #06201B;
-  --ocre: #E0A35A; --ocre-pale: #3A2A16;
-  --succes: #4CC27A; --succes-pale: #143222; --attention: #E9A23B; --attention-pale: #3A2A10;
-  --critique: #F0705F; --critique-pale: #3E1A16; --info: #6AA6E8; --info-pale: #15273D;
-  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--fond); color: var(--encre); font-family: var(--f-texte); font-size: 16px; line-height: 1.5; }
@@ -127,7 +109,7 @@ section { display: grid; gap: 24px; }
 .ecran-barre { height: 28px; background: var(--surface-2); display: flex; gap: 6px; align-items: center; padding: 0 12px; }
 .ecran-barre i { width: 9px; height: 9px; border-radius: 50%; background: var(--trait); }
 .appli { display: grid; grid-template-columns: 220px 1fr; min-height: 560px; }
-.menu { background: var(--encre); color: var(--fond); padding: 18px 12px; display: grid; align-content: start; gap: 4px; }
+.menu { background: var(--surface); color: var(--encre); border-right: 1px solid var(--trait); padding: 18px 12px; display: grid; align-content: start; gap: 4px; }
 .menu .marque { padding: 0 8px 16px; font-weight: 700; }
 .menu .croix { width: 30px; height: 30px; }
 .menu .croix svg { width: 16px; height: 16px; }
@@ -164,7 +146,7 @@ table.file tr.urg td:first-child { box-shadow: inset 4px 0 0 var(--critique); }
 /* Maquettes mobile */
 .mobiles { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; }
 .mobile-col { display: grid; gap: 12px; justify-items: center; }
-.tel { width: 300px; max-width: 100%; border-radius: 36px; border: 10px solid var(--encre); background: var(--fond); overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; height: 600px; }
+.tel { width: 300px; max-width: 100%; border-radius: 36px; border: 10px solid var(--encre-2); background: var(--fond); overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; height: 600px; }
 .tel-statut { display: flex; justify-content: space-between; font-size: 12px; padding: 8px 18px 4px; font-weight: 600; }
 .tel-corps { padding: 8px 16px 16px; display: grid; gap: 14px; align-content: start; overflow: hidden; }
 .tel-corps h3 { font-size: 24px; }
@@ -207,10 +189,10 @@ table.file tr.urg td:first-child { box-shadow: inset 4px 0 0 var(--critique); }
   <header class="intro">
     <div class="marque">
       <div class="croix" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="var(--sur-soin)"/></svg></div>
-      <span class="etiquette">Système de design · proposition v1 · 20/10/2026</span>
+      <span class="etiquette">Système de design · proposition v2 · 20/10/2026</span>
     </div>
     <h1>kassMedical<span>+</span></h1>
-    <p class="phrase">Sérieux et rassurant, lisible sur un vieil écran de cabinet comme sur un téléphone, de jour comme pendant la garde de nuit.</p>
+    <p class="phrase">Sérieux et rassurant, lisible sur un vieil écran de cabinet comme sur un téléphone, clair et apaisant du matin au soir.</p>
   </header>
 
   <section>
@@ -250,11 +232,11 @@ table.file tr.urg td:first-child { box-shadow: inset 4px 0 0 var(--critique); }
       <p>Le vert identifie kassMedical+. L'ocre sert aux montants et aux jauges. Rouge, orange, bleu et vert foncé sont réservés aux états (urgence, attente, labo, terminé) et se lisent pareil dans tous les modules.</p>
     </div>
     <div class="nuancier">
-      <div class="pastille"><div class="c" style="background:var(--soin)"></div><div class="l"><b>Vert soin</b><span class="mono">#0B6E5F</span></div></div>
-      <div class="pastille"><div class="c" style="background:var(--soin-pale)"></div><div class="l"><b>Vert pâle</b><span class="mono">#DDEFEA</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--soin)"></div><div class="l"><b>Vert soin</b><span class="mono">#0C8571</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--soin-pale)"></div><div class="l"><b>Vert pâle</b><span class="mono">#E2F4EF</span></div></div>
       <div class="pastille"><div class="c" style="background:var(--ocre)"></div><div class="l"><b>Ocre</b><span class="mono">#A8661F</span></div></div>
-      <div class="pastille"><div class="c" style="background:var(--encre)"></div><div class="l"><b>Encre</b><span class="mono">#10282B</span></div></div>
-      <div class="pastille"><div class="c" style="background:var(--fond)"></div><div class="l"><b>Fond</b><span class="mono">#F3F6F5</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--encre)"></div><div class="l"><b>Encre</b><span class="mono">#1A3135</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--fond)"></div><div class="l"><b>Fond</b><span class="mono">#F8FBFA</span></div></div>
       <div class="pastille"><div class="c" style="background:var(--critique)"></div><div class="l"><b>Urgence</b><span class="mono">#B42318</span></div></div>
       <div class="pastille"><div class="c" style="background:var(--attention)"></div><div class="l"><b>Attente</b><span class="mono">#9A5B00</span></div></div>
       <div class="pastille"><div class="c" style="background:var(--info)"></div><div class="l"><b>Information</b><span class="mono">#2563A6</span></div></div>
@@ -306,7 +288,7 @@ table.file tr.urg td:first-child { box-shadow: inset 4px 0 0 var(--critique); }
     <div class="entete-section">
       <span class="etiquette">3 · Application sur ordinateur</span>
       <h2>La file d'attente du jour, vue par l'accueil</h2>
-      <p>Menu sombre à gauche, zone de travail claire. Les chiffres du jour en haut, la liste des patients en dessous. L'indicateur réseau en haut à droite rassure : la clinique continue de travailler sans internet.</p>
+      <p>Menu clair à gauche, zone de travail blanche. Les chiffres du jour en haut, la liste des patients en dessous. L'indicateur réseau en haut à droite rassure : la clinique continue de travailler sans internet.</p>
     </div>
     <div class="ecran">
       <div class="ecran-barre" aria-hidden="true"><i></i><i></i><i></i></div>
