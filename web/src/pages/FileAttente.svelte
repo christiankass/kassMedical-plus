@@ -116,6 +116,18 @@
   let termines = $derived(visibles.filter((p) => p.statut === 'sorti' || p.statut === 'parti').reverse());
   let rdvAttendus = $derived(rdvDuJour.filter((r) => filtreMedecin !== 'moi' || r.medecinId === refs.moiId));
 
+  // Le médecin passe directement à la consultation : elle met le patient
+  // « en consultation » dans la file.
+  async function consulter(p) {
+    message = erreur = '';
+    try {
+      const c = await api.consultations.commencer(p.patient.id, p.id);
+      location.hash = `#/module/consultations/${c.id}`;
+    } catch (e) {
+      if (!gerer(e)) erreur = e.message;
+    }
+  }
+
   const destination = (p) => [p.medecin, p.service, p.salle].filter(Boolean).join(' · ');
 </script>
 
@@ -192,7 +204,11 @@
           </form>
         {:else}
           <div class="rangee">
-            <button class="petit-bouton" onclick={() => agir(() => api.accueil.statutPassage(p.id, 'consultation'), `${p.patient.nomComplet} est appelé en consultation.`)}>Appeler</button>
+            {#if estMedecin}
+              <button class="petit-bouton" onclick={() => consulter(p)}>Appeler et consulter</button>
+            {:else}
+              <button class="petit-bouton" onclick={() => agir(() => api.accueil.statutPassage(p.id, 'consultation'), `${p.patient.nomComplet} est appelé en consultation.`)}>Appeler</button>
+            {/if}
             <button class="discret petit-bouton" onclick={() => (reorientation = { id: p.id, orientation: { medecinId: p.medecinId, serviceId: p.serviceId, salleId: p.salleId, typeConsultationId: p.typeConsultationId } })}>Réorienter</button>
             <button class="discret petit-bouton" onclick={() => agir(() => api.accueil.statutPassage(p.id, 'parti'), `${p.patient.nomComplet} est noté reparti sans être vu.`)}>Reparti</button>
           </div>
@@ -216,7 +232,10 @@
           <span class="attente" title="Appelé à {heure(p.appeleLe)}">{depuis(p.appeleLe, maintenant)}</span>
         </div>
         <div class="rangee">
-          <button class="petit-bouton" onclick={() => agir(() => api.accueil.statutPassage(p.id, 'sorti'), `${p.patient.nomComplet} est sorti.`)}>Sortie</button>
+          {#if estMedecin && (!p.medecinId || p.medecinId === refs.moiId)}
+            <button class="petit-bouton" onclick={() => consulter(p)}>Ouvrir la consultation</button>
+          {/if}
+          <button class="petit-bouton" class:secondaire={estMedecin} onclick={() => agir(() => api.accueil.statutPassage(p.id, 'sorti'), `${p.patient.nomComplet} est sorti.`)}>Sortie</button>
           <button class="discret petit-bouton" onclick={() => agir(() => api.accueil.statutPassage(p.id, 'attente'), `${p.patient.nomComplet} est remis en attente.`)}>Remettre en attente</button>
         </div>
       </article>

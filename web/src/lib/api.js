@@ -98,6 +98,22 @@ export const api = {
     statutRendezVous: (id, statut) => appel('PUT', `/api/accueil/rendez-vous/${id}/statut`, { statut }),
   },
 
+  // Consultations (médecins)
+  consultations: {
+    tableau: () => appel('GET', '/api/consultations'),
+    references: () => appel('GET', '/api/consultations/references'),
+    cim10: (q) => appel('GET', `/api/consultations/cim10?q=${encodeURIComponent(q)}`),
+    commencer: (patientId, passageId = null) => appel('POST', '/api/consultations', { patientId, passageId }),
+    lire: (id) => appel('GET', `/api/consultations/${id}`),
+    enregistrer: (id, sections) => appel('PUT', `/api/consultations/${id}`, sections),
+    diagnostics: (id, liste) => appel('PUT', `/api/consultations/${id}/diagnostics`, liste),
+    demanderExamen: (id, d) => appel('POST', `/api/consultations/${id}/examens`, d),
+    annulerExamen: (id, eid) => appel('POST', `/api/consultations/${id}/examens/${eid}/annulation`, {}),
+    demanderAvis: (id, medecinId, question) => appel('POST', `/api/consultations/${id}/avis`, { medecinId, question }),
+    repondreAvis: (avisId, reponse) => appel('POST', `/api/avis/${avisId}/reponse`, { reponse }),
+    cloturer: (id, sortir) => appel('POST', `/api/consultations/${id}/cloture`, { sortir }),
+  },
+
   // Espace administrateur kassMedical+
   installation: (d) => appel('POST', '/api/installation', d),
   admin: {

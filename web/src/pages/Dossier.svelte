@@ -66,6 +66,7 @@
           ...(d.droits.voitMedical
             ? [
                 { id: 'constantes', titre: 'Constantes' },
+                { id: 'consultations', titre: `Consultations${m?.consultations.length ? ` (${m.consultations.length})` : ''}` },
                 { id: 'medical', titre: 'Antécédents et allergies' },
                 { id: 'documents', titre: 'Documents' },
               ]
@@ -75,6 +76,18 @@
         ]
       : [],
   );
+
+  // ---------- Consultations ----------
+  // Seuls les médecins ouvrent une consultation ; l'infirmier voit la liste.
+  async function nouvelleConsultation() {
+    message = erreurAction = '';
+    try {
+      const c = await api.consultations.commencer(Number(id));
+      location.hash = `#/module/consultations/${c.id}`;
+    } catch (e) {
+      if (!gerer(e)) erreurAction = e.message;
+    }
+  }
 
   // ---------- Identité ----------
   let edition = $state(null);
@@ -403,6 +416,34 @@
           {/each}
         </ul>
       </section>
+    </div>
+  {/if}
+
+  <!-- ===== Consultations ===== -->
+  {#if onglet === 'consultations' && m}
+    {#if d.droits.modifieMedical && p.actif}
+      <div><button onclick={nouvelleConsultation}>Consulter ce patient</button></div>
+    {/if}
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Date</th><th>Médecin</th><th>Plainte</th><th>Diagnostic principal</th><th></th></tr></thead>
+        <tbody>
+          {#each m.consultations as c (c.id)}
+            <tr>
+              <td class="mono petit">{dateHeure(c.commenceLe)}</td>
+              <td>{c.medecin}</td>
+              <td>{c.plainte || '—'}</td>
+              <td>{#if c.code}<span class="mono code-cim">{c.code}</span>&nbsp;{/if}{c.diagnostic || '—'}</td>
+              <td class="actions">
+                {#if c.statut === 'ouverte'}<span class="puce info">En cours</span>{/if}
+                {#if d.droits.modifieMedical}<a class="petit" href="#/module/consultations/{c.id}">Ouvrir</a>{/if}
+              </td>
+            </tr>
+          {:else}
+            <tr><td colspan="5" class="vide">Aucune consultation pour l'instant.</td></tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
   {/if}
 

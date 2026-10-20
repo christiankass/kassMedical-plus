@@ -156,7 +156,7 @@ var cim10 = []Code{
 	{"I48", "Fibrillation auriculaire"},
 	{"I50", "Insuffisance cardiaque"},
 	{"I63", "Infarctus cérébral (AVC ischémique)"},
-	{"I64", "Accident vasculaire cérébral, non précisé"},
+	{"I64", "Accident vasculaire cérébral (AVC), non précisé"},
 	{"I83", "Varices des membres inférieurs"},
 	{"I84", "Hémorroïdes"},
 
@@ -330,6 +330,31 @@ var cim10 = []Code{
 	{"Z71.1", "Consultation sans anomalie constatée"},
 }
 
+// abreviations sont les sigles courants des médecins, remplacés par les
+// mots du libellé avant la recherche.
+var abreviations = map[string]string{
+	"hta":  "hypertension",
+	"ist":  "sexuellement transmissible",
+	"ivu":  "infection voies urinaires",
+	"itu":  "infection voies urinaires",
+	"iu":   "infection voies urinaires",
+	"ira":  "infection aigue voies respiratoires",
+	"gea":  "gastro-enterite",
+	"rgo":  "reflux",
+	"bpco": "bronchopneumopathie",
+	"dt2":  "diabete type 2",
+	"dt1":  "diabete type 1",
+	"sda":  "drepanocytose",
+	"cpn":  "grossesse normale",
+	"geu":  "extra-uterine",
+	"map":  "accouchement premature",
+	"rpm":  "rupture prematuree",
+	"hrp":  "hematome retroplacentaire",
+	"ic":   "insuffisance cardiaque",
+	"irc":  "maladie renale chronique",
+	"tb":   "tuberculose",
+}
+
 // ChercherCIM10 renvoie au plus max codes dont le code commence par q, ou
 // dont le libellé contient tous les mots de q (sans tenir compte des
 // accents). Les codes qui commencent par q viennent d'abord.
@@ -339,7 +364,11 @@ func ChercherCIM10(q string, max int) []Code {
 		return []Code{}
 	}
 	codeQ := strings.ToUpper(strings.ReplaceAll(q, " ", ""))
-	mots := strings.Fields(parametres.Cle(q))
+	cle := parametres.Cle(q)
+	if a, ok := abreviations[cle]; ok {
+		cle = a
+	}
+	mots := strings.Fields(cle)
 	type trouve struct {
 		c     Code
 		rang  int

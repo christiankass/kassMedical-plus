@@ -227,3 +227,16 @@ func TestClotureSansDiagnostic(t *testing.T) {
 		t.Fatal("patient inconnu accepté")
 	}
 }
+
+func TestAbreviations(t *testing.T) {
+	for q, code := range map[string]string{"HTA": "I10", "avc": "I63", "ivu": "N39.0", "dt2": "E11"} {
+		l := ChercherCIM10(q, 20)
+		trouve := false
+		for _, c := range l {
+			trouve = trouve || c.Code == code
+		}
+		if !trouve {
+			t.Errorf("%s : %s absent de %v", q, code, l)
+		}
+	}
+}
