@@ -35,8 +35,10 @@ var Numero = "0"
 // Depot est le dépôt GitHub public où sont publiées les versions.
 const Depot = "christiankass/kassmedical-versions"
 
-// ClePublique vérifie la signature des fiches de version.
-const ClePublique = "yStx9bbXH7+7Lx6tz0MZ50LyOhnrnUg05U2ApeIYTkE="
+// ClePublique vérifie la signature des fiches de version. Elle est créée
+// par le propriétaire avec la commande cle (cmd/cle) ; tant qu'elle est
+// vide, le programme ne se met pas à jour.
+const ClePublique = ""
 
 // Fiche décrit une version publiée.
 type Fiche struct {
@@ -87,7 +89,9 @@ func Nouveau() *Gestionnaire {
 }
 
 // Active dit si cette version peut se mettre à jour.
-func (g *Gestionnaire) Active() bool { return g.Actuelle > 0 }
+func (g *Gestionnaire) Active() bool {
+	return g.Actuelle > 0 && len(g.Cle) == ed25519.PublicKeySize
+}
 
 // Etat renvoie l'état actuel.
 func (g *Gestionnaire) Etat() Etat {
