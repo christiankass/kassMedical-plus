@@ -38,7 +38,7 @@ const Depot = "christiankass/kassmedical-versions"
 // ClePublique vérifie la signature des fiches de version. Elle est créée
 // par le propriétaire avec la commande cle (cmd/cle) ; tant qu'elle est
 // vide, le programme ne se met pas à jour.
-const ClePublique = ""
+const ClePublique = "0en7VyeMIGcmPkVjueiRuDuHkZX6ocKOr/IsEpLBR6I="
 
 // Fiche décrit une version publiée.
 type Fiche struct {
