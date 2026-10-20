@@ -1,0 +1,405 @@
+<title>Design kassMedical+</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Mise en page : colonne unique de planches empilées ; l'application = barre latérale fixe + zone de travail en grille stricte. */
+:root {
+  --fond: #F3F6F5;
+  --surface: #FFFFFF;
+  --surface-2: #E8EEEC;
+  --trait: #D3DEDB;
+  --encre: #10282B;
+  --encre-2: #4E6366;
+  --soin: #0B6E5F;
+  --soin-fort: #08584C;
+  --soin-pale: #DDEFEA;
+  --sur-soin: #FFFFFF;
+  --ocre: #A8661F;
+  --ocre-pale: #F6E9D8;
+  --succes: #1E7F3E;
+  --succes-pale: #E0F2E6;
+  --attention: #9A5B00;
+  --attention-pale: #FBEFD9;
+  --critique: #B42318;
+  --critique-pale: #FBE4E1;
+  --info: #2563A6;
+  --info-pale: #E1ECF8;
+  --f-titre: "Fraunces", Georgia, "Times New Roman", serif;
+  --f-texte: "Source Sans 3", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --f-donnee: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  --r-sm: 4px; --r-md: 8px; --r-lg: 12px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --fond: #0C1A1C; --surface: #132427; --surface-2: #1B3034; --trait: #2A4246;
+  --encre: #E4EEEC; --encre-2: #9DB3B1;
+  --soin: #3DBFA6; --soin-fort: #63D3BC; --soin-pale: #12362F; --sur-soin: #06201B;
+  --ocre: #E0A35A; --ocre-pale: #3A2A16;
+  --succes: #4CC27A; --succes-pale: #143222; --attention: #E9A23B; --attention-pale: #3A2A10;
+  --critique: #F0705F; --critique-pale: #3E1A16; --info: #6AA6E8; --info-pale: #15273D;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --fond: #0C1A1C; --surface: #132427; --surface-2: #1B3034; --trait: #2A4246;
+  --encre: #E4EEEC; --encre-2: #9DB3B1;
+  --soin: #3DBFA6; --soin-fort: #63D3BC; --soin-pale: #12362F; --sur-soin: #06201B;
+  --ocre: #E0A35A; --ocre-pale: #3A2A16;
+  --succes: #4CC27A; --succes-pale: #143222; --attention: #E9A23B; --attention-pale: #3A2A10;
+  --critique: #F0705F; --critique-pale: #3E1A16; --info: #6AA6E8; --info-pale: #15273D;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--fond); color: var(--encre); font-family: var(--f-texte); font-size: 16px; line-height: 1.5; }
+.page { max-width: 1180px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--f-titre); font-weight: 600; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+.mono { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
+.etiquette { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--encre-2); }
+section { display: grid; gap: 24px; }
+.entete-section { display: grid; gap: 6px; max-width: 68ch; }
+.entete-section h2 { font-size: 28px; }
+.entete-section p { color: var(--encre-2); }
+
+/* Intro */
+.intro { display: grid; gap: 16px; padding-bottom: 32px; border-bottom: 1px solid var(--trait); }
+.marque { display: flex; align-items: center; gap: 12px; }
+.croix { width: 40px; height: 40px; border-radius: var(--r-md); background: var(--soin); display: grid; place-items: center; flex: none; }
+.croix svg { width: 22px; height: 22px; }
+.intro h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1.05; letter-spacing: -.01em; }
+.intro h1 span { color: var(--soin); }
+.intro .phrase { font-size: 20px; max-width: 52ch; color: var(--encre-2); }
+
+/* Typographie */
+.specimens { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.specimen { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); padding: 24px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.specimen .grand { font-family: var(--f-titre); font-size: 44px; line-height: 1.1; }
+.specimen .texte { font-size: 17px; }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mini-table td { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.mini-table td:last-child { text-align: right; font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
+.echelle { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; color: var(--encre-2); }
+
+/* Palette */
+.nuancier { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pastille { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--trait); background: var(--surface); }
+.pastille .c { height: 64px; }
+.pastille .l { padding: 8px 10px; display: grid; font-size: 13px; }
+.pastille .l b { font-size: 14px; }
+.composants { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.bloc { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); padding: 20px; display: grid; gap: 14px; align-content: start; }
+.rangee { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { font: 600 15px/1 var(--f-texte); padding: 11px 18px; border-radius: var(--r-md); border: 1px solid transparent; cursor: pointer; min-height: 44px; }
+.btn:focus-visible, .champ input:focus-visible { outline: 3px solid var(--soin); outline-offset: 2px; }
+.btn-p { background: var(--soin); color: var(--sur-soin); }
+.btn-p:hover { background: var(--soin-fort); }
+.btn-s { background: var(--surface); color: var(--soin); border-color: var(--soin); }
+.btn-f { background: transparent; color: var(--encre-2); }
+.btn-f:hover { background: var(--surface-2); }
+.btn-d { background: var(--critique); color: var(--surface); }
+.champ { display: grid; gap: 6px; }
+.champ label { font-size: 14px; font-weight: 600; }
+.champ input { font: 16px var(--f-texte); padding: 10px 12px; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--surface); color: var(--encre); min-height: 44px; }
+.champ.focus input { border-color: var(--soin); box-shadow: 0 0 0 3px var(--soin-pale); }
+.champ.erreur input { border-color: var(--critique); }
+.champ .aide { font-size: 13px; color: var(--encre-2); }
+.champ.erreur .aide { color: var(--critique); }
+.alerte { padding: 10px 12px; border-radius: var(--r-md); font-size: 14px; display: grid; gap: 2px; border: 1px solid; }
+.alerte b { font-size: 14px; }
+.a-succes { background: var(--succes-pale); border-color: var(--succes); }
+.a-attention { background: var(--attention-pale); border-color: var(--attention); }
+.a-critique { background: var(--critique-pale); border-color: var(--critique); }
+.a-info { background: var(--info-pale); border-color: var(--info); }
+.puce { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 8px; border-radius: 999px; white-space: nowrap; }
+.puce::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.p-attente { background: var(--attention-pale); color: var(--attention); }
+.p-consult { background: var(--soin-pale); color: var(--soin); }
+.p-labo { background: var(--info-pale); color: var(--info); }
+.p-fini { background: var(--surface-2); color: var(--encre-2); }
+.p-urgence { background: var(--critique-pale); color: var(--critique); }
+.carte-patient { border: 1px solid var(--trait); border-radius: var(--r-md); padding: 14px; display: grid; gap: 8px; }
+.carte-patient h3 { font-size: 20px; }
+.carte-patient .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--encre-2); }
+.allergie { color: var(--critique); font-weight: 600; font-size: 14px; }
+
+/* Maquette écran ordinateur */
+.ecran { border: 1px solid var(--trait); border-radius: var(--r-lg); overflow: hidden; background: var(--fond); }
+.ecran-barre { height: 28px; background: var(--surface-2); display: flex; gap: 6px; align-items: center; padding: 0 12px; }
+.ecran-barre i { width: 9px; height: 9px; border-radius: 50%; background: var(--trait); }
+.appli { display: grid; grid-template-columns: 220px 1fr; min-height: 560px; }
+.menu { background: var(--encre); color: var(--fond); padding: 18px 12px; display: grid; align-content: start; gap: 4px; }
+.menu .marque { padding: 0 8px 16px; font-weight: 700; }
+.menu .croix { width: 30px; height: 30px; }
+.menu .croix svg { width: 16px; height: 16px; }
+.menu a { color: inherit; opacity: .78; text-decoration: none; padding: 9px 10px; border-radius: var(--r-md); font-size: 15px; display: flex; justify-content: space-between; }
+.menu a.actif { opacity: 1; background: var(--soin); color: var(--sur-soin); font-weight: 600; }
+.menu a .n { font-family: var(--f-donnee); font-size: 12px; }
+.menu .groupe { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .55; padding: 14px 10px 4px; }
+.travail { padding: 20px 24px; display: grid; gap: 20px; align-content: start; min-width: 0; }
+.haut { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.haut h2 { font-size: 26px; }
+.haut .sous { color: var(--encre-2); font-size: 14px; }
+.utilisateur { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--soin-pale); color: var(--soin); display: grid; place-items: center; font-weight: 700; }
+.reseau { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--succes); }
+.reseau::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.chiffre { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); padding: 14px 16px; display: grid; gap: 4px; }
+.chiffre .v { font-family: var(--f-titre); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.chiffre .v small { font-size: 18px; color: var(--encre-2); }
+.chiffre .d { font-size: 13px; color: var(--encre-2); }
+.jauge { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.jauge span { display: block; height: 100%; background: var(--ocre); }
+.tableau-boite { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); overflow-x: auto; }
+.tableau-titre { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--trait); gap: 12px; flex-wrap: wrap; }
+.tableau-titre h3 { font-family: var(--f-texte); font-size: 17px; font-weight: 700; }
+table.file { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px; }
+table.file th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--encre-2); font-weight: 600; padding: 10px 16px; background: var(--surface-2); }
+table.file td { padding: 11px 16px; border-top: 1px solid var(--trait); vertical-align: middle; }
+table.file td.num { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; font-size: 13px; }
+table.file .nom { font-weight: 600; }
+table.file .ta { color: var(--encre-2); font-family: var(--f-donnee); font-size: 13px; }
+table.file tr.urg td:first-child { box-shadow: inset 4px 0 0 var(--critique); }
+
+/* Maquettes mobile */
+.mobiles { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; }
+.mobile-col { display: grid; gap: 12px; justify-items: center; }
+.tel { width: 300px; max-width: 100%; border-radius: 36px; border: 10px solid var(--encre); background: var(--fond); overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; height: 600px; }
+.tel-statut { display: flex; justify-content: space-between; font-size: 12px; padding: 8px 18px 4px; font-weight: 600; }
+.tel-corps { padding: 8px 16px 16px; display: grid; gap: 14px; align-content: start; overflow: hidden; }
+.tel-corps h3 { font-size: 24px; }
+.tel-corps .bonjour { color: var(--encre-2); font-size: 14px; }
+.rdv { background: var(--soin); color: var(--sur-soin); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 8px; }
+.rdv .etiquette { color: inherit; opacity: .8; }
+.rdv .quand { font-family: var(--f-titre); font-size: 26px; line-height: 1.1; }
+.rdv .qui { font-size: 14px; opacity: .9; }
+.rdv .btn { background: var(--sur-soin); color: var(--soin); justify-self: start; }
+.v2 { font-size: 11px; font-weight: 700; background: var(--ocre-pale); color: var(--ocre); padding: 2px 6px; border-radius: var(--r-sm); margin-left: 6px; }
+.liste { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); }
+.liste .ligne { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--trait); font-size: 14px; }
+.liste .ligne:first-child { border-top: 0; }
+.liste .ligne b { display: block; font-size: 15px; }
+.liste .ligne span.s { color: var(--encre-2); font-size: 13px; }
+.jours { display: flex; gap: 4px; }
+.jours i { font-style: normal; font-size: 11px; width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; background: var(--surface-2); color: var(--encre-2); }
+.jours i.on { background: var(--soin-pale); color: var(--soin); font-weight: 700; }
+.creneau { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start; }
+.creneau .h { font-family: var(--f-donnee); font-size: 13px; color: var(--encre-2); padding-top: 10px; }
+.creneau .c { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); padding: 8px 12px; display: grid; gap: 4px; font-size: 14px; }
+.creneau .c.distance { border-style: dashed; border-color: var(--soin); }
+.creneau .c b { font-size: 15px; }
+.onglets { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--trait); background: var(--surface); }
+.onglets span { font-size: 11px; text-align: center; padding: 10px 0 12px; color: var(--encre-2); }
+.onglets span.on { color: var(--soin); font-weight: 700; }
+.legende { font-size: 14px; color: var(--encre-2); max-width: 300px; text-align: center; }
+
+@media (max-width: 860px) {
+  .appli { grid-template-columns: 1fr; }
+  .menu { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .menu .groupe, .menu .marque { grid-column: 1 / -1; }
+  .chiffres { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) { .btn, .menu a { transition: background-color .15s ease-out; } }
+</style>
+
+<div class="page">
+
+  <header class="intro">
+    <div class="marque">
+      <div class="croix" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="var(--sur-soin)"/></svg></div>
+      <span class="etiquette">Système de design · proposition v1 · 20/10/2026</span>
+    </div>
+    <h1>kassMedical<span>+</span></h1>
+    <p class="phrase">Sérieux et rassurant, lisible sur un vieil écran de cabinet comme sur un téléphone, de jour comme pendant la garde de nuit.</p>
+  </header>
+
+  <section>
+    <div class="entete-section">
+      <span class="etiquette">1 · Typographie</span>
+      <h2>Trois polices, trois rôles</h2>
+      <p>Une police à empattements pour les titres et le nom du patient, une police très lisible pour tout le reste, une police à chasse fixe pour les numéros et les chiffres.</p>
+    </div>
+    <div class="specimens">
+      <div class="specimen">
+        <span class="etiquette">Titres · Fraunces</span>
+        <div class="grand">Mbuyi Kalenga Joséphine</div>
+        <p class="texte" style="color:var(--encre-2)">Réservée aux titres de page et au nom du patient. Elle donne un ton humain au dossier.</p>
+      </div>
+      <div class="specimen">
+        <span class="etiquette">Texte · Source Sans 3</span>
+        <p class="texte">Patient(e) de 34 ans, vu(e) pour fièvre évoluant depuis 3 jours avec céphalées et frissons. Goutte épaisse demandée au laboratoire. Pas d'allergie connue. Revoir avec les résultats.</p>
+        <div class="echelle"><span style="font-size:12px">12</span><span style="font-size:14px">14</span><span style="font-size:16px">16</span><span style="font-size:20px">20</span><span style="font-size:24px">24</span><span style="font-size:32px">32</span><span style="font-size:44px">44</span></div>
+      </div>
+      <div class="specimen">
+        <span class="etiquette">Données · IBM Plex Mono</span>
+        <table class="mini-table">
+          <tr><td>N° dossier</td><td>KM-2026-00412</td></tr>
+          <tr><td>Tension artérielle</td><td>128/82 mmHg</td></tr>
+          <tr><td>Température</td><td>38,6 °C</td></tr>
+          <tr><td>Diagnostic CIM-10</td><td>B54</td></tr>
+          <tr><td>Consultation</td><td>15 000 FC</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="entete-section">
+      <span class="etiquette">2 · Couleurs et composants</span>
+      <h2>Un vert de soin, un ocre chaud, et des couleurs d'état qui ne mentent jamais</h2>
+      <p>Le vert identifie kassMedical+. L'ocre sert aux montants et aux jauges. Rouge, orange, bleu et vert foncé sont réservés aux états (urgence, attente, labo, terminé) et se lisent pareil dans tous les modules.</p>
+    </div>
+    <div class="nuancier">
+      <div class="pastille"><div class="c" style="background:var(--soin)"></div><div class="l"><b>Vert soin</b><span class="mono">#0B6E5F</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--soin-pale)"></div><div class="l"><b>Vert pâle</b><span class="mono">#DDEFEA</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--ocre)"></div><div class="l"><b>Ocre</b><span class="mono">#A8661F</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--encre)"></div><div class="l"><b>Encre</b><span class="mono">#10282B</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--fond)"></div><div class="l"><b>Fond</b><span class="mono">#F3F6F5</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--critique)"></div><div class="l"><b>Urgence</b><span class="mono">#B42318</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--attention)"></div><div class="l"><b>Attente</b><span class="mono">#9A5B00</span></div></div>
+      <div class="pastille"><div class="c" style="background:var(--info)"></div><div class="l"><b>Information</b><span class="mono">#2563A6</span></div></div>
+    </div>
+    <div class="composants">
+      <div class="bloc">
+        <span class="etiquette">Boutons</span>
+        <div class="rangee">
+          <button class="btn btn-p" id="b1">Enregistrer</button>
+          <button class="btn btn-s" id="b2">Imprimer le reçu</button>
+          <button class="btn btn-f" id="b3">Annuler</button>
+        </div>
+        <div class="rangee"><button class="btn btn-d" id="b4">Annuler la facture</button></div>
+        <span class="etiquette">États du patient</span>
+        <div class="rangee">
+          <span class="puce p-attente">En attente</span>
+          <span class="puce p-consult">En consultation</span>
+          <span class="puce p-labo">Au labo</span>
+          <span class="puce p-fini">Terminé</span>
+          <span class="puce p-urgence">Urgence</span>
+        </div>
+      </div>
+      <div class="bloc">
+        <span class="etiquette">Champs</span>
+        <div class="champ"><label for="c1">Post-nom</label><input id="c1" value="Kalenga"></div>
+        <div class="champ focus"><label for="c2">Téléphone</label><input id="c2" value="+243 81 000 0000"><span class="aide">Le patient recevra ses rappels de rendez-vous à ce numéro.</span></div>
+        <div class="champ erreur"><label for="c3">Date de naissance</label><input id="c3" value="31/02/1990"><span class="aide">Cette date n'existe pas. Vérifiez le jour et le mois.</span></div>
+      </div>
+      <div class="bloc">
+        <span class="etiquette">Messages</span>
+        <div class="alerte a-succes"><b>Paiement enregistré</b>Reçu n° 2026-0187 · 25 000 FC</div>
+        <div class="alerte a-attention"><b>Stock bas</b>Amoxicilline 500 mg : 3 boîtes restantes.</div>
+        <div class="alerte a-critique"><b>Allergie connue</b>Pénicilline. Vérifiez l'ordonnance avant de valider.</div>
+        <div class="alerte a-info"><b>Hors connexion</b>Tout est enregistré sur le serveur de la clinique. La copie vers le cloud reprendra au retour d'internet.</div>
+      </div>
+      <div class="bloc">
+        <span class="etiquette">Carte patient</span>
+        <div class="carte-patient">
+          <h3>Mbuyi Kalenga Joséphine</h3>
+          <div class="meta"><span class="mono">KM-2026-00412</span><span>34 ans</span><span>Groupe O+</span><span>Conventionné (entreprise)</span></div>
+          <span class="allergie">⚠ Allergie : pénicilline</span>
+          <div class="rangee"><span class="puce p-labo">Au labo</span><span style="font-size:13px;color:var(--encre-2)">depuis 09:40</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="entete-section">
+      <span class="etiquette">3 · Application sur ordinateur</span>
+      <h2>La file d'attente du jour, vue par l'accueil</h2>
+      <p>Menu sombre à gauche, zone de travail claire. Les chiffres du jour en haut, la liste des patients en dessous. L'indicateur réseau en haut à droite rassure : la clinique continue de travailler sans internet.</p>
+    </div>
+    <div class="ecran">
+      <div class="ecran-barre" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="appli">
+        <nav class="menu" aria-label="Menu de démonstration">
+          <div class="marque"><div class="croix" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="var(--sur-soin)"/></svg></div>kassMedical+</div>
+          <span class="groupe">Accueil</span>
+          <a href="#" class="actif">File d'attente <span class="n">8</span></a>
+          <a href="#">Patients</a>
+          <a href="#">Rendez-vous <span class="n">14</span></a>
+          <span class="groupe">Soins</span>
+          <a href="#">Consultations</a>
+          <a href="#">Laboratoire <span class="n">5</span></a>
+          <a href="#">Hospitalisation</a>
+          <span class="groupe">Gestion</span>
+          <a href="#">Pharmacie</a>
+          <a href="#">Caisse</a>
+        </nav>
+        <div class="travail">
+          <div class="haut">
+            <div><h2>File d'attente</h2><span class="sous">Lundi 20 octobre 2026 · Clinique Sainte-Grâce, Kinshasa</span></div>
+            <div class="utilisateur"><span class="reseau">Synchronisé 09:52</span><div class="avatar">AM</div><div><b>A. Mukendi</b><br><span style="color:var(--encre-2)">Accueil</span></div></div>
+          </div>
+          <div class="chiffres">
+            <div class="chiffre"><span class="etiquette">Patients du jour</span><span class="v">37</span><span class="d">+6 par rapport à lundi dernier</span></div>
+            <div class="chiffre"><span class="etiquette">En attente</span><span class="v">8</span><span class="d">Attente moyenne : 24 min</span></div>
+            <div class="chiffre"><span class="etiquette">Consultations faites</span><span class="v">21</span><span class="d">4 médecins présents</span></div>
+            <div class="chiffre"><span class="etiquette">Lits occupés</span><span class="v">18<small>/30</small></span><div class="jauge"><span style="width:60%"></span></div></div>
+          </div>
+          <div class="tableau-boite">
+            <div class="tableau-titre"><h3>Patients présents</h3><button class="btn btn-p" id="b5">Nouveau patient</button></div>
+            <table class="file">
+              <thead><tr><th>N° dossier</th><th>Patient</th><th>Motif</th><th>Arrivée</th><th>Constantes</th><th>Médecin</th><th>État</th></tr></thead>
+              <tbody>
+                <tr class="urg"><td class="num">KM-2026-00431</td><td class="nom">Nzuzi Mavungu Patrick</td><td>Douleur thoracique</td><td class="num">09:48</td><td class="ta">TA 165/98</td><td>Dr Ilunga</td><td><span class="puce p-urgence">Urgence</span></td></tr>
+                <tr><td class="num">KM-2026-00412</td><td class="nom">Mbuyi Kalenga Joséphine</td><td>Fièvre, céphalées</td><td class="num">08:55</td><td class="ta">T° 38,6</td><td>Dr Ilunga</td><td><span class="puce p-labo">Au labo</span></td></tr>
+                <tr><td class="num">KM-2026-00398</td><td class="nom">Tshibangu Ngalula Ruth</td><td>Consultation prénatale</td><td class="num">09:10</td><td class="ta">TA 118/76</td><td>Dr Kabeya</td><td><span class="puce p-consult">En consultation</span></td></tr>
+                <tr><td class="num">KM-2026-00427</td><td class="nom">Lukusa Mbaya Daniel</td><td>Contrôle tension</td><td class="num">09:22</td><td class="ta">TA 142/90</td><td>Dr Kabeya</td><td><span class="puce p-attente">En attente</span></td></tr>
+                <tr><td class="num">KM-2026-00433</td><td class="nom">Kasongo Ilunga Esther</td><td>Toux depuis 2 semaines</td><td class="num">09:35</td><td class="ta">T° 37,4</td><td>Dr Mwamba</td><td><span class="puce p-attente">En attente</span></td></tr>
+                <tr><td class="num">KM-2026-00377</td><td class="nom">Mpiana Lokwa Samuel</td><td>Pansement</td><td class="num">08:20</td><td class="ta">—</td><td>Inf. Kalala</td><td><span class="puce p-fini">Terminé</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="entete-section">
+      <span class="etiquette">4 · Application mobile</span>
+      <h2>Le même système dans la poche du patient et du médecin</h2>
+      <p>Mêmes couleurs, mêmes polices, mêmes états. Le patient voit son prochain rendez-vous et les jours de présence des médecins. Le médecin voit son planning de la journée. Le bouton de téléconsultation est dessiné dès maintenant mais arrive en V2, comme prévu dans le cahier des charges.</p>
+    </div>
+    <div class="mobiles">
+      <div class="mobile-col">
+        <div class="tel">
+          <div class="tel-statut"><span>10:02</span><span>4G ▮▮▮</span></div>
+          <div class="tel-corps">
+            <div><span class="bonjour">Bonjour,</span><h3>Joséphine</h3></div>
+            <div class="rdv">
+              <span class="etiquette">Prochain rendez-vous</span>
+              <span class="quand">Mardi 21 oct · 10:30</span>
+              <span class="qui">Dr Ilunga · Médecine générale<br>Résultats de la goutte épaisse</span>
+              <button class="btn" id="b6">Consulter à distance<span class="v2">V2</span></button>
+            </div>
+            <span class="etiquette">Jours de consultation</span>
+            <div class="liste">
+              <div class="ligne"><div><b>Dr Ilunga</b><span class="s">Généraliste · 08:00–14:00</span></div><div class="jours"><i class="on">L</i><i class="on">M</i><i>M</i><i class="on">J</i><i class="on">V</i></div></div>
+              <div class="ligne"><div><b>Dr Kabeya</b><span class="s">Gynécologie · 09:00–15:00</span></div><div class="jours"><i class="on">L</i><i>M</i><i class="on">M</i><i>J</i><i class="on">V</i></div></div>
+              <div class="ligne"><div><b>Dr Mwamba</b><span class="s">Pédiatrie · 08:00–12:00</span></div><div class="jours"><i>L</i><i class="on">M</i><i class="on">M</i><i class="on">J</i><i>V</i></div></div>
+            </div>
+          </div>
+          <div class="onglets"><span class="on">Accueil</span><span>Rendez-vous</span><span>Résultats</span><span>Factures</span></div>
+        </div>
+        <p class="legende">Patient : prochain rendez-vous et jours de présence des médecins.</p>
+      </div>
+      <div class="mobile-col">
+        <div class="tel">
+          <div class="tel-statut"><span>10:02</span><span>Wi-Fi clinique</span></div>
+          <div class="tel-corps">
+            <div><span class="bonjour">Mon planning · Mardi 21 oct</span><h3>Dr Ilunga</h3></div>
+            <div class="creneau"><span class="h">08:00</span><div class="c"><b>Lukusa Mbaya Daniel</b><span class="puce p-fini" style="justify-self:start">Terminé</span></div></div>
+            <div class="creneau"><span class="h">08:30</span><div class="c"><b>Kasongo Ilunga Esther</b><span class="puce p-consult" style="justify-self:start">En consultation</span></div></div>
+            <div class="creneau"><span class="h">10:30</span><div class="c distance"><b>Mbuyi Kalenga Joséphine</b><span style="font-size:13px;color:var(--soin)">À distance · résultats labo</span></div></div>
+            <div class="creneau"><span class="h">11:00</span><div class="c"><b>Créneau libre</b><span style="font-size:13px;color:var(--encre-2)">Ouvert aux rendez-vous en ligne</span></div></div>
+            <div class="creneau"><span class="h">11:30</span><div class="c"><b>Tshibangu Ngalula Ruth</b><span class="puce p-attente" style="justify-self:start">Confirmé</span></div></div>
+          </div>
+          <div class="onglets"><span class="on">Planning</span><span>Patients</span><span>Labo</span><span>Profil</span></div>
+        </div>
+        <p class="legende">Médecin : planning du jour. Bordure en pointillés = consultation à distance.</p>
+      </div>
+    </div>
+  </section>
+
+</div>
