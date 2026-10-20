@@ -3,8 +3,10 @@
   import { api } from '../lib/api.js';
   import Journal from './Journal.svelte';
   import Parametres from './Parametres.svelte';
+  import Patients from './Patients.svelte';
+  import Dossier from './Dossier.svelte';
 
-  let { id, moi, onSessionPerdue } = $props();
+  let { id, sous = '', moi, onSessionPerdue } = $props();
 
   let module = $state(null);
   let erreur = $state(null);
@@ -28,13 +30,21 @@
     {/if}
     <a href="#/">Retour à l'accueil</a>
   </div>
+{:else if module?.id === 'patients' && sous}
+  {#key sous}
+    <Dossier id={sous} {onSessionPerdue} />
+  {/key}
 {:else if module}
-  <div class="pile">
-    <h1>{module.titre}</h1>
-    <p class="sous-titre">{module.description}</p>
-  </div>
+  {#if module.id !== 'patients'}
+    <div class="pile">
+      <h1>{module.titre}</h1>
+      <p class="sous-titre">{module.description}</p>
+    </div>
+  {/if}
   {#if module.id === 'journal'}
     <Journal charger={api.journal} {onSessionPerdue} />
+  {:else if module.id === 'patients'}
+    <Patients {onSessionPerdue} />
   {:else if module.id === 'parametres'}
     <Parametres {moi} {onSessionPerdue} />
   {:else}

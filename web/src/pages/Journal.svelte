@@ -22,6 +22,13 @@
     modification_parametres: 'Paramètres modifiés',
     modification_compte: 'Compte modifié',
     changement_mot_de_passe: 'Nouveau mot de passe',
+    creation_patient: 'Nouveau patient',
+    modification_patient: 'Dossier modifié',
+    ouverture_dossier: 'Dossier ouvert',
+    modification_medicale: 'Partie médicale modifiée',
+    ajout_constantes: 'Constantes saisies',
+    ajout_document: 'Document joint',
+    consultation_document: 'Document consulté',
   };
   const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque'];
 

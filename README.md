@@ -47,6 +47,7 @@ Pendant le travail sur les écrans, `npm run dev` (dans `web/`) recharge la page
 | `internal/clinique` | Un fichier SQLite par clinique |
 | `internal/plateforme` | Base de kassMedical+ : comptes administrateurs, code d'installation |
 | `internal/parametres` | Paramétrage d'une clinique : coordonnées, logo, services, salles, tarifs, organismes |
+| `internal/patients` | Dossier patient : identité, recherche, doublons, prise en charge, antécédents, allergies, constantes, documents |
 | `internal/pays` | Pays cibles et leurs monnaies |
 | `internal/auth` | Comptes, mots de passe, sessions, blocage après échecs |
 | `internal/roles` | Rôles et droits d'accès de chacun aux modules |

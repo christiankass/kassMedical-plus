@@ -1,0 +1,548 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api, age, date, dateHeure, taille } from '../lib/api.js';
+  import FormulaireIdentite from '../lib/FormulaireIdentite.svelte';
+  import Courbe from '../lib/Courbe.svelte';
+
+  // Dossier d'un patient. L'accueil ne voit que l'identité et la prise en
+  // charge : le serveur ne lui envoie pas la partie médicale.
+  let { id, onSessionPerdue } = $props();
+
+  let d = $state(null);
+  let erreur = $state(null);
+  let onglet = $state('');
+  let message = $state('');
+  let erreurAction = $state('');
+  let envoi = $state(false);
+
+  onMount(charger);
+
+  async function charger() {
+    try {
+      d = await api.patients.lire(id);
+      if (!onglet) onglet = d.droits.saisitConstantes ? 'constantes' : 'identite';
+    } catch (e) {
+      if (!gerer(e)) erreur = e;
+    }
+  }
+
+  function gerer(e) {
+    if (e.statut === 401) {
+      onSessionPerdue(e.message);
+      return true;
+    }
+    return false;
+  }
+
+  // agir lance une action, affiche le message ou l'erreur, puis recharge.
+  async function agir(action, texte) {
+    message = erreurAction = '';
+    envoi = true;
+    try {
+      await action();
+      message = texte;
+      await charger();
+      return true;
+    } catch (e) {
+      if (!gerer(e)) erreurAction = e.message;
+      return false;
+    } finally {
+      envoi = false;
+    }
+  }
+
+  function changerOnglet(o) {
+    onglet = o;
+    message = erreurAction = '';
+  }
+
+  let p = $derived(d?.patient);
+  let m = $derived(d?.medical);
+  let pecActuelle = $derived(d?.prisesEnCharge[0]);
+  let allergiesActives = $derived(m?.allergies.filter((a) => a.actif) ?? []);
+  let onglets = $derived(
+    d
+      ? [
+          ...(d.droits.voitMedical
+            ? [
+                { id: 'constantes', titre: 'Constantes' },
+                { id: 'medical', titre: 'Antécédents et allergies' },
+                { id: 'documents', titre: 'Documents' },
+              ]
+            : []),
+          { id: 'identite', titre: 'Identité' },
+          { id: 'prise-en-charge', titre: 'Prise en charge' },
+        ]
+      : [],
+  );
+
+  // ---------- Identité ----------
+  let edition = $state(null);
+  function modifierIdentite() {
+    const { id: _i, numero: _n, actif: _a, creeLe: _c, creePar: _p, ...identite } = p;
+    edition = identite;
+  }
+  async function enregistrerIdentite(ev) {
+    ev.preventDefault();
+    if (await agir(() => api.patients.modifier(id, edition), 'Identité enregistrée.')) edition = null;
+  }
+  let confirmerDesactivation = $state(false);
+
+  // ---------- Prise en charge ----------
+  let pec = $state(null);
+  function ouvrirPec() {
+    pec = { organismeId: pecActuelle?.organismeId ?? null, matricule: pecActuelle?.matricule ?? '' };
+  }
+  async function enregistrerPec(ev) {
+    ev.preventDefault();
+    if (await agir(() => api.patients.priseEnCharge(id, pec.organismeId, pec.matricule), 'Prise en charge enregistrée.'))
+      pec = null;
+  }
+
+  // ---------- Antécédents ----------
+  let infos = $state(null);
+  $effect(() => {
+    if (m && !infos) infos = { ...m.infos };
+  });
+  async function enregistrerInfos(ev) {
+    ev.preventDefault();
+    await agir(() => api.patients.medical(id, infos), 'Antécédents enregistrés.');
+    infos = { ...m.infos };
+  }
+  const antecedents = [
+    { cle: 'antecedentsMedicaux', libelle: 'Antécédents médicaux', aide: 'Maladies connues : HTA, diabète, drépanocytose, VIH, tuberculose…' },
+    { cle: 'antecedentsChirurgicaux', libelle: 'Antécédents chirurgicaux', aide: 'Opérations, avec l\'année si possible.' },
+    { cle: 'antecedentsFamiliaux', libelle: 'Antécédents familiaux' },
+    { cle: 'antecedentsGyneco', libelle: 'Antécédents gynéco-obstétricaux', aide: 'Gestité, parité, grossesses, contraception…', femme: true },
+    { cle: 'modeDeVie', libelle: 'Mode de vie', aide: 'Tabac, alcool, activité…' },
+  ];
+
+  let allergie = $state(null);
+  const gravites = { legere: 'Légère', moderee: 'Modérée', severe: 'Sévère' };
+  async function ajouterAllergie(ev) {
+    ev.preventDefault();
+    if (await agir(() => api.patients.ajouterAllergie(id, allergie), 'Allergie notée.')) allergie = null;
+  }
+
+  // ---------- Constantes ----------
+  const champsConstantes = [
+    { cle: 'temperature', libelle: 'Température', unite: '°C', exemple: '37,2' },
+    { cle: 'tensionSystolique', libelle: 'Tension (haute)', unite: 'mmHg', exemple: '120' },
+    { cle: 'tensionDiastolique', libelle: 'Tension (basse)', unite: 'mmHg', exemple: '80' },
+    { cle: 'pouls', libelle: 'Pouls', unite: '/min', exemple: '72' },
+    { cle: 'frequenceResp', libelle: 'Fréquence respiratoire', unite: '/min', exemple: '16' },
+    { cle: 'spo2', libelle: 'SpO₂', unite: '%', exemple: '98' },
+    { cle: 'glycemie', libelle: 'Glycémie', unite: 'g/L', exemple: '0,95' },
+    { cle: 'poids', libelle: 'Poids', unite: 'kg', exemple: '68' },
+    { cle: 'taille', libelle: 'Taille', unite: 'cm', exemple: '165' },
+    { cle: 'perimetreCranien', libelle: 'Périmètre crânien', unite: 'cm', exemple: '' },
+    { cle: 'perimetreAbdominal', libelle: 'Périmètre abdominal', unite: 'cm', exemple: '' },
+  ];
+  const saisieVide = () => Object.fromEntries(champsConstantes.map((c) => [c.cle, '']));
+  let saisie = $state(saisieVide());
+  let erreurSaisie = $state('');
+
+  async function enregistrerConstantes(ev) {
+    ev.preventDefault();
+    erreurSaisie = '';
+    const valeurs = {};
+    for (const c of champsConstantes) {
+      const brut = String(saisie[c.cle]).trim().replace(',', '.');
+      if (brut === '') continue;
+      const n = Number(brut);
+      if (!Number.isFinite(n)) {
+        erreurSaisie = `${c.libelle} : écrivez seulement un nombre (par exemple ${c.exemple || '12'}).`;
+        return;
+      }
+      valeurs[c.cle] = n;
+    }
+    if (await agir(() => api.patients.constantes(id, valeurs), 'Constantes enregistrées.')) saisie = saisieVide();
+  }
+
+  let historique = $derived([...(m?.constantes ?? [])].reverse()); // la plus récente d'abord
+  let adulte = $derived(d && (d.age < 0 || d.age >= 18));
+  const fmt = (v) => (v == null ? '' : String(v).replace('.', ','));
+  const sens = { bas: '↓', haut: '↑' };
+
+  // ---------- Documents ----------
+  let fichier = $state(null);
+  let description = $state('');
+  let champFichier = $state();
+  async function envoyerDocument(ev) {
+    ev.preventDefault();
+    if (!fichier) return;
+    if (fichier.size > 5 * 1024 * 1024) {
+      erreurAction = 'Le fichier est trop lourd : 5 Mo au maximum.';
+      return;
+    }
+    if (await agir(() => api.patients.ajouterDocument(id, fichier, description), 'Document joint.')) {
+      fichier = null;
+      description = '';
+      champFichier.value = '';
+    }
+  }
+  let documentsVisibles = $derived(m?.documents ?? []);
+</script>
+
+{#if erreur}
+  <div class="carte refus">
+    <h1>{erreur.statut === 404 ? 'Dossier introuvable' : 'Erreur'}</h1>
+    <p>{erreur.message}</p>
+    <a href="#/module/patients">Retour à la liste des patients</a>
+  </div>
+{:else if d}
+  <a class="retour petit" href="#/module/patients">← Tous les patients</a>
+
+  <header class="bandeau-patient carte">
+    <div class="pile" style="gap:0.3rem">
+      <div class="rangee">
+        <h1>{d.nomComplet}</h1>
+        {#if !p.actif}<span class="puce inactif">Dossier désactivé</span>{/if}
+      </div>
+      <p class="infos-patient">
+        <span class="mono">{p.numero}</span>
+        <span>{p.sexe === 'F' ? 'Femme' : 'Homme'}, {age(d.age)}</span>
+        {#if p.dateNaissance}<span>Né{p.sexe === 'F' ? 'e' : ''} le {date(p.dateNaissance)}</span>{/if}
+        {#if p.telephone1}<span class="mono">{p.telephone1}</span>{/if}
+      </p>
+    </div>
+    <div class="pile" style="gap:0.4rem;justify-items:end">
+      {#if pecActuelle?.organismeId}
+        <span class="puce conventionne">{pecActuelle.organisme} · {pecActuelle.tauxPriseEnCharge} %</span>
+      {:else}
+        <span class="puce inactif">Privé</span>
+      {/if}
+      {#if m?.infos.groupeSanguin}<span class="puce groupe">Groupe {m.infos.groupeSanguin}</span>{/if}
+    </div>
+  </header>
+
+  {#if allergiesActives.length}
+    <div class="bandeau-allergies" role="alert">
+      <strong>Allergies :</strong>
+      {#each allergiesActives as a, i (a.id)}
+        <span class:severe={a.gravite === 'severe'}>{a.substance}{a.gravite === 'severe' ? ' (sévère)' : ''}</span>{i < allergiesActives.length - 1 ? ', ' : ''}
+      {/each}
+    </div>
+  {/if}
+
+  <div class="onglets" role="tablist">
+    {#each onglets as o (o.id)}
+      <button role="tab" aria-selected={onglet === o.id} class:actif={onglet === o.id} onclick={() => changerOnglet(o.id)}>{o.titre}</button>
+    {/each}
+  </div>
+
+  {#if message}<p class="succes" role="status">{message}</p>{/if}
+  {#if erreurAction}<p class="alerte" role="alert">{erreurAction}</p>{/if}
+
+  <!-- ===== Constantes ===== -->
+  {#if onglet === 'constantes' && m}
+    {#if d.droits.saisitConstantes}
+      <form class="panneau" onsubmit={enregistrerConstantes}>
+        <div class="entete">
+          <h2>Nouvelle prise de constantes</h2>
+          <span class="petit">Remplissez seulement ce qui a été mesuré. La date et l'heure sont ajoutées toutes seules.</span>
+        </div>
+        {#if erreurSaisie}<p class="alerte" role="alert">{erreurSaisie}</p>{/if}
+        <div class="grille-constantes">
+          {#each champsConstantes as c (c.cle)}
+            <label class="champ">
+              {c.libelle}
+              <span class="avec-unite">
+                <input id="cst-{c.cle}" inputmode="decimal" autocomplete="off" placeholder={c.exemple} bind:value={saisie[c.cle]} />
+                <span class="unite">{c.unite}</span>
+              </span>
+            </label>
+          {/each}
+        </div>
+        <div><button type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer les constantes'}</button></div>
+      </form>
+    {/if}
+
+    {#if historique.length}
+      {#if !adulte}
+        <p class="info">Patient de moins de 18 ans : la tension, le pouls, la respiration et l'IMC ne sont pas comparés aux normes de l'adulte.</p>
+      {/if}
+      <div class="grille-courbes">
+        <Courbe titre="Température" unite="°C" mesures={m.constantes} series={[{ cle: 'temperature', libelle: 'Température' }]} norme={{ bas: 36, haut: 38 }} />
+        <Courbe
+          titre="Tension artérielle"
+          unite="mmHg"
+          mesures={m.constantes}
+          series={[{ cle: 'tensionSystolique', libelle: 'Haute (systolique)' }, { cle: 'tensionDiastolique', libelle: 'Basse (diastolique)' }]}
+        />
+        <Courbe titre="Pouls" unite="/min" mesures={m.constantes} series={[{ cle: 'pouls', libelle: 'Pouls' }]} norme={adulte ? { bas: 60, haut: 100 } : null} />
+        <Courbe titre="SpO₂" unite="%" mesures={m.constantes} series={[{ cle: 'spo2', libelle: 'SpO₂' }]} norme={{ bas: 95, haut: 100 }} />
+        <Courbe titre="Glycémie" unite="g/L" mesures={m.constantes} series={[{ cle: 'glycemie', libelle: 'Glycémie' }]} norme={{ bas: 0.7, haut: 1.26 }} />
+        <Courbe titre="Poids" unite="kg" mesures={m.constantes} series={[{ cle: 'poids', libelle: 'Poids' }]} />
+      </div>
+
+      <h2>Toutes les prises</h2>
+      <div class="tableau">
+        <table class="table-constantes">
+          <thead>
+            <tr>
+              <th>Date</th><th class="nombre">T °C</th><th class="nombre">TA mmHg</th><th class="nombre">Pouls</th>
+              <th class="nombre">FR</th><th class="nombre">SpO₂</th><th class="nombre">Glyc. g/L</th><th class="nombre">Poids</th>
+              <th class="nombre">Taille</th><th class="nombre">IMC</th><th>Par</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each historique as c (c.id)}
+              {@const an = c.anomalies ?? {}}
+              {@const ta = an.tensionSystolique || an.tensionDiastolique}
+              <tr>
+                <td class="mono">{dateHeure(c.priseLe)}</td>
+                {#each ['temperature'] as k (k)}<td class="nombre {an[k] ?? ''}">{fmt(c[k])} {sens[an[k]] ?? ''}</td>{/each}
+                <td class="nombre {ta ?? ''}">
+                  {#if c.tensionSystolique != null}{fmt(c.tensionSystolique)}/{fmt(c.tensionDiastolique)} {sens[ta] ?? ''}{/if}
+                </td>
+                {#each ['pouls', 'frequenceResp', 'spo2', 'glycemie', 'poids', 'taille', 'imc'] as k (k)}
+                  <td class="nombre {an[k] ?? ''}">{fmt(c[k])} {sens[an[k]] ?? ''}</td>
+                {/each}
+                <td class="petit">{c.saisiPar}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <p class="petit">En rouge : hors des normes (↑ trop haut, ↓ trop bas). Survolez un point d'une courbe pour voir sa valeur.</p>
+    {:else}
+      <div class="carte vide">Aucune constante saisie pour ce patient.</div>
+    {/if}
+  {/if}
+
+  <!-- ===== Antécédents et allergies ===== -->
+  {#if onglet === 'medical' && m && infos}
+    <div class="deux-colonnes">
+      <form class="carte pile" onsubmit={enregistrerInfos}>
+        <div class="entete">
+          <h2>Antécédents</h2>
+          {#if m.infos.modifieLe}<span class="petit">Modifié le {dateHeure(m.infos.modifieLe)} par {m.infos.modifiePar}</span>{/if}
+        </div>
+        {#if !d.droits.modifieMedical}<p class="info">Seul un médecin peut modifier cette partie.</p>{/if}
+        <fieldset class="pile sans-cadre" disabled={!d.droits.modifieMedical}>
+          <div class="grille-champs">
+            <label class="champ">
+              Groupe sanguin
+              <select id="med-groupe" bind:value={infos.groupeSanguin}>
+                <option value="">Inconnu</option>
+                {#each d.listes.groupesSanguins as g (g)}<option value={g}>{g}</option>{/each}
+              </select>
+            </label>
+            <label class="champ">
+              Électrophorèse de l'hémoglobine
+              <select id="med-electro" bind:value={infos.electrophorese}>
+                <option value="">Inconnue</option>
+                {#each d.listes.electrophoreses as g (g)}<option value={g}>{g}</option>{/each}
+              </select>
+            </label>
+            <label class="champ">Médecin traitant <input id="med-traitant" bind:value={infos.medecinTraitant} /></label>
+          </div>
+          {#each antecedents.filter((a) => !a.femme || p.sexe === 'F') as a (a.cle)}
+            <label class="champ">
+              {a.libelle}
+              <textarea id="med-{a.cle}" rows="3" bind:value={infos[a.cle]}></textarea>
+              {#if a.aide}<span class="aide">{a.aide}</span>{/if}
+            </label>
+          {/each}
+          {#if d.droits.modifieMedical}<div><button type="submit" disabled={envoi}>Enregistrer les antécédents</button></div>{/if}
+        </fieldset>
+      </form>
+
+      <section class="carte pile">
+        <div class="entete">
+          <h2>Allergies</h2>
+          {#if d.droits.saisitConstantes && !allergie}
+            <button class="secondaire petit-bouton" onclick={() => (allergie = { substance: '', reaction: '', gravite: 'moderee' })}>Noter une allergie</button>
+          {/if}
+        </div>
+        {#if allergie}
+          <form class="pile" onsubmit={ajouterAllergie}>
+            <label class="champ">Substance ou médicament <input id="all-substance" bind:value={allergie.substance} required placeholder="Pénicilline, arachide, iode…" /></label>
+            <label class="champ">Réaction <input id="all-reaction" bind:value={allergie.reaction} placeholder="Urticaire, œdème, choc…" /></label>
+            <fieldset class="champ sans-cadre">
+              <legend>Gravité</legend>
+              <div class="rangee">
+                {#each Object.entries(gravites) as [v, l] (v)}
+                  <label class="case"><input type="radio" name="all-gravite" value={v} bind:group={allergie.gravite} /> {l}</label>
+                {/each}
+              </div>
+            </fieldset>
+            <div class="rangee">
+              <button type="submit" disabled={envoi}>Enregistrer</button>
+              <button type="button" class="discret" onclick={() => (allergie = null)}>Annuler</button>
+            </div>
+          </form>
+        {/if}
+        <ul class="liste-simple">
+          {#each m.allergies as a (a.id)}
+            <li class:inactive={!a.actif}>
+              <div>
+                <strong class:texte-critique={a.actif && a.gravite === 'severe'}>{a.substance}</strong>
+                <span class="puce gravite-{a.gravite}">{gravites[a.gravite]}</span>
+                {#if !a.actif}<span class="puce inactif">Retirée</span>{/if}
+              </div>
+              {#if a.reaction}<span class="petit">{a.reaction}</span>{/if}
+              <span class="petit">Notée le {date(a.creeLe)} par {a.creePar}</span>
+              {#if d.droits.saisitConstantes}
+                <div>
+                  <button class="discret petit-bouton" onclick={() => agir(() => api.patients.activerAllergie(id, a.id, !a.actif), a.actif ? 'Allergie retirée.' : 'Allergie rétablie.')}>
+                    {a.actif ? 'Retirer (notée par erreur)' : 'Rétablir'}
+                  </button>
+                </div>
+              {/if}
+            </li>
+          {:else}
+            <li class="petit">Aucune allergie connue.</li>
+          {/each}
+        </ul>
+      </section>
+    </div>
+  {/if}
+
+  <!-- ===== Documents ===== -->
+  {#if onglet === 'documents' && m}
+    <form class="panneau" onsubmit={envoyerDocument}>
+      <h2>Joindre un document</h2>
+      <div class="grille-champs">
+        <label class="champ">
+          Fichier
+          <input id="doc-fichier" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" bind:this={champFichier} onchange={(e) => (fichier = e.currentTarget.files[0] ?? null)} />
+          <span class="aide">PDF ou photo (PNG, JPEG, WebP), 5 Mo au maximum.</span>
+        </label>
+        <label class="champ">Description <input id="doc-description" bind:value={description} placeholder="Résultat d'échographie, lettre de référence…" /></label>
+      </div>
+      <div><button type="submit" disabled={!fichier || envoi}>{envoi ? 'Envoi…' : 'Joindre'}</button></div>
+    </form>
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Document</th><th>Description</th><th>Ajouté</th><th class="nombre">Taille</th><th></th></tr></thead>
+        <tbody>
+          {#each documentsVisibles as doc (doc.id)}
+            <tr class:inactive={!doc.actif}>
+              <td>
+                <a href="/api/patients/{id}/documents/{doc.id}" target="_blank" rel="noopener">{doc.nomFichier}</a>
+                {#if !doc.actif}<span class="puce inactif">Retiré</span>{/if}
+              </td>
+              <td>{doc.description || '—'}</td>
+              <td class="petit">{dateHeure(doc.creeLe)} · {doc.creePar}</td>
+              <td class="nombre">{taille(doc.taille)}</td>
+              <td class="actions">
+                <button class="discret petit-bouton" onclick={() => agir(() => api.patients.activerDocument(id, doc.id, !doc.actif), doc.actif ? 'Document retiré.' : 'Document rétabli.')}>
+                  {doc.actif ? 'Retirer' : 'Rétablir'}
+                </button>
+              </td>
+            </tr>
+          {:else}
+            <tr><td colspan="5" class="vide">Aucun document joint.</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+
+  <!-- ===== Identité ===== -->
+  {#if onglet === 'identite'}
+    {#if edition}
+      <form class="panneau" onsubmit={enregistrerIdentite}>
+        <h2>Modifier l'identité</h2>
+        <FormulaireIdentite bind:identite={edition} etatsCivils={d.listes.etatsCivils} prefixe="modif" ouvert />
+        <div class="rangee">
+          <button type="submit" disabled={envoi}>Enregistrer</button>
+          <button type="button" class="discret" onclick={() => (edition = null)}>Annuler</button>
+        </div>
+      </form>
+    {:else}
+      <section class="carte pile">
+        <div class="entete">
+          <h2>Identité</h2>
+          <button class="secondaire petit-bouton" onclick={modifierIdentite}>Modifier</button>
+        </div>
+        <dl class="fiche">
+          {#each [
+            ['Nom', p.nom], ['Post-nom', p.postNom], ['Prénom', p.prenom],
+            ['Date de naissance', p.dateNaissance ? date(p.dateNaissance) : ''], ['Lieu de naissance', p.lieuNaissance],
+            ['Nationalité', p.nationalite], ['État civil', p.etatCivil], ['Profession', p.profession],
+            ['Téléphones', [p.telephone1, p.telephone2, p.telephone3].filter(Boolean).join(' · ')], ['E-mail', p.email],
+            ['Adresse', [p.adresse, p.commune, p.ville].filter(Boolean).join(', ')],
+            ['Personne à prévenir', [p.contactNom, p.contactTelephone].filter(Boolean).join(' · ')], ['Numéro FOSA', p.numeroFosa],
+          ] as [libelle, valeur] (libelle)}
+            <div><dt class="etiquette">{libelle}</dt><dd>{valeur || '—'}</dd></div>
+          {/each}
+        </dl>
+        <p class="petit">Dossier ouvert le {dateHeure(p.creeLe)} par {p.creePar}.</p>
+      </section>
+      <section class="carte pile">
+        <h3>{p.actif ? 'Désactiver ce dossier' : 'Réactiver ce dossier'}</h3>
+        <p class="petit">
+          {p.actif
+            ? "Pour un doublon ou un dossier ouvert par erreur. Rien n'est effacé : le dossier est seulement caché des recherches."
+            : 'Le dossier réapparaîtra dans les recherches.'}
+        </p>
+        {#if p.actif && !confirmerDesactivation}
+          <div><button class="danger petit-bouton" onclick={() => (confirmerDesactivation = true)}>Désactiver…</button></div>
+        {:else if p.actif}
+          <div class="rangee">
+            <span>Vraiment désactiver le dossier {p.numero} ?</span>
+            <button class="danger petit-bouton" onclick={() => agir(() => api.patients.activer(id, false), 'Dossier désactivé.').then(() => (confirmerDesactivation = false))}>Oui, désactiver</button>
+            <button class="discret petit-bouton" onclick={() => (confirmerDesactivation = false)}>Non</button>
+          </div>
+        {:else}
+          <div><button class="secondaire petit-bouton" onclick={() => agir(() => api.patients.activer(id, true), 'Dossier réactivé.')}>Réactiver</button></div>
+        {/if}
+      </section>
+    {/if}
+  {/if}
+
+  <!-- ===== Prise en charge ===== -->
+  {#if onglet === 'prise-en-charge'}
+    <section class="carte pile">
+      <div class="entete">
+        <h2>Qui paie ?</h2>
+        {#if !pec}<button class="secondaire petit-bouton" onclick={ouvrirPec}>Changer</button>{/if}
+      </div>
+      {#if pec}
+        <form class="pile" onsubmit={enregistrerPec}>
+          <label class="champ">
+            Prise en charge
+            <select id="pec-organisme" bind:value={pec.organismeId}>
+              <option value={null}>Privé : le patient paie lui-même</option>
+              {#each d.organismes as o (o.id)}<option value={o.id}>{o.nom} ({o.tauxPriseEnCharge} %)</option>{/each}
+            </select>
+            {#if !d.organismes.length}<span class="aide">Aucun organisme conventionné : le directeur les ajoute dans les paramètres.</span>{/if}
+          </label>
+          {#if pec.organismeId}
+            <label class="champ">Matricule ou numéro d'adhérent <input id="pec-matricule" bind:value={pec.matricule} /></label>
+          {/if}
+          <div class="rangee">
+            <button type="submit" disabled={envoi}>Enregistrer</button>
+            <button type="button" class="discret" onclick={() => (pec = null)}>Annuler</button>
+          </div>
+        </form>
+      {:else if pecActuelle?.organismeId}
+        <p>
+          <strong>{pecActuelle.organisme}</strong> prend en charge <strong>{pecActuelle.tauxPriseEnCharge} %</strong> des soins ; le patient paie le reste.
+          {#if pecActuelle.matricule}Matricule <span class="mono">{pecActuelle.matricule}</span>.{/if}
+        </p>
+      {:else}
+        <p>Patient <strong>privé</strong> : il paie lui-même ses soins.</p>
+      {/if}
+    </section>
+    <h3>Historique</h3>
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Depuis le</th><th>Prise en charge</th><th>Matricule</th><th>Enregistré par</th></tr></thead>
+        <tbody>
+          {#each d.prisesEnCharge as h (h.id)}
+            <tr>
+              <td class="mono">{dateHeure(h.depuis)}</td>
+              <td>{h.organismeId ? `${h.organisme} (${h.tauxPriseEnCharge} %)` : 'Privé'}</td>
+              <td class="mono">{h.matricule || '—'}</td>
+              <td>{h.enregistrePar}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
+{/if}

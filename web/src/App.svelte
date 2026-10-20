@@ -14,11 +14,11 @@
   let message = $state('');
   let route = $state(lireRoute());
 
-  // Adresses : #/ (accueil), #/module/<id> et #/admin (espace administrateur).
+  // Adresses : #/ (accueil), #/module/<id>[/<sous-page>] et #/admin (espace administrateur).
   function lireRoute() {
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
     if (morceaux[0] === 'admin') return { page: 'admin' };
-    if (morceaux[0] === 'module' && morceaux[1]) return { page: 'module', id: morceaux[1] };
+    if (morceaux[0] === 'module' && morceaux[1]) return { page: 'module', id: morceaux[1], sous: morceaux[2] ?? '' };
     return { page: 'accueil' };
   }
 
@@ -107,7 +107,7 @@
       <main>
         {#if route.page === 'module'}
           {#key route.id}
-            <Module id={route.id} {moi} onSessionPerdue={sessionPerdue} />
+            <Module id={route.id} sous={route.sous} {moi} onSessionPerdue={sessionPerdue} />
           {/key}
         {:else}
           <Accueil {moi} />

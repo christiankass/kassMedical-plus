@@ -1,9 +1,10 @@
 // Appels à l'API du serveur kassMedical+.
 
 export class ErreurAPI extends Error {
-  constructor(statut, message) {
+  constructor(statut, message, donnees = {}) {
     super(message);
     this.statut = statut;
+    this.donnees = donnees; // tout le corps de la réponse (par ex. les doublons)
   }
 }
 
@@ -21,7 +22,7 @@ async function appel(methode, chemin, corps) {
   }
   if (rep.status === 204) return null;
   const donnees = await rep.json().catch(() => ({}));
-  if (!rep.ok) throw new ErreurAPI(rep.status, donnees.erreur || 'Erreur inattendue.');
+  if (!rep.ok) throw new ErreurAPI(rep.status, donnees.erreur || 'Erreur inattendue.', donnees);
   return donnees;
 }
 
@@ -46,6 +47,40 @@ export const api = {
   creerCompte: (c) => appel('POST', '/api/parametres/personnel', c),
   modifierCompte: (id, c) => appel('PUT', `/api/parametres/personnel/${id}`, c),
   motDePasse: (id, motDePasse) => appel('POST', `/api/parametres/personnel/${id}/mot-de-passe`, { motDePasse }),
+
+  // Dossier patient
+  patients: {
+    chercher: (q, inactifs = false) =>
+      appel('GET', `/api/patients?q=${encodeURIComponent(q)}${inactifs ? '&inactifs=1' : ''}`),
+    creer: (identite, forcer = false) => appel('POST', '/api/patients', { ...identite, forcer }),
+    lire: (id) => appel('GET', `/api/patients/${id}`),
+    modifier: (id, identite) => appel('PUT', `/api/patients/${id}`, identite),
+    activer: (id, actif) => appel('PUT', `/api/patients/${id}/actif`, { actif }),
+    priseEnCharge: (id, organismeId, matricule) =>
+      appel('POST', `/api/patients/${id}/prise-en-charge`, { organismeId, matricule }),
+    medical: (id, infos) => appel('PUT', `/api/patients/${id}/medical`, infos),
+    ajouterAllergie: (id, a) => appel('POST', `/api/patients/${id}/allergies`, a),
+    activerAllergie: (id, aid, actif) => appel('PUT', `/api/patients/${id}/allergies/${aid}`, { actif }),
+    constantes: (id, c) => appel('POST', `/api/patients/${id}/constantes`, c),
+    activerDocument: (id, did, actif) => appel('PUT', `/api/patients/${id}/documents/${did}`, { actif }),
+    // Le fichier part tel quel, avec son type : jamais comme un formulaire.
+    ajouterDocument: async (id, fichier, description) => {
+      const q = new URLSearchParams({ nom: fichier.name, description });
+      let rep;
+      try {
+        rep = await fetch(`/api/patients/${id}/documents?${q}`, {
+          method: 'POST',
+          headers: { 'Content-Type': fichier.type || 'application/octet-stream' },
+          body: fichier,
+        });
+      } catch {
+        throw new ErreurAPI(0, "Le serveur kassMedical+ ne répond pas. Vérifiez qu'il est bien démarré.");
+      }
+      const donnees = await rep.json().catch(() => ({}));
+      if (!rep.ok) throw new ErreurAPI(rep.status, donnees.erreur || 'Erreur inattendue.');
+      return donnees;
+    },
+  },
 
   // Espace administrateur kassMedical+
   installation: (d) => appel('POST', '/api/installation', d),
@@ -81,3 +116,14 @@ export const monnaieCourte = (m) => ({ CDF: 'FC', XAF: 'FCFA', XOF: 'FCFA', USD:
 
 export const initiales = (nom) =>
   nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join('');
+
+// Dates : « 12/04/1988 » et « 20/10/2026 14:05 », à l'heure de l'ordinateur.
+const formatDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' });
+const formatDateHeure = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+export const date = (d) => (d ? formatDate.format(new Date(d.length === 10 ? d + 'T00:00:00' : d)) : '—');
+export const dateHeure = (d) => (d ? formatDateHeure.format(new Date(d)) : '—');
+
+export const age = (a) => (a < 0 ? 'âge inconnu' : a === 0 ? 'moins d’un an' : a === 1 ? '1 an' : `${a} ans`);
+
+export const taille = (octets) =>
+  octets < 1024 * 1024 ? `${Math.max(1, Math.round(octets / 1024))} Ko` : `${(octets / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
