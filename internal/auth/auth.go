@@ -185,3 +185,71 @@ func empreinte(jeton string) string {
 }
 
 func maintenant() string { return time.Now().UTC().Format(time.RFC3339) }
+
+// Compte est un compte vu depuis la gestion du personnel.
+type Compte struct {
+	Utilisateur
+	Actif  bool   `json:"actif"`
+	CreeLe string `json:"creeLe"`
+}
+
+// Comptes renvoie tous les comptes, actifs d'abord, puis par nom.
+func Comptes(db *sql.DB) ([]Compte, error) {
+	rows, err := db.Query(`SELECT id, identifiant, nom_complet, role, actif, cree_le
+		FROM utilisateurs ORDER BY actif DESC, nom_complet COLLATE NOCASE`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	res := []Compte{}
+	for rows.Next() {
+		var c Compte
+		if err := rows.Scan(&c.ID, &c.Identifiant, &c.NomComplet, &c.Role, &c.Actif, &c.CreeLe); err != nil {
+			return nil, err
+		}
+		res = append(res, c)
+	}
+	return res, rows.Err()
+}
+
+// ModifierCompte change le nom, le rôle et l'état d'un compte. Un compte
+// désactivé perd aussitôt ses sessions ouvertes.
+func ModifierCompte(db *sql.DB, id int64, nomComplet string, role roles.Role, actif bool) error {
+	if !roles.Valide(role) {
+		return fmt.Errorf("rôle inconnu : %q", role)
+	}
+	res, err := db.Exec(`UPDATE utilisateurs SET nom_complet = ?, role = ?, actif = ? WHERE id = ?`,
+		nomComplet, string(role), actif, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	if !actif {
+		_, err = db.Exec(`DELETE FROM sessions WHERE utilisateur_id = ?`, id)
+	}
+	return err
+}
+
+// ChangerMotDePasse remplace le mot de passe d'un compte, le débloque et
+// ferme ses sessions ouvertes.
+func ChangerMotDePasse(db *sql.DB, id int64, mdp string) error {
+	if err := VerifierMotDePasse(mdp); err != nil {
+		return err
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(mdp), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	res, err := db.Exec(`UPDATE utilisateurs SET mot_de_passe_hash = ?, echecs_connexion = 0, bloque_jusqua = NULL
+		WHERE id = ?`, string(hash), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	_, err = db.Exec(`DELETE FROM sessions WHERE utilisateur_id = ?`, id)
+	return err
+}
