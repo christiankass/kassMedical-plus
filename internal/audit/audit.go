@@ -25,6 +25,7 @@ const (
 	ModificationParametres = "modification_parametres"
 	ModificationCompte     = "modification_compte"
 	ChangementMotDePasse   = "changement_mot_de_passe"
+	MiseAJour              = "mise_a_jour"
 
 	// Étape 3
 	CreationPatient      = "creation_patient"

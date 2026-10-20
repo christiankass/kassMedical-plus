@@ -7,6 +7,7 @@
   import EspaceAdmin from './pages/EspaceAdmin.svelte';
   import Accueil from './pages/Accueil.svelte';
   import Module from './pages/Module.svelte';
+  import MiseAJour from './lib/MiseAJour.svelte';
 
   let chargement = $state(true);
   let config = $state(null);
@@ -95,6 +96,7 @@
           <a class="lien" href="#/module/{m.id}" class:actif={route.page === 'module' && route.id === m.id}>{m.titre}</a>
         {/each}
       {/each}
+      {#if config?.version}<p class="version mono">Version n° {config.version}</p>{/if}
     </nav>
     <div class="principal">
       <header class="barre">
@@ -105,6 +107,9 @@
         <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
+        {#if moi.utilisateur.role === 'directeur'}
+          <MiseAJour charger={api.miseAJour} installer={api.installerMiseAJour} />
+        {/if}
         {#if route.page === 'module'}
           {#key route.id}
             <Module id={route.id} sous={route.sous} {moi} onSessionPerdue={sessionPerdue} />

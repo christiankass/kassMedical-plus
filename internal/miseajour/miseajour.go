@@ -77,6 +77,11 @@ func Nouveau() *Gestionnaire {
 		Cle:      ed25519.PublicKey(cle),
 		Client:   &http.Client{Timeout: 10 * time.Minute},
 	}
+	// Pour les essais : un autre serveur de publications. Les fiches
+	// restent vérifiées avec la même clé publique.
+	if base := os.Getenv("KM_MISE_A_JOUR_URL"); base != "" {
+		g.Base = base
+	}
 	g.etat.Actuelle = n
 	return g
 }

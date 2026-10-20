@@ -11,6 +11,11 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
+    env:
+      # Numéro de la version : il augmente à chaque exécution.
+      NUMERO: ${{ github.run_number }}
+      # La publication n'a lieu que si les deux secrets sont enregistrés.
+      AVEC_PUBLICATION: ${{ secrets.KM_CLE_SIGNATURE != '' && secrets.KM_VERSIONS_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,9 +42,26 @@ jobs:
           go test ./...
 
       - name: Exécutable Windows
-        run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o kassmedical.exe ./cmd/kassmedical
+        run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X github.com/christiankass/kassmedical-plus/internal/miseajour.Numero=$NUMERO" -o kassmedical.exe ./cmd/kassmedical
 
       - uses: actions/upload-artifact@v4
         with:
           name: kassmedical-windows
           path: kassmedical.exe
+
+      # Chaque fusion dans main publie une version signée sur le dépôt
+      # public christiankass/kassmedical-versions : les kassMedical+
+      # installés la trouvent et se mettent à jour tout seuls.
+      - name: Publier la version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.AVEC_PUBLICATION == 'true'
+        env:
+          KM_CLE_SIGNATURE: ${{ secrets.KM_CLE_SIGNATURE }}
+          GH_TOKEN: ${{ secrets.KM_VERSIONS_TOKEN }}
+        run: |
+          # Pour une fusion de PR, la 1re ligne du message est le titre de la PR.
+          NOTES="$(git log -1 --format=%b | head -n 1)"
+          [ -n "$NOTES" ] || NOTES="$(git log -1 --format=%s)"
+          go run ./cmd/publier -exe kassmedical.exe -numero "$NUMERO" -notes "$NOTES"
+          gh release create "n$NUMERO" kassmedical.exe derniere.json derniere.json.sig \
+            --repo christiankass/kassmedical-versions --latest \
+            --title "Version n° $NUMERO" --notes "$NOTES"

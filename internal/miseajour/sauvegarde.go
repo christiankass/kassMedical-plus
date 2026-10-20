@@ -62,6 +62,9 @@ func copier(de, vers string) error {
 // elaguer ne garde que les GarderSauvegardes sauvegardes les plus récentes.
 func elaguer(dossier string) error {
 	entrees, err := os.ReadDir(dossier)
+	if os.IsNotExist(err) {
+		return nil // rien à sauvegarder (première installation)
+	}
 	if err != nil {
 		return err
 	}

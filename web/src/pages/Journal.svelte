@@ -29,6 +29,7 @@
     ajout_constantes: 'Constantes saisies',
     ajout_document: 'Document joint',
     consultation_document: 'Document consulté',
+    mise_a_jour: 'Mise à jour du programme',
     rendez_vous: 'Rendez-vous',
     arrivee_patient: 'Arrivée d’un patient',
     modification_file: 'File d’attente',
