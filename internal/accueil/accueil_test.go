@@ -18,10 +18,10 @@ import (
 var neufHeures = time.Date(2026, 10, 20, 9, 0, 0, 0, time.Local)
 
 type clinique_ struct {
-	db                   *sql.DB
-	medecin, autre       int64
+	db                    *sql.DB
+	medecin, autre        int64
 	service, salle, type_ int64
-	josephine, pierre    int64
+	josephine, pierre     int64
 }
 
 func preparer(t *testing.T) clinique_ {

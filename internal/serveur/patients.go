@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/christiankass/kassmedical-plus/internal/accueil"
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
@@ -97,6 +98,11 @@ func (s *Serveur) lirePatient(w http.ResponseWriter, r *http.Request) {
 			organismes = append(organismes, o)
 		}
 	}
+	prochains, err := accueil.ProchainsRendezVous(db, id)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
 	droits := droitsDe(se.utilisateur.Role)
 	rep := map[string]any{
 		"patient":        p,
@@ -104,6 +110,7 @@ func (s *Serveur) lirePatient(w http.ResponseWriter, r *http.Request) {
 		"age":            p.Age(time.Now()),
 		"prisesEnCharge": pec,
 		"organismes":     organismes,
+		"rendezVous":     prochains,
 		"droits":         droits,
 		"listes": map[string]any{
 			"etatsCivils":     patients.EtatsCivils,
