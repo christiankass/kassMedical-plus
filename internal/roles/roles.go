@@ -14,6 +14,10 @@ const (
 	Caissier   Role = "caissier"
 	Directeur  Role = "directeur"
 	Patient    Role = "patient"
+
+	// Administrateur est l'administrateur kassMedical+. Son compte vit dans
+	// la base de la plateforme, jamais dans celle d'une clinique.
+	Administrateur Role = "administrateur"
 )
 
 // Libelles donne le nom affiché de chaque rôle.
@@ -26,6 +30,22 @@ var Libelles = map[Role]string{
 	Caissier:   "Caissier",
 	Directeur:  "Directeur de la clinique",
 	Patient:    "Patient",
+
+	Administrateur: "Administrateur kassMedical+",
+}
+
+// Personnel liste les rôles qu'un directeur peut donner à un compte de sa
+// clinique (ni patient, ni administrateur kassMedical+).
+var Personnel = []Role{Accueil, Infirmier, Medecin, Laborantin, Pharmacien, Caissier, Directeur}
+
+// EstPersonnel indique si r est un rôle du personnel d'une clinique.
+func EstPersonnel(r Role) bool {
+	for _, p := range Personnel {
+		if p == r {
+			return true
+		}
+	}
+	return false
 }
 
 // Valide indique si r est un rôle connu.
@@ -63,6 +83,8 @@ var Modules = []Module{
 	{ID: "hospitalisation", Titre: "Hospitalisation", Description: "Carte des lits, admissions, transferts et sorties.", Etape: 12,
 		roles: []Role{Medecin, Infirmier}},
 	{ID: "statistiques", Titre: "Tableau de bord", Description: "Chiffres clés de la clinique.", Etape: 15,
+		roles: []Role{Directeur}},
+	{ID: "parametres", Titre: "Paramètres de la clinique", Description: "Coordonnées, logo, services, salles, tarifs, organismes conventionnés et comptes du personnel.", Etape: 2,
 		roles: []Role{Directeur}},
 	{ID: "journal", Titre: "Journal d'audit", Description: "Qui a fait quoi, et quand.", Etape: 1,
 		roles: []Role{Directeur}},

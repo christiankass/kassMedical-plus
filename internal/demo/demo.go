@@ -1,7 +1,8 @@
 // Package demo crée une clinique de démonstration avec un compte par rôle.
 //
-// Provisoire : à l'étape 2, la création d'une vraie clinique et de ses
-// comptes remplacera cette démonstration.
+// Depuis l'étape 2, le serveur ne la crée plus tout seul : les vraies
+// cliniques sont créées par l'administrateur kassMedical+. Elle sert aux
+// tests automatiques.
 package demo
 
 import (
@@ -38,6 +39,9 @@ var Comptes = []struct {
 func Creer(r *clinique.Registre) error {
 	c, err := r.Creer(Code, Nom)
 	if err != nil {
+		return err
+	}
+	if _, err := c.DB.Exec(`UPDATE clinique SET pays = 'CD', monnaie = 'CDF', monnaie_secondaire = 'USD'`); err != nil {
 		return err
 	}
 	for _, compte := range Comptes {

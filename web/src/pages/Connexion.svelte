@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
+  import Marque from '../lib/Marque.svelte';
 
   let { message = '', onConnecte } = $props();
 
@@ -35,30 +36,34 @@
   }
 </script>
 
-<div class="page-connexion">
-  <form class="carte connexion" onsubmit={envoyer}>
-    <h1 class="logo">kassMedical<span>+</span></h1>
+<div class="page-seule">
+  <form class="carte boite" onsubmit={envoyer}>
+    <Marque />
     {#if config?.clinique}
-      <p class="clinique">{config.clinique.nom}</p>
+      {#if config.clinique.logo}
+        <img class="logo-clinique" src="/api/logo/{config.clinique.code}" alt="Logo de {config.clinique.nom}" />
+      {/if}
+      <p class="sous-titre">{config.clinique.nom}</p>
     {/if}
 
     {#if message}<p class="info">{message}</p>{/if}
-    {#if erreur}<p class="alerte">{erreur}</p>{/if}
+    {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
 
     {#if config && !config.clinique}
-      <label>
+      <label class="champ">
         Code de la clinique
-        <input bind:value={clinique} autocomplete="organization" required />
+        <input id="clinique" bind:value={clinique} autocomplete="organization" required />
+        <span class="aide">Donné par kassMedical+ à l'ouverture de votre clinique.</span>
       </label>
     {/if}
-    <label>
+    <label class="champ">
       Identifiant
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={identifiant} autocomplete="username" required autofocus />
+      <input id="identifiant" bind:value={identifiant} autocomplete="username" required autofocus />
     </label>
-    <label>
+    <label class="champ">
       Mot de passe
-      <input type="password" bind:value={motDePasse} autocomplete="current-password" required />
+      <input id="mot-de-passe" type="password" bind:value={motDePasse} autocomplete="current-password" required />
     </label>
     <button type="submit" disabled={envoi}>{envoi ? 'Connexion…' : 'Se connecter'}</button>
 
@@ -69,5 +74,6 @@
           Mot de passe : <code>demo2026</code></p>
       </div>
     {/if}
+    <p class="lien-bas"><a href="#/admin">Espace administrateur kassMedical+</a></p>
   </form>
 </div>

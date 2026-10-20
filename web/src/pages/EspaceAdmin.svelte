@@ -1,0 +1,255 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api, initiales, lireImage, monnaieCourte } from '../lib/api.js';
+  import Marque from '../lib/Marque.svelte';
+  import Journal from './Journal.svelte';
+
+  let chargement = $state(true);
+  let moi = $state(null);
+  let message = $state('');
+  let vue = $state('cliniques');
+
+  // Connexion
+  let identifiant = $state('');
+  let motDePasse = $state('');
+  let erreurConnexion = $state('');
+
+  // Cliniques
+  let cliniques = $state([]);
+  let pays = $state([]);
+  let erreur = $state('');
+  let formulaire = $state(null);
+  let creee = $state(null);
+  let envoi = $state(false);
+  let codeModifie = false;
+
+  onMount(async () => {
+    try {
+      moi = await api.admin.moi();
+      await charger();
+    } catch {
+      moi = null;
+    } finally {
+      chargement = false;
+    }
+  });
+
+  async function charger() {
+    [cliniques, pays] = await Promise.all([api.admin.cliniques(), api.pays()]);
+  }
+
+  function perdue(e) {
+    if (e.statut === 401) {
+      moi = null;
+      message = e.message;
+      return true;
+    }
+    return false;
+  }
+
+  async function connecter(ev) {
+    ev.preventDefault();
+    erreurConnexion = '';
+    try {
+      moi = await api.admin.connexion(identifiant, motDePasse);
+      message = '';
+      await charger();
+    } catch (e) {
+      erreurConnexion = e.message;
+      motDePasse = '';
+    }
+  }
+
+  async function deconnecter() {
+    try {
+      await api.admin.deconnexion();
+    } catch {}
+    moi = null;
+    message = 'Vous êtes déconnecté.';
+  }
+
+  function nouvelle() {
+    creee = null;
+    erreur = '';
+    codeModifie = false;
+    formulaire = { nom: '', code: '', pays: 'CD', logo: '', directeur: { nomComplet: '', identifiant: 'directeur', motDePasse: '' } };
+  }
+
+  // Le code est proposé à partir du nom tant que l'administrateur ne l'a
+  // pas modifié lui-même : « Clinique Sainte-Grâce » donne « sainte-grace ».
+  function proposerCode() {
+    if (codeModifie) return;
+    formulaire.code = formulaire.nom
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/^(clinique|centre|hopital|polyclinique)\s+(de\s+la\s+|du\s+|de\s+|des\s+)?/, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+  }
+
+  async function choisirLogo(ev) {
+    erreur = '';
+    const fichier = ev.currentTarget.files[0];
+    if (!fichier) return;
+    try {
+      formulaire.logo = await lireImage(fichier);
+    } catch (e) {
+      erreur = e.message;
+      ev.currentTarget.value = '';
+    }
+  }
+
+  async function creer(ev) {
+    ev.preventDefault();
+    erreur = '';
+    envoi = true;
+    try {
+      const c = await api.admin.creerClinique(formulaire);
+      creee = { ...c, identifiant: formulaire.directeur.identifiant };
+      formulaire = null;
+      await charger();
+    } catch (e) {
+      if (!perdue(e)) erreur = e.message;
+    } finally {
+      envoi = false;
+    }
+  }
+</script>
+
+{#if chargement}
+  <p class="centre">Chargement…</p>
+{:else if !moi}
+  <div class="page-seule">
+    <form class="carte boite" onsubmit={connecter}>
+      <Marque href="#/admin" />
+      <h1>Espace administrateur</h1>
+      <p class="sous-titre">Réservé à l'équipe kassMedical+.</p>
+      {#if message}<p class="info">{message}</p>{/if}
+      {#if erreurConnexion}<p class="alerte" role="alert">{erreurConnexion}</p>{/if}
+      <label class="champ">
+        Identifiant
+        <!-- svelte-ignore a11y_autofocus -->
+        <input id="admin-identifiant" bind:value={identifiant} autocomplete="username" required autofocus />
+      </label>
+      <label class="champ">
+        Mot de passe
+        <input id="admin-mdp" type="password" bind:value={motDePasse} autocomplete="current-password" required />
+      </label>
+      <button type="submit">Se connecter</button>
+      <p class="lien-bas"><a href="#/">Retour à la connexion des cliniques</a></p>
+    </form>
+  </div>
+{:else}
+  <div class="cadre">
+    <nav class="menu" aria-label="Menu administrateur">
+      <Marque href="#/admin" />
+      <p class="clinique">Administration</p>
+      <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}>Cliniques clientes</a>
+      <a class="lien" href="#/admin" class:actif={vue === 'journal'} onclick={() => (vue = 'journal')}>Journal</a>
+    </nav>
+    <div class="principal">
+      <header class="barre">
+        <div class="qui">
+          <span class="avatar" aria-hidden="true">{initiales(moi.utilisateur.nomComplet)}</span>
+          <div><strong>{moi.utilisateur.nomComplet}</strong><span class="role">Administrateur kassMedical+</span></div>
+        </div>
+        <button class="discret" onclick={deconnecter}>Se déconnecter</button>
+      </header>
+      <main>
+        {#if vue === 'journal'}
+          <div class="pile">
+            <h1>Journal de la plateforme</h1>
+            <p class="sous-titre">Connexions des administrateurs et créations de cliniques.</p>
+          </div>
+          <Journal charger={api.admin.journal} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
+        {:else}
+          <div class="entete">
+            <div class="pile">
+              <h1>Cliniques clientes</h1>
+              <p class="sous-titre">Vous voyez les informations générales des cliniques, jamais les dossiers des patients.</p>
+            </div>
+            {#if !formulaire}<button onclick={nouvelle}>Nouvelle clinique</button>{/if}
+          </div>
+
+          {#if creee}
+            <div class="succes" role="status">
+              <strong>{creee.nom} est créée.</strong> Donnez au directeur ces informations pour sa première connexion :
+              code de la clinique <code>{creee.code}</code>, identifiant <code>{creee.identifiant}</code>, et le mot de
+              passe que vous avez choisi. Il pourra ensuite paramétrer sa clinique.
+            </div>
+          {/if}
+
+          {#if formulaire}
+            <form class="panneau" onsubmit={creer}>
+              <h2>Nouvelle clinique</h2>
+              {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
+              <div class="grille-champs">
+                <label class="champ">
+                  Nom de la clinique
+                  <input id="c-nom" bind:value={formulaire.nom} oninput={proposerCode} required />
+                </label>
+                <label class="champ">
+                  Code de la clinique
+                  <input id="c-code" class="mono" bind:value={formulaire.code} oninput={() => (codeModifie = true)} required />
+                  <span class="aide">Le personnel le tape pour se connecter. Minuscules, chiffres et tirets.</span>
+                </label>
+                <label class="champ">
+                  Pays
+                  <select id="c-pays" bind:value={formulaire.pays}>
+                    {#each pays as p (p.code)}
+                      <option value={p.code}>
+                        {p.nom} ({monnaieCourte(p.monnaie)}{p.monnaieSecondaire ? ` et ${monnaieCourte(p.monnaieSecondaire)}` : ''})
+                      </option>
+                    {/each}
+                  </select>
+                </label>
+                <label class="champ">
+                  Logo (facultatif)
+                  <input id="c-logo" type="file" accept="image/png,image/jpeg,image/webp" onchange={choisirLogo} />
+                  <span class="aide">PNG, JPEG ou WebP, 300 Ko au maximum.</span>
+                </label>
+              </div>
+              <span class="etiquette">Premier compte : le directeur</span>
+              <div class="grille-champs">
+                <label class="champ">Nom complet <input id="d-nom" bind:value={formulaire.directeur.nomComplet} required /></label>
+                <label class="champ">Identifiant <input id="d-identifiant" bind:value={formulaire.directeur.identifiant} required /></label>
+                <label class="champ">
+                  Mot de passe provisoire
+                  <input id="d-mdp" type="text" bind:value={formulaire.directeur.motDePasse} autocomplete="off" required />
+                  <span class="aide">8 caractères au moins, dont un chiffre.</span>
+                </label>
+              </div>
+              <div class="rangee">
+                <button type="submit" disabled={envoi}>{envoi ? 'Création…' : 'Créer la clinique'}</button>
+                <button type="button" class="discret" onclick={() => (formulaire = null)}>Annuler</button>
+              </div>
+            </form>
+          {/if}
+
+          <div class="tableau">
+            <table>
+              <thead>
+                <tr><th>Clinique</th><th>Code</th><th>Pays</th><th>Monnaie</th><th class="nombre">Comptes actifs</th></tr>
+              </thead>
+              <tbody>
+                {#each cliniques as c (c.code)}
+                  <tr>
+                    <td><strong>{c.nom}</strong></td>
+                    <td class="mono">{c.code}</td>
+                    <td>{c.nomPays || '—'}</td>
+                    <td>{monnaieCourte(c.monnaie)}{c.monnaieSecondaire ? ` + ${monnaieCourte(c.monnaieSecondaire)}` : ''}</td>
+                    <td class="nombre">{c.comptes}</td>
+                  </tr>
+                {:else}
+                  <tr><td colspan="5" class="vide">Aucune clinique pour l'instant. Cliquez sur « Nouvelle clinique » pour créer la première.</td></tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </main>
+    </div>
+  </div>
+{/if}

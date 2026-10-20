@@ -12,6 +12,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/demo"
+	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
 
@@ -25,7 +26,12 @@ func preparer(t *testing.T) (*httptest.Server, *clinique.Registre) {
 	if err := demo.Creer(reg); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&Serveur{Cliniques: reg}).Handler())
+	plat, err := plateforme.Ouvrir(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(plat.Fermer)
+	srv := httptest.NewServer((&Serveur{Cliniques: reg, Plateforme: plat}).Handler())
 	t.Cleanup(srv.Close)
 	return srv, reg
 }

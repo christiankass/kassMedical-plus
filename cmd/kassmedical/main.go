@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
-	"github.com/christiankass/kassmedical-plus/internal/demo"
+	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/serveur"
 )
 
@@ -41,26 +41,30 @@ func main() {
 	}
 	defer registre.Fermer()
 
-	codes, err := registre.Codes()
+	plat, err := plateforme.Ouvrir(*donnees)
 	if err != nil {
 		arreter(err)
 	}
-	if len(codes) == 0 {
-		// Provisoire jusqu'à l'étape 2 (création d'une vraie clinique).
-		if err := demo.Creer(registre); err != nil {
-			arreter(err)
-		}
-		fmt.Println("Clinique de démonstration créée. Comptes (mot de passe « " + demo.MotDePasse + " ») :")
-		for _, c := range demo.Comptes {
-			fmt.Printf("  - %s\n", c.Identifiant)
-		}
+	defer plat.Fermer()
+	plat.Annoncer = func(code string) {
+		fmt.Println()
+		fmt.Println("==================================================")
+		fmt.Println("  Première installation de kassMedical+")
+		fmt.Println("  Code d'installation : " + code)
+		fmt.Println("  Il vous sera demandé dans le navigateur pour")
+		fmt.Println("  créer le compte administrateur kassMedical+.")
+		fmt.Println("==================================================")
+		fmt.Println()
+	}
+	if err := plat.PreparerInstallation(); err != nil {
+		arreter(err)
 	}
 
 	adresse := fmt.Sprintf(":%d", *port)
 	url := fmt.Sprintf("http://localhost:%d", *port)
 	srv := &http.Server{
 		Addr:              adresse,
-		Handler:           (&serveur.Serveur{Cliniques: registre}).Handler(),
+		Handler:           (&serveur.Serveur{Cliniques: registre, Plateforme: plat}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")

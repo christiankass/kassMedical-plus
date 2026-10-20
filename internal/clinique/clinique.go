@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"github.com/christiankass/kassmedical-plus/internal/base"
 )
 
 // codeValide limite les codes de clinique à des caractères sûrs pour un
@@ -114,17 +114,32 @@ func (r *Registre) Creer(code, nom string) (*Clinique, error) {
 	return c, nil
 }
 
+// Annuler ferme et efface une clinique qui vient d'être créée, quand la
+// suite de sa création a échoué. Ne jamais l'utiliser sur une clinique
+// qui contient des données.
+func (r *Registre) Annuler(code string) error {
+	if !CodeValide(code) {
+		return ErrInconnue
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.ouvertes[code]; ok {
+		c.DB.Close()
+		delete(r.ouvertes, code)
+	}
+	for _, suffixe := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(r.chemin(code) + suffixe); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
 // ouvrirFichier ouvre (ou crée) le fichier SQLite et le met à jour.
 // r.mu doit être verrouillé.
 func (r *Registre) ouvrirFichier(code string) (*Clinique, error) {
-	dsn := "file:" + filepath.ToSlash(r.chemin(code)) +
-		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
-	db, err := sql.Open("sqlite", dsn)
+	db, err := base.Ouvrir(r.chemin(code), migrations)
 	if err != nil {
-		return nil, err
-	}
-	if err := migrer(db); err != nil {
-		db.Close()
 		return nil, fmt.Errorf("clinique %s : %w", code, err)
 	}
 	c := &Clinique{Code: code, DB: db}

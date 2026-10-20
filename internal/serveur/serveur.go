@@ -15,6 +15,8 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
+	"github.com/christiankass/kassmedical-plus/internal/parametres"
+	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 	"github.com/christiankass/kassmedical-plus/internal/web"
 )
@@ -26,7 +28,8 @@ const NomCookie = "km_session"
 
 // Serveur regroupe les dépendances des gestionnaires HTTP.
 type Serveur struct {
-	Cliniques *clinique.Registre
+	Cliniques  *clinique.Registre
+	Plateforme *plateforme.Plateforme
 }
 
 // Handler renvoie le routeur HTTP complet.
@@ -38,6 +41,28 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/moi", s.authentifie(s.moi))
 	mux.HandleFunc("GET /api/modules/{id}", s.authentifie(s.module))
 	mux.HandleFunc("GET /api/journal", s.authentifie(s.autorise("journal", s.journal)))
+	mux.HandleFunc("GET /api/pays", s.listePays)
+	mux.HandleFunc("GET /api/logo/{code}", s.logo)
+
+	// Paramètres de la clinique (directeur)
+	param := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("parametres", h)) }
+	mux.HandleFunc("GET /api/parametres", param(s.lireParametres))
+	mux.HandleFunc("PUT /api/parametres/clinique", param(s.modifierCoordonnees))
+	mux.HandleFunc("PUT /api/parametres/logo", param(s.modifierLogo))
+	mux.HandleFunc("POST /api/parametres/personnel", param(s.creerCompte))
+	mux.HandleFunc("PUT /api/parametres/personnel/{id}", param(s.modifierCompte))
+	mux.HandleFunc("POST /api/parametres/personnel/{id}/mot-de-passe", param(s.nouveauMotDePasse))
+	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
+	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
+
+	// Espace administrateur kassMedical+
+	mux.HandleFunc("POST /api/installation", s.installation)
+	mux.HandleFunc("POST /api/admin/connexion", s.connexionAdmin)
+	mux.HandleFunc("POST /api/admin/deconnexion", s.administrateur(s.deconnexionAdmin))
+	mux.HandleFunc("GET /api/admin/moi", s.administrateur(s.moiAdmin))
+	mux.HandleFunc("GET /api/admin/cliniques", s.administrateur(s.cliniquesAdmin))
+	mux.HandleFunc("POST /api/admin/cliniques", s.administrateur(s.creerClinique))
+	mux.HandleFunc("GET /api/admin/journal", s.administrateur(s.journalAdmin))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusNotFound, "Adresse inconnue.")
 	})
@@ -129,11 +154,21 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 	type cliniqueJSON struct {
 		Code string `json:"code"`
 		Nom  string `json:"nom"`
+		Logo bool   `json:"logo"`
 	}
 	var rep struct {
 		Clinique *cliniqueJSON `json:"clinique"`
 		Demo     bool          `json:"demo"`
+		// Installation est vrai tant que le compte administrateur
+		// kassMedical+ n'a pas été créé.
+		Installation bool `json:"installation"`
 	}
+	installee, err := s.Plateforme.Installee()
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	rep.Installation = !installee
 	codes, err := s.Cliniques.Codes()
 	if err != nil {
 		erreurInterne(w, err)
@@ -141,8 +176,10 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(codes) == 1 {
 		if c, err := s.Cliniques.Ouvrir(codes[0]); err == nil {
-			rep.Clinique = &cliniqueJSON{Code: c.Code, Nom: c.Nom}
-			rep.Demo = c.Code == "demo"
+			if coord, err := parametres.LireCoordonnees(c.DB); err == nil {
+				rep.Clinique = &cliniqueJSON{Code: c.Code, Nom: coord.Nom, Logo: coord.Logo}
+				rep.Demo = c.Code == "demo"
+			}
 		}
 	}
 	envoyer(w, rep)
@@ -225,10 +262,15 @@ func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *aut
 	if modules == nil {
 		modules = []roles.Module{}
 	}
+	coord, err := parametres.LireCoordonnees(c.DB)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
 	envoyer(w, map[string]any{
 		"utilisateur": u,
 		"libelleRole": roles.Libelles[u.Role],
-		"clinique":    map[string]string{"code": c.Code, "nom": c.Nom},
+		"clinique":    coord,
 		"modules":     modules,
 	})
 }
@@ -328,8 +370,10 @@ func erreurInterne(w http.ResponseWriter, err error) {
 	erreur(w, http.StatusInternalServerError, "Erreur interne du serveur.")
 }
 
-func effacerCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: NomCookie, Value: "", Path: "/", MaxAge: -1,
+func effacerCookie(w http.ResponseWriter) { effacerCookieNomme(w, NomCookie) }
+
+func effacerCookieNomme(w http.ResponseWriter, nom string) {
+	http.SetCookie(w, &http.Cookie{Name: nom, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode})
 }
 
