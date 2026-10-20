@@ -1,10 +1,12 @@
 # PRD — kassMedical+
 
-*Version 0.6 · 18 octobre 2026 · Validé par christian kalambayi*
+*Version 0.7 · 20 octobre 2026 · Validé par christian kalambayi*
 
 > **Comment lire ce document.** Un PRD décrit *quoi* construire et *pourquoi*, pas *comment* le coder. Il s'appuie sur ton cahier des charges (CDCF) et sur tes réponses aux questions de cadrage. Il découpe le projet en **versions** : la V1 doit pouvoir être livrée, testée chez de vraies cliniques, puis améliorée. Les passages marqués **[Hypothèse]** sont des choix que j'ai faits à ta place : corrige-les si besoin.
 >
-> **Nouveau dans la v0.5** : l'application tourne **en local** dans chaque clinique, sans internet, et se synchronise automatiquement en ligne dès que la connexion revient (section 7).
+> **Nouveau dans la v0.7** : après l'analyse de MedicoSoft (logiciel utilisé dans une clinique de Kinshasa), cinq fonctions entrent dans la V1 en version simple : patients conventionnés, demandes d'imagerie, compte rendu opératoire, caisse complète (acompte, crédit, remise, pro forma, annulation) et vente en pharmacie au comptoir. La fiche patient, la consultation, le laboratoire et l'hospitalisation sont précisés.
+>
+> **v0.5** : l'application tourne **en local** dans chaque clinique, sans internet, et se synchronise automatiquement en ligne dès que la connexion revient (section 7).
 >
 > **v0.4** : kassMedical+ est un **logiciel vendu à des cliniques indépendantes** (on dit aussi « SaaS » : un logiciel en ligne, payé par abonnement). Chaque clinique cliente a son propre espace, totalement séparé des autres. Le dossier patient partagé entre établissements et la direction générale multi-sites sont retirés. Un rôle « administrateur kassMedical+ » est ajouté pour toi.
 
@@ -81,32 +83,42 @@ Dans chaque clinique, l'application suit le patient **de l'accueil jusqu'à la c
 Une *user story* est une phrase simple : « En tant que [rôle], je veux [action] pour [bénéfice] ».
 
 **Mise en route d'une nouvelle clinique**
+- En tant qu'administrateur kassMedical+, j'ai mon propre compte, séparé des comptes des cliniques.
 - En tant qu'administrateur kassMedical+, je veux créer l'espace d'une nouvelle clinique (nom, pays, monnaie, logo) et son premier compte directeur.
 - En tant que directeur, je veux paramétrer ma clinique : services, salles, lits, tarifs, liste de médicaments, examens de laboratoire.
 - En tant que directeur, je veux importer ma liste de patients et mon stock existants depuis un fichier Excel, pour ne pas tout ressaisir.
 - En tant qu'administrateur kassMedical+, je veux suspendre l'accès d'une clinique qui ne paie plus son abonnement, sans effacer ses données.
 
 **Patients et dossier médical** (Module 1 du CDCF)
-- En tant que réceptionniste, je veux créer une fiche patient avec un identifiant unique dans ma clinique, pour ne jamais créer de doublon.
+- En tant que réceptionniste, je veux créer une fiche patient avec un identifiant unique dans ma clinique, pour ne jamais créer de doublon. La fiche contient : nom, post-nom et prénom, sexe, date et lieu de naissance, nationalité, jusqu'à 3 téléphones, e-mail, profession, état civil, ville, commune et adresse, personne à prévenir et son téléphone, numéro FOSA si la clinique en a un.
+- En tant que réceptionniste, je veux indiquer si le patient est **privé** ou **conventionné**, et dans ce cas l'organisme qui le prend en charge (entreprise, mutuelle), en gardant l'historique des changements.
+- En tant que réceptionniste, je veux joindre des documents au dossier (scan, PDF, photo) et désactiver un patient sans effacer son dossier.
 - En tant que réceptionniste, je veux retrouver un patient par nom, téléphone ou identifiant en quelques secondes.
 - En tant que médecin, je veux voir les allergies du patient en alerte bien visible pour éviter une erreur de prescription.
-- En tant qu'infirmier, je veux saisir les constantes (température, tension, pouls, SpO₂, glycémie, poids) et voir leur évolution dans le temps.
+- En tant que médecin, je veux noter le groupe sanguin, l'électrophorèse de l'hémoglobine (drépanocytose) et le médecin traitant du patient.
+- En tant qu'infirmier, je veux saisir les constantes (température, tension, pouls, fréquence respiratoire, SpO₂, glycémie, poids, taille, périmètres crânien et abdominal) et voir leur évolution dans le temps. L'IMC et la pression artérielle moyenne sont calculés seulement si les valeurs nécessaires sont saisies, et une valeur anormale s'affiche en couleur.
 
 **Accueil et file d'attente** (Module 2)
 - En tant que réceptionniste, je veux prendre un rendez-vous dans l'agenda d'un médecin, d'un service ou d'une salle.
+- En tant que réceptionniste, je veux orienter le patient vers un service ou un médecin ; le type de consultation choisi détermine son prix.
 - En tant que réceptionniste, je veux voir en temps réel le statut de chaque patient (arrivé, en consultation, sorti).
 
 **Consultations** (Module 3)
-- En tant que médecin, je veux saisir le motif, l'examen clinique et le diagnostic (avec recherche dans la CIM-10).
-- En tant que médecin, je veux demander un examen de laboratoire qui arrive directement chez le technicien.
+- En tant que médecin, je veux saisir ma consultation sur une seule page, en parties repliables : plainte, antécédents, mode de vie, histoire de la maladie, interrogatoire, examen physique, examens demandés, diagnostics (avec recherche dans la CIM-10), soins et traitements, conduite à tenir, ordonnance de sortie. Seules les parties essentielles sont ouvertes par défaut.
+- En tant que médecin, je veux demander l'avis d'un confrère spécialiste sur une consultation.
+- En tant que médecin, je veux clôturer ma consultation ; une consultation restée ouverte me sera rappelée.
+- En tant que médecin, je veux demander un examen de laboratoire qui arrive directement chez le technicien, en le choisissant dans un catalogue rangé par familles (sérologie, hématologie, biochimie, hormonologie, bactériologie…).
+- En tant que médecin, je veux demander un examen d'imagerie (échographie, cystoscopie…) ; le compte rendu et les images arrivent dans le dossier.
 
 **Ordonnances et pharmacie** (Module 4)
 - En tant que médecin, je veux rédiger une ordonnance (médicament, dose, voie, fréquence, durée) et l'imprimer.
 - En tant que pharmacien, je veux valider et délivrer une ordonnance, et que le stock baisse automatiquement.
+- En tant que pharmacien, je veux vendre des médicaments au comptoir à une personne qui n'a pas de dossier patient.
+- En tant que pharmacien, je veux tenir un catalogue de produits (famille, code, nom commercial, nom générique, dosage, unité de vente) et enregistrer les livraisons reçues.
 - En tant que pharmacien, je veux être alerté quand un médicament passe sous son stock de sécurité ou approche de sa date de péremption.
 
 **Laboratoire** (Module 5, sans imagerie)
-- En tant que technicien, je veux voir la liste des examens demandés, saisir les résultats et les faire valider par le biologiste.
+- En tant que technicien, je veux voir la liste des examens demandés, les prendre en charge, saisir les résultats et les faire valider par le biologiste. Chaque demande a un numéro de laboratoire et des étiquettes imprimables pour les tubes. Des compteurs montrent les demandes à prendre en charge, en attente de résultat et en attente de validation.
 - En tant que médecin, je veux retrouver ces résultats dans le dossier du patient.
 - En tant que directeur, je veux choisir dans un catalogue les examens que fait ma clinique, avec leurs tarifs et leurs valeurs normales. Le catalogue de départ contient les examens courants : NFS, goutte épaisse et test rapide du paludisme, glycémie, groupe sanguin et rhésus, test VIH, Widal, examen d'urine (ECBU), examen des selles, test de grossesse, créatinine et transaminases.
 
@@ -115,10 +127,16 @@ Une *user story* est une phrase simple : « En tant que [rôle], je veux [action
 - En tant que médecin, je veux admettre un patient, le transférer d'un service à un autre et prononcer sa sortie.
 - En tant qu'agent d'hygiène, je veux être prévenu quand un patient sort, pour nettoyer la chambre et la remettre « libre ».
 - En tant qu'infirmier, je veux voir le plan de prise des médicaments de mes patients et noter chaque prise (administré, refusé, reporté).
-- En tant qu'infirmier, je veux tenir le dossier de soins (observations, soins réalisés) pendant le séjour.
+- En tant qu'infirmier, je veux tenir le dossier de soins (observations datées, soins réalisés) pendant le séjour, avec une courbe de l'évolution de l'état du patient.
+- En tant que chirurgien, je veux rédiger le compte rendu opératoire (équipe, indication, acte, anesthésie, déroulement) à partir d'un modèle, dans le dossier d'hospitalisation.
+- En tant que médecin, je veux prononcer la sortie avec son mode (guéri, transféré, contre avis médical, décédé…).
 
 **Facturation et caisse** (Module 8, sans assurances)
 - En tant que caissier, je veux une facture qui regroupe automatiquement consultation, examens, médicaments et frais d'hospitalisation.
+- En tant que caissier, je veux ajouter un acte à la main (recherche par code ou par nom), accorder une remise autorisée, et éditer une facture pro forma (devis).
+- En tant que caissier, je veux encaisser un acompte et noter la date prévue pour le reste ; les montants dus restent visibles jusqu'à leur paiement.
+- En tant que caissier, je veux annuler une facture avec un motif ; elle reste visible dans la liste des factures annulées.
+- En tant que caissier, je veux que la part d'un patient conventionné soit facturée à son organisme, avec un relevé mensuel par organisme.
 - En tant que caissier, je veux encaisser en espèces ou par carte et imprimer un reçu au nom et logo de ma clinique.
 - En tant que caissier, je veux clôturer ma caisse en fin de journée avec le total par mode de paiement.
 
@@ -156,10 +174,12 @@ Ces fonctionnalités du CDCF sont importantes mais repoussées, pour livrer une 
 | Clinique cliente avec plusieurs sites | V2 | Rare chez les premiers clients |
 | Paiement en ligne de l'abonnement par les cliniques | V2 | En V1, tu factures et encaisses les abonnements toi-même, hors application |
 | Alertes automatiques d'interactions médicamenteuses et contre-indications | V2 | Nécessite une base de données médicamenteuse fiable et à jour |
-| Imagerie | V2 | Dépend du matériel présent dans chaque clinique |
-| Tiers-payant et assurances | V2 | Règles différentes pour chaque assureur |
+| Imagerie avancée (lien direct avec les appareils, visionneuse d'images médicales) | V2 | En V1, on demande l'examen et on joint le compte rendu et les images |
+| Assurances avec règles complexes (plafonds, accords préalables, facturation électronique) | V2 | En V1, conventions simples : organisme payeur et relevé mensuel |
+| Comptabilité : dépenses, comptes bancaires, solde de trésorerie | V2 | La V1 couvre l'argent reçu des patients |
+| Plusieurs pharmacies ou dépôts de stock dans une clinique | V2 | Une seule pharmacie en V1 |
 | Régimes alimentaires et suivi hôtelier | V2 | Secondaire par rapport aux soins |
-| Urgences et triage, bloc opératoire (Module 7) | V3 | Flux très spécifiques, à concevoir avec les équipes concernées |
+| Urgences et triage, planning du bloc opératoire (Module 7) ; le compte rendu opératoire est en V1 | V3 | Flux très spécifiques, à concevoir avec les équipes concernées |
 | RH, pointage, gardes et paie (Module 9) | V3 | C'est presque un second logiciel ; la paie dépend du droit du travail de chaque pays |
 
 ## 7. Décisions d'implémentation
