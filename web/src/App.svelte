@@ -1,28 +1,50 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from './lib/api.js';
+  import { api, initiales } from './lib/api.js';
+  import Marque from './lib/Marque.svelte';
   import Connexion from './pages/Connexion.svelte';
+  import Installation from './pages/Installation.svelte';
+  import EspaceAdmin from './pages/EspaceAdmin.svelte';
   import Accueil from './pages/Accueil.svelte';
   import Module from './pages/Module.svelte';
 
   let chargement = $state(true);
+  let config = $state(null);
   let moi = $state(null);
   let message = $state('');
   let route = $state(lireRoute());
 
-  // Adresses : #/ (accueil) et #/module/<id>.
+  // Adresses : #/ (accueil), #/module/<id> et #/admin (espace administrateur).
   function lireRoute() {
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
+    if (morceaux[0] === 'admin') return { page: 'admin' };
     if (morceaux[0] === 'module' && morceaux[1]) return { page: 'module', id: morceaux[1] };
     return { page: 'accueil' };
   }
 
+  // Regroupement des modules dans le menu.
+  const groupes = [
+    { titre: 'Accueil', ids: ['patients', 'rendez-vous'] },
+    { titre: 'Soins', ids: ['consultations', 'laboratoire', 'hospitalisation'] },
+    { titre: 'Gestion', ids: ['pharmacie', 'caisse'] },
+    { titre: 'Direction', ids: ['statistiques', 'parametres', 'journal'] },
+  ];
+  let menu = $derived(
+    moi
+      ? groupes
+          .map((g) => ({ titre: g.titre, modules: moi.modules.filter((m) => g.ids.includes(m.id)) }))
+          .filter((g) => g.modules.length)
+      : [],
+  );
+
   onMount(() => {
     const changer = () => (route = lireRoute());
     window.addEventListener('hashchange', changer);
-    api.moi()
-      .then((m) => (moi = m))
-      .catch(() => (moi = null))
+    Promise.all([api.config().catch(() => null), api.moi().catch(() => null)])
+      .then(([c, m]) => {
+        config = c;
+        moi = m;
+      })
       .finally(() => (chargement = false));
     return () => window.removeEventListener('hashchange', changer);
   });
@@ -38,6 +60,11 @@
     message = texte;
   }
 
+  function installe() {
+    config = { ...config, installation: false };
+    location.hash = '#/admin';
+  }
+
   async function deconnecter() {
     try {
       await api.deconnexion();
@@ -50,32 +77,37 @@
 
 {#if chargement}
   <p class="centre">Chargement…</p>
+{:else if config?.installation}
+  <Installation onInstalle={installe} />
+{:else if route.page === 'admin'}
+  <EspaceAdmin />
 {:else if !moi}
   <Connexion {message} onConnecte={connecte} />
 {:else}
   <div class="cadre">
-    <aside class="menu">
-      <a class="logo" href="#/">kassMedical<span>+</span></a>
+    <nav class="menu" aria-label="Menu principal">
+      <Marque />
       <p class="clinique">{moi.clinique.nom}</p>
-      <nav>
-        <a href="#/" class:actif={route.page === 'accueil'}>Accueil</a>
-        {#each moi.modules as m (m.id)}
-          <a href="#/module/{m.id}" class:actif={route.page === 'module' && route.id === m.id}>{m.titre}</a>
+      <a class="lien" href="#/" class:actif={route.page === 'accueil'}>Accueil</a>
+      {#each menu as g (g.titre)}
+        <span class="groupe">{g.titre}</span>
+        {#each g.modules as m (m.id)}
+          <a class="lien" href="#/module/{m.id}" class:actif={route.page === 'module' && route.id === m.id}>{m.titre}</a>
         {/each}
-      </nav>
-    </aside>
+      {/each}
+    </nav>
     <div class="principal">
       <header class="barre">
-        <div>
-          <strong>{moi.utilisateur.nomComplet}</strong>
-          <span class="role">{moi.libelleRole}</span>
+        <div class="qui">
+          <span class="avatar" aria-hidden="true">{initiales(moi.utilisateur.nomComplet)}</span>
+          <div><strong>{moi.utilisateur.nomComplet}</strong><span class="role">{moi.libelleRole}</span></div>
         </div>
-        <button class="secondaire" onclick={deconnecter}>Se déconnecter</button>
+        <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
         {#if route.page === 'module'}
           {#key route.id}
-            <Module id={route.id} onSessionPerdue={sessionPerdue} />
+            <Module id={route.id} {moi} onSessionPerdue={sessionPerdue} />
           {/key}
         {:else}
           <Accueil {moi} />

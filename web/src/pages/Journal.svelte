@@ -1,8 +1,9 @@
 <script>
   import { onMount } from 'svelte';
-  import { api } from '../lib/api.js';
 
-  let { onSessionPerdue } = $props();
+  // charger : fonction qui renvoie les entrées (journal de la clinique ou
+  // de la plateforme).
+  let { charger, onSessionPerdue } = $props();
 
   let entrees = $state([]);
   let erreur = $state('');
@@ -16,15 +17,21 @@
     ouverture_page: 'Ouverture de page',
     acces_refuse: 'Accès refusé',
     creation_compte: 'Création de compte',
+    installation: 'Installation',
+    creation_clinique: 'Création de la clinique',
+    modification_parametres: 'Paramètres modifiés',
+    modification_compte: 'Compte modifié',
+    changement_mot_de_passe: 'Nouveau mot de passe',
   };
+  const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque'];
 
   const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
 
   onMount(async () => {
     try {
-      entrees = await api.journal();
+      entrees = await charger();
     } catch (e) {
-      if (e.statut === 401) onSessionPerdue(e.message);
+      if (e.statut === 401) onSessionPerdue?.(e.message);
       else erreur = e.message;
     }
   });
@@ -33,20 +40,22 @@
 {#if erreur}
   <p class="alerte">{erreur}</p>
 {:else}
-  <div class="carte tableau">
+  <div class="tableau">
     <table>
       <thead>
-        <tr><th>Date et heure</th><th>Utilisateur</th><th>Action</th><th>Page ou compte</th><th>Adresse</th></tr>
+        <tr><th>Date et heure</th><th>Utilisateur</th><th>Action</th><th>Sur quoi</th><th>Adresse</th></tr>
       </thead>
       <tbody>
         {#each entrees as e (e.id)}
-          <tr class:refus={e.action === 'acces_refuse' || e.action === 'echec_connexion' || e.action === 'compte_bloque'}>
-            <td>{format.format(new Date(e.horodatage))}</td>
+          <tr class:refus={alertes.includes(e.action)}>
+            <td class="mono">{format.format(new Date(e.horodatage))}</td>
             <td>{e.identifiant}</td>
             <td>{actions[e.action] ?? e.action}</td>
             <td>{e.cible}{e.details ? ` (${e.details})` : ''}</td>
-            <td>{e.adresseIp}</td>
+            <td class="mono">{e.adresseIp}</td>
           </tr>
+        {:else}
+          <tr><td colspan="5" class="vide">Rien n'est encore inscrit au journal.</td></tr>
         {/each}
       </tbody>
     </table>

@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
   import Journal from './Journal.svelte';
+  import Parametres from './Parametres.svelte';
 
-  let { id, onSessionPerdue } = $props();
+  let { id, moi, onSessionPerdue } = $props();
 
   let module = $state(null);
   let erreur = $state(null);
@@ -28,10 +29,14 @@
     <a href="#/">Retour à l'accueil</a>
   </div>
 {:else if module}
-  <h1>{module.titre}</h1>
-  <p class="sous-titre">{module.description}</p>
+  <div class="pile">
+    <h1>{module.titre}</h1>
+    <p class="sous-titre">{module.description}</p>
+  </div>
   {#if module.id === 'journal'}
-    <Journal {onSessionPerdue} />
+    <Journal charger={api.journal} {onSessionPerdue} />
+  {:else if module.id === 'parametres'}
+    <Parametres {moi} {onSessionPerdue} />
   {:else}
     <div class="carte bientot">
       Ce module sera construit à l'<strong>étape {module.etape}</strong> du plan de développement.

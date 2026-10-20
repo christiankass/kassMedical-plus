@@ -1,0 +1,220 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api, lireImage, montant, monnaieCourte } from '../lib/api.js';
+  import ListeParametres from '../lib/ListeParametres.svelte';
+  import Personnel from './Personnel.svelte';
+
+  let { moi, onSessionPerdue } = $props();
+
+  const onglets = [
+    { id: 'clinique', titre: 'Clinique' },
+    { id: 'services', titre: 'Services et salles' },
+    { id: 'tarifs', titre: 'Consultations et tarifs' },
+    { id: 'conventions', titre: 'Organismes conventionnés' },
+    { id: 'personnel', titre: 'Personnel' },
+  ];
+  let onglet = $state('clinique');
+  let donnees = $state(null);
+  let erreur = $state('');
+
+  // Coordonnées
+  let coord = $state({ nom: '', adresse: '', telephone: '' });
+  let messageCoord = $state('');
+  let erreurCoord = $state('');
+  let versionLogo = $state(Date.now());
+
+  onMount(charger);
+
+  async function charger() {
+    try {
+      donnees = await api.parametres();
+      const c = donnees.parametres.clinique;
+      coord = { nom: c.nom, adresse: c.adresse, telephone: c.telephone };
+    } catch (e) {
+      if (!gerer(e)) erreur = e.message;
+    }
+  }
+
+  // gerer renvoie vrai si l'erreur a été traitée (session perdue).
+  function gerer(e) {
+    if (e.statut === 401) {
+      onSessionPerdue(e.message);
+      return true;
+    }
+    return false;
+  }
+
+  async function enregistrerCoord(ev) {
+    ev.preventDefault();
+    messageCoord = erreurCoord = '';
+    try {
+      await api.coordonnees(coord);
+      messageCoord = 'Coordonnées enregistrées.';
+      await charger();
+    } catch (e) {
+      if (!gerer(e)) erreurCoord = e.message;
+    }
+  }
+
+  async function changerLogo(ev) {
+    messageCoord = erreurCoord = '';
+    const fichier = ev.currentTarget.files[0];
+    if (!fichier) return;
+    try {
+      await api.logo(await lireImage(fichier));
+      versionLogo = Date.now();
+      messageCoord = 'Logo enregistré.';
+      await charger();
+    } catch (e) {
+      if (!gerer(e)) erreurCoord = e.message;
+    }
+    ev.currentTarget.value = '';
+  }
+
+  async function retirerLogo() {
+    messageCoord = erreurCoord = '';
+    try {
+      await api.logo('');
+      messageCoord = 'Logo retiré.';
+      await charger();
+    } catch (e) {
+      if (!gerer(e)) erreurCoord = e.message;
+    }
+  }
+
+  let p = $derived(donnees?.parametres);
+  let monnaie = $derived(p?.clinique.monnaie);
+  let nomService = $derived((id) => p?.services.find((s) => s.id === id)?.nom ?? '—');
+  let choixServices = $derived([
+    { valeur: null, libelle: 'Aucun service en particulier' },
+    ...(p?.services ?? []).filter((s) => s.actif).map((s) => ({ valeur: s.id, libelle: s.nom })),
+  ]);
+  const libellesTypes = { entreprise: 'Entreprise', mutuelle: 'Mutuelle', autre: 'Autre' };
+</script>
+
+{#if erreur}
+  <p class="alerte">{erreur}</p>
+{:else if p}
+  <div class="onglets" role="tablist">
+    {#each onglets as o (o.id)}
+      <button role="tab" aria-selected={onglet === o.id} class:actif={onglet === o.id} onclick={() => (onglet = o.id)}>
+        {o.titre}
+      </button>
+    {/each}
+  </div>
+
+  {#if onglet === 'clinique'}
+    <div class="grille-champs" style="align-items:start">
+      <form class="carte pile" onsubmit={enregistrerCoord}>
+        <h2>Coordonnées</h2>
+        <p class="petit">Elles apparaîtront sur les reçus et les ordonnances.</p>
+        {#if messageCoord}<p class="succes" role="status">{messageCoord}</p>{/if}
+        {#if erreurCoord}<p class="alerte" role="alert">{erreurCoord}</p>{/if}
+        <label class="champ">Nom de la clinique <input id="p-nom" bind:value={coord.nom} required /></label>
+        <label class="champ">Adresse <input id="p-adresse" bind:value={coord.adresse} placeholder="Avenue, numéro, commune, ville" /></label>
+        <label class="champ">Téléphone <input id="p-tel" bind:value={coord.telephone} placeholder="+243 …" /></label>
+        <div><button type="submit">Enregistrer</button></div>
+      </form>
+      <div class="carte pile">
+        <h2>Logo et pays</h2>
+        {#if p.clinique.logo}
+          <img class="logo-clinique" style="justify-self:start" src="/api/logo/{p.clinique.code}?v={versionLogo}" alt="Logo de la clinique" />
+        {:else}
+          <p class="petit">Aucun logo pour l'instant.</p>
+        {/if}
+        <label class="champ">
+          {p.clinique.logo ? 'Changer le logo' : 'Ajouter un logo'}
+          <input id="p-logo" type="file" accept="image/png,image/jpeg,image/webp" onchange={changerLogo} />
+          <span class="aide">PNG, JPEG ou WebP, 300 Ko au maximum.</span>
+        </label>
+        {#if p.clinique.logo}<div><button class="danger petit-bouton" onclick={retirerLogo}>Retirer le logo</button></div>{/if}
+        <dl class="pile" style="gap:0.4rem;margin:0">
+          <div><dt class="etiquette">Code de la clinique</dt><dd class="mono" style="margin:0">{p.clinique.code}</dd></div>
+          <div><dt class="etiquette">Pays</dt><dd style="margin:0">{p.clinique.nomPays}</dd></div>
+          <div>
+            <dt class="etiquette">Monnaie</dt>
+            <dd style="margin:0">
+              {monnaieCourte(monnaie)} ({monnaie}){p.clinique.monnaieSecondaire ? `, et ${monnaieCourte(p.clinique.monnaieSecondaire)} à la caisse` : ''}
+            </dd>
+          </div>
+        </dl>
+        <p class="petit">Le pays et la monnaie sont fixés par kassMedical+ à l'ouverture de la clinique.</p>
+      </div>
+    </div>
+  {:else if onglet === 'services'}
+    <ListeParametres
+      titre="Services"
+      aide="Les grandes parties de la clinique : médecine générale, pédiatrie, maternité…"
+      liste="services"
+      elements={p.services}
+      colonnes={[{ titre: 'Nom', valeur: (e) => e.nom }]}
+      champs={[{ cle: 'nom', libelle: 'Nom du service', obligatoire: true }]}
+      nouveau={() => ({ id: 0, nom: '', actif: true })}
+      libelleAjout="Ajouter un service"
+      onModifie={charger}
+      onErreur={gerer}
+    />
+    <ListeParametres
+      titre="Salles"
+      aide="Cabinets de consultation, salles de soins, salle d'échographie…"
+      liste="salles"
+      elements={p.salles}
+      colonnes={[{ titre: 'Nom', valeur: (e) => e.nom }, { titre: 'Service', valeur: (e) => nomService(e.serviceId) }]}
+      champs={[
+        { cle: 'nom', libelle: 'Nom de la salle', obligatoire: true },
+        { cle: 'serviceId', libelle: 'Service', type: 'choix', options: choixServices },
+      ]}
+      nouveau={() => ({ id: 0, nom: '', serviceId: null, actif: true })}
+      libelleAjout="Ajouter une salle"
+      onModifie={charger}
+      onErreur={gerer}
+    />
+  {:else if onglet === 'tarifs'}
+    <ListeParametres
+      titre="Types de consultation"
+      aide="Changer un prix ne modifie pas les factures déjà faites."
+      liste="types-consultation"
+      elements={p.typesConsultation}
+      colonnes={[
+        { titre: 'Type', valeur: (e) => e.nom },
+        { titre: 'Service', valeur: (e) => nomService(e.serviceId) },
+        { titre: 'Prix', valeur: (e) => montant(e.prix, monnaie), nombre: true },
+      ]}
+      champs={[
+        { cle: 'nom', libelle: 'Nom', obligatoire: true },
+        { cle: 'serviceId', libelle: 'Service', type: 'choix', options: choixServices },
+        { cle: 'prix', libelle: `Prix (${monnaieCourte(monnaie)})`, type: 'nombre' },
+      ]}
+      nouveau={() => ({ id: 0, nom: '', serviceId: null, prix: 0, actif: true })}
+      libelleAjout="Ajouter un type de consultation"
+      onModifie={charger}
+      onErreur={gerer}
+    />
+  {:else if onglet === 'conventions'}
+    <ListeParametres
+      titre="Organismes conventionnés"
+      aide="Entreprises et mutuelles qui paient tout ou partie des soins de leurs membres. Leur part sera facturée chaque mois (étape 9)."
+      liste="organismes"
+      elements={p.organismes}
+      colonnes={[
+        { titre: 'Organisme', valeur: (e) => e.nom },
+        { titre: 'Type', valeur: (e) => libellesTypes[e.type] },
+        { titre: 'Téléphone', valeur: (e) => e.telephone || '—' },
+        { titre: 'Part prise en charge', valeur: (e) => `${e.tauxPriseEnCharge} %`, nombre: true },
+      ]}
+      champs={[
+        { cle: 'nom', libelle: "Nom de l'organisme", obligatoire: true },
+        { cle: 'type', libelle: 'Type', type: 'choix', options: p.typesOrganisme.map((t) => ({ valeur: t, libelle: libellesTypes[t] })) },
+        { cle: 'tauxPriseEnCharge', libelle: 'Part prise en charge (%)', type: 'nombre', max: 100, aide: 'Le patient paie le reste.' },
+        { cle: 'telephone', libelle: 'Téléphone' },
+        { cle: 'adresse', libelle: 'Adresse' },
+      ]}
+      nouveau={() => ({ id: 0, nom: '', type: 'entreprise', tauxPriseEnCharge: 100, telephone: '', adresse: '', actif: true })}
+      libelleAjout="Ajouter un organisme"
+      onModifie={charger}
+      onErreur={gerer}
+    />
+  {:else if onglet === 'personnel'}
+    <Personnel comptes={donnees.personnel} roles={donnees.roles} moiId={moi.utilisateur.id} codeClinique={p.clinique.code} onModifie={charger} onErreur={gerer} />
+  {/if}
+{/if}
