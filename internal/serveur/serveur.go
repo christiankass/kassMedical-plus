@@ -71,6 +71,17 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/patients/{id}/documents/{did}", pat(s.lireDocument))
 	mux.HandleFunc("PUT /api/patients/{id}/documents/{did}", pat(s.activerDocument))
 
+	// Rendez-vous et file d'attente
+	rdv := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("rendez-vous", h)) }
+	mux.HandleFunc("GET /api/accueil/references", rdv(s.references))
+	mux.HandleFunc("GET /api/accueil/file", rdv(s.lireFile))
+	mux.HandleFunc("POST /api/accueil/file", rdv(s.enregistrerArrivee))
+	mux.HandleFunc("PUT /api/accueil/file/{id}/statut", rdv(s.changerStatutPassage))
+	mux.HandleFunc("PUT /api/accueil/file/{id}/orientation", rdv(s.reorienter))
+	mux.HandleFunc("GET /api/accueil/agenda", rdv(s.lireAgenda))
+	mux.HandleFunc("POST /api/accueil/rendez-vous", rdv(s.prendreRendezVous))
+	mux.HandleFunc("PUT /api/accueil/rendez-vous/{id}/statut", rdv(s.changerStatutRendezVous))
+
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
 	mux.HandleFunc("POST /api/admin/connexion", s.connexionAdmin)

@@ -34,6 +34,11 @@ const (
 	AjoutConstantes      = "ajout_constantes"
 	AjoutDocument        = "ajout_document"
 	ConsultationDocument = "consultation_document"
+
+	// Étape 4
+	RendezVous       = "rendez_vous"
+	ArriveePatient   = "arrivee_patient"
+	ModificationFile = "modification_file"
 )
 
 // Entree est une ligne du journal.

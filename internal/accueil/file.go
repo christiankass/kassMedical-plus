@@ -1,0 +1,213 @@
+package accueil
+
+import (
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// Passage est la venue d'un patient un jour donné : une ligne de la file
+// d'attente, de l'arrivée à la sortie.
+type Passage struct {
+	ID           int64   `json:"id"`
+	Jour         string  `json:"jour"`
+	Numero       int     `json:"numero"` // numéro d'ordre du jour
+	Patient      Patient `json:"patient"`
+	RendezVousID *int64  `json:"rendezVousId"`
+	Orientation
+	Noms
+	Prix     int64   `json:"prix"`
+	Motif    string  `json:"motif"`
+	Statut   string  `json:"statut"` // attente, consultation, sorti, parti
+	ArriveLe string  `json:"arriveLe"`
+	AppeleLe *string `json:"appeleLe"`
+	SortiLe  *string `json:"sortiLe"`
+	CreePar  string  `json:"creePar"`
+}
+
+// Arrivee est ce que l'accueil saisit quand un patient arrive.
+type Arrivee struct {
+	PatientID    int64  `json:"patientId"`
+	RendezVousID *int64 `json:"rendezVousId"`
+	Orientation
+	Motif string `json:"motif"`
+}
+
+// Statuts d'un passage, dans l'ordre de la journée du patient.
+var Statuts = []string{"attente", "consultation", "sorti", "parti"}
+
+// suivants dit vers quels statuts on peut passer depuis chaque statut.
+// « parti » : le patient est reparti sans être vu.
+var suivants = map[string][]string{
+	"attente":      {"consultation", "parti"},
+	"consultation": {"sorti", "attente"},
+}
+
+// EnregistrerArrivee met le patient dans la file du jour. Venant d'un
+// rendez-vous, il en reprend l'orientation si rien d'autre n'est choisi.
+func EnregistrerArrivee(db *sql.DB, a Arrivee, auteur string) (*Passage, error) {
+	if err := patientActif(db, a.PatientID); err != nil {
+		return nil, err
+	}
+	jour := maintenant().Format(formatJour)
+	if a.RendezVousID != nil {
+		r, err := LireRendezVous(db, *a.RendezVousID)
+		if errors.Is(err, ErrIntrouvable) || (err == nil && r.Patient.ID != a.PatientID) {
+			return nil, ErreurSaisie("Ce rendez-vous n'est pas celui de ce patient.")
+		}
+		if err != nil {
+			return nil, err
+		}
+		if r.Statut != "prevu" || r.Debut[:10] != jour {
+			return nil, ErreurSaisie("Seul un rendez-vous prévu aujourd'hui peut être marqué « arrivé ».")
+		}
+		if a.MedecinID == nil && a.ServiceID == nil {
+			a.Orientation = r.Orientation
+		}
+		if a.Motif == "" {
+			a.Motif = r.Motif
+		}
+	}
+	prix, err := a.Orientation.verifier(db)
+	if err != nil {
+		return nil, err
+	}
+	if a.Motif, err = motif(a.Motif); err != nil {
+		return nil, err
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	var enCours int
+	if err := tx.QueryRow(`SELECT count(*) FROM passages WHERE patient_id = ? AND jour = ?
+		AND statut IN ('attente', 'consultation')`, a.PatientID, jour).Scan(&enCours); err != nil {
+		return nil, err
+	}
+	if enCours > 0 {
+		return nil, ErreurSaisie("Ce patient est déjà dans la file d'attente.")
+	}
+	var numero int
+	if err := tx.QueryRow(`SELECT coalesce(max(numero), 0) + 1 FROM passages WHERE jour = ?`, jour).Scan(&numero); err != nil {
+		return nil, err
+	}
+	res, err := tx.Exec(`INSERT INTO passages (jour, numero, patient_id, rendez_vous_id, medecin_id, service_id,
+		salle_id, type_consultation_id, prix, motif, arrive_le, cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		jour, numero, a.PatientID, a.RendezVousID, a.MedecinID, a.ServiceID, a.SalleID, a.TypeConsultationID,
+		prix, a.Motif, horodatage(), auteur)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := res.LastInsertId()
+	if a.RendezVousID != nil {
+		if _, err := tx.Exec(`UPDATE rendez_vous SET statut = 'arrive', modifie_le = ?, modifie_par = ? WHERE id = ?`,
+			horodatage(), auteur, *a.RendezVousID); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return LirePassage(db, id)
+}
+
+// ChangerStatut fait avancer le patient dans la file : appelé en
+// consultation, sorti, ou reparti sans être vu. Un patient appelé par
+// erreur peut être remis en attente.
+func ChangerStatut(db *sql.DB, id int64, statut string) error {
+	p, err := LirePassage(db, id)
+	if err != nil {
+		return err
+	}
+	if !dansListe(statut, suivants[p.Statut]) {
+		if p.Statut == "sorti" || p.Statut == "parti" {
+			return ErreurSaisie("Ce passage est terminé : il ne peut plus changer.")
+		}
+		return ErreurSaisie("Ce changement n'est pas possible.")
+	}
+	now := horodatage()
+	switch statut {
+	case "consultation":
+		_, err = db.Exec(`UPDATE passages SET statut = ?, appele_le = ? WHERE id = ?`, statut, now, id)
+	case "attente":
+		_, err = db.Exec(`UPDATE passages SET statut = ?, appele_le = NULL WHERE id = ?`, statut, id)
+	default:
+		_, err = db.Exec(`UPDATE passages SET statut = ?, sorti_le = ? WHERE id = ?`, statut, now, id)
+	}
+	return err
+}
+
+// Reorienter change le médecin, le service, la salle ou le type de
+// consultation d'un patient qui attend encore.
+func Reorienter(db *sql.DB, id int64, o Orientation) error {
+	p, err := LirePassage(db, id)
+	if err != nil {
+		return err
+	}
+	if p.Statut != "attente" {
+		return ErreurSaisie("On ne peut réorienter qu'un patient qui attend encore.")
+	}
+	prix, err := o.verifier(db)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`UPDATE passages SET medecin_id = ?, service_id = ?, salle_id = ?, type_consultation_id = ?,
+		prix = ? WHERE id = ?`, o.MedecinID, o.ServiceID, o.SalleID, o.TypeConsultationID, prix, id)
+	return err
+}
+
+// File renvoie les passages d'un jour (AAAA-MM-JJ), par ordre d'arrivée.
+func File(db *sql.DB, jour string) ([]Passage, error) {
+	if _, err := time.Parse(formatJour, jour); err != nil {
+		return nil, ErreurSaisie("La date n'est pas valide.")
+	}
+	return listerPassages(db, `WHERE x.jour = ? ORDER BY x.numero`, jour)
+}
+
+// Aujourdhui renvoie la date du jour, AAAA-MM-JJ.
+func Aujourdhui() string { return maintenant().Format(formatJour) }
+
+// LirePassage renvoie un passage.
+func LirePassage(db *sql.DB, id int64) (*Passage, error) {
+	l, err := listerPassages(db, `WHERE x.id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(l) == 0 {
+		return nil, ErrIntrouvable
+	}
+	return &l[0], nil
+}
+
+func listerPassages(db *sql.DB, fin string, args ...any) ([]Passage, error) {
+	rows, err := db.Query(`SELECT x.id, x.jour, x.numero, x.rendez_vous_id, x.prix, x.motif, x.statut, x.arrive_le,
+		x.appele_le, x.sorti_le, x.cree_par, `+colonnesCommunes+` FROM passages x `+jointures+` `+fin, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	res := []Passage{}
+	for rows.Next() {
+		var p Passage
+		var c communs
+		cibles := append([]any{&p.ID, &p.Jour, &p.Numero, &p.RendezVousID, &p.Prix, &p.Motif, &p.Statut, &p.ArriveLe,
+			&p.AppeleLe, &p.SortiLe, &p.CreePar}, c.cibles(&p.Patient, &p.Orientation, &p.Noms)...)
+		if err := rows.Scan(cibles...); err != nil {
+			return nil, err
+		}
+		c.completer(&p.Patient)
+		res = append(res, p)
+	}
+	return res, rows.Err()
+}
+
+func dansListe(v string, l []string) bool {
+	for _, x := range l {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}

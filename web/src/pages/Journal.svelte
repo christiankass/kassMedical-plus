@@ -29,6 +29,9 @@
     ajout_constantes: 'Constantes saisies',
     ajout_document: 'Document joint',
     consultation_document: 'Document consulté',
+    rendez_vous: 'Rendez-vous',
+    arrivee_patient: 'Arrivée d’un patient',
+    modification_file: 'File d’attente',
   };
   const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque'];
 

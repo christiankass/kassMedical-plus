@@ -5,6 +5,7 @@
   import Parametres from './Parametres.svelte';
   import Patients from './Patients.svelte';
   import Dossier from './Dossier.svelte';
+  import RendezVous from './RendezVous.svelte';
 
   let { id, sous = '', moi, onSessionPerdue } = $props();
 
@@ -35,7 +36,7 @@
     <Dossier id={sous} {onSessionPerdue} />
   {/key}
 {:else if module}
-  {#if module.id !== 'patients'}
+  {#if module.id !== 'patients' && module.id !== 'rendez-vous'}
     <div class="pile">
       <h1>{module.titre}</h1>
       <p class="sous-titre">{module.description}</p>
@@ -43,6 +44,8 @@
   {/if}
   {#if module.id === 'journal'}
     <Journal charger={api.journal} {onSessionPerdue} />
+  {:else if module.id === 'rendez-vous'}
+    <RendezVous {sous} {onSessionPerdue} />
   {:else if module.id === 'patients'}
     <Patients {onSessionPerdue} />
   {:else if module.id === 'parametres'}

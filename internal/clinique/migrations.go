@@ -205,4 +205,52 @@ CREATE TABLE documents (
 );
 CREATE INDEX documents_patient ON documents(patient_id);
 `,
+
+	// 4 : rendez-vous et file d'attente (étape 4)
+	`
+CREATE TABLE rendez_vous (
+	id                   INTEGER PRIMARY KEY,
+	patient_id           INTEGER NOT NULL REFERENCES patients(id),
+	debut                TEXT NOT NULL,             -- heure locale, AAAA-MM-JJTHH:MM
+	duree                INTEGER NOT NULL,          -- minutes
+	medecin_id           INTEGER REFERENCES utilisateurs(id),
+	service_id           INTEGER REFERENCES services(id),
+	salle_id             INTEGER REFERENCES salles(id),
+	type_consultation_id INTEGER REFERENCES types_consultation(id),
+	motif                TEXT NOT NULL DEFAULT '',
+	statut               TEXT NOT NULL DEFAULT 'prevu'
+		CHECK (statut IN ('prevu', 'arrive', 'absent', 'annule')),
+	cree_le              TEXT NOT NULL,
+	cree_par             TEXT NOT NULL,
+	modifie_le           TEXT NOT NULL,
+	modifie_par          TEXT NOT NULL
+);
+CREATE INDEX rendez_vous_debut ON rendez_vous(debut);
+CREATE INDEX rendez_vous_patient ON rendez_vous(patient_id, debut);
+
+-- Un passage est la venue d'un patient un jour donné, de son arrivée à
+-- sa sortie : c'est une ligne de la file d'attente.
+CREATE TABLE passages (
+	id                   INTEGER PRIMARY KEY,
+	jour                 TEXT NOT NULL,             -- AAAA-MM-JJ, heure locale
+	numero               INTEGER NOT NULL,          -- numéro d'ordre du jour
+	patient_id           INTEGER NOT NULL REFERENCES patients(id),
+	rendez_vous_id       INTEGER REFERENCES rendez_vous(id),
+	medecin_id           INTEGER REFERENCES utilisateurs(id),
+	service_id           INTEGER REFERENCES services(id),
+	salle_id             INTEGER REFERENCES salles(id),
+	type_consultation_id INTEGER REFERENCES types_consultation(id),
+	prix                 INTEGER NOT NULL DEFAULT 0, -- prix du type de consultation au moment de l'arrivée
+	motif                TEXT NOT NULL DEFAULT '',
+	statut               TEXT NOT NULL DEFAULT 'attente'
+		CHECK (statut IN ('attente', 'consultation', 'sorti', 'parti')),
+	arrive_le            TEXT NOT NULL,
+	appele_le            TEXT,
+	sorti_le             TEXT,
+	cree_par             TEXT NOT NULL,
+	UNIQUE (jour, numero)
+);
+CREATE INDEX passages_jour ON passages(jour, statut);
+CREATE INDEX passages_patient ON passages(patient_id);
+`,
 }

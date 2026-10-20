@@ -82,6 +82,22 @@ export const api = {
     },
   },
 
+  // Rendez-vous et file d'attente
+  accueil: {
+    references: () => appel('GET', '/api/accueil/references'),
+    file: (jour = '') => appel('GET', `/api/accueil/file${jour ? `?jour=${jour}` : ''}`),
+    arrivee: (a) => appel('POST', '/api/accueil/file', a),
+    statutPassage: (id, statut) => appel('PUT', `/api/accueil/file/${id}/statut`, { statut }),
+    reorienter: (id, o) => appel('PUT', `/api/accueil/file/${id}/orientation`, o),
+    agenda: (jour, filtre = {}) => {
+      const q = new URLSearchParams({ jour });
+      for (const [k, v] of Object.entries(filtre)) if (v) q.set(k, v);
+      return appel('GET', `/api/accueil/agenda?${q}`);
+    },
+    prendreRendezVous: (r) => appel('POST', '/api/accueil/rendez-vous', r),
+    statutRendezVous: (id, statut) => appel('PUT', `/api/accueil/rendez-vous/${id}/statut`, { statut }),
+  },
+
   // Espace administrateur kassMedical+
   installation: (d) => appel('POST', '/api/installation', d),
   admin: {
@@ -127,3 +143,24 @@ export const age = (a) => (a < 0 ? 'âge inconnu' : a === 0 ? 'moins d’un an' 
 
 export const taille = (octets) =>
   octets < 1024 * 1024 ? `${Math.max(1, Math.round(octets / 1024))} Ko` : `${(octets / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+
+// Heure « 10:30 » d'une date-heure locale AAAA-MM-JJTHH:MM ou RFC 3339.
+export const heure = (d) =>
+  d.length === 16 ? d.slice(11) : new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+// Durée écoulée depuis une date RFC 3339 : « 25 min », « 1 h 05 ».
+export function depuis(d, maintenant = Date.now()) {
+  const min = Math.max(0, Math.floor((maintenant - new Date(d)) / 60000));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+}
+
+// Jour local AAAA-MM-JJ décalé de n jours.
+export function decalerJour(jour, n) {
+  const d = new Date(jour + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const formatJourLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+export const jourLong = (jour) => formatJourLong.format(new Date(jour + 'T12:00:00'));
+export const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
