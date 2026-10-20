@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, heure, jourLong, decalerJour } from '../lib/api.js';
+  import { api, heure, jourLong, majuscule, decalerJour } from '../lib/api.js';
   import ChoixPatient from '../lib/ChoixPatient.svelte';
   import ChoixOrientation from '../lib/ChoixOrientation.svelte';
 
@@ -123,7 +123,7 @@
     <input id="agenda-jour" type="date" value={jour} onchange={(e) => changerJour(e.currentTarget.value)} style="width:auto" />
     <button class="secondaire petit-bouton" onclick={() => changerJour(decalerJour(jour, 1))} aria-label="Jour suivant">→</button>
     {#if jour !== refs.aujourdhui}<button class="discret petit-bouton" onclick={() => changerJour(refs.aujourdhui)}>Aujourd'hui</button>{/if}
-    <strong style="text-transform:capitalize">{jourLong(jour)}</strong>
+    <strong>{majuscule(jourLong(jour))}</strong>
   </div>
   {#if !nouveau}<button onclick={ouvrirNouveau}>Nouveau rendez-vous</button>{/if}
 </div>

@@ -283,6 +283,7 @@ button.suggestion:hover, button.suggestion:focus-visible { background: var(--soi
 .puce.rdv-arrive { background: var(--succes-pale); color: var(--succes); }
 .puce.rdv-absent { background: var(--attention-pale); color: var(--attention); }
 .puce.rdv-annule { background: var(--surface-2); color: var(--encre-2); }
+.liste-simple.carte { padding: 0.9rem 1rem; }
 .prochains-rdv { font-size: 0.9rem; color: var(--encre-2); }
 @media (max-width: 1000px) {
   .colonnes-file { grid-template-columns: 1fr; }

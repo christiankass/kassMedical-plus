@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, age, depuis, heure, montant, jourLong } from '../lib/api.js';
+  import { api, age, depuis, heure, montant, jourLong, majuscule } from '../lib/api.js';
   import ChoixPatient from '../lib/ChoixPatient.svelte';
   import ChoixOrientation from '../lib/ChoixOrientation.svelte';
 
@@ -120,7 +120,7 @@
 </script>
 
 <div class="entete">
-  <p class="sous-titre" style="text-transform:capitalize">{jourLong(refs.aujourdhui)}</p>
+  <p class="sous-titre">{majuscule(jourLong(refs.aujourdhui))}</p>
   <div class="rangee">
     {#if estMedecin}
       <label class="case"><input type="checkbox" checked={filtreMedecin === 'moi'} onchange={(e) => (filtreMedecin = e.currentTarget.checked ? 'moi' : '')} /> Seulement mes patients</label>

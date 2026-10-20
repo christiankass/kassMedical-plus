@@ -163,3 +163,4 @@ export function decalerJour(jour, n) {
 
 const formatJourLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 export const jourLong = (jour) => formatJourLong.format(new Date(jour + 'T12:00:00'));
+export const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
