@@ -3,6 +3,7 @@
   import { api, initiales, lireImage, monnaieCourte } from '../lib/api.js';
   import Marque from '../lib/Marque.svelte';
   import Journal from './Journal.svelte';
+  import MiseAJour from '../lib/MiseAJour.svelte';
 
   let chargement = $state(true);
   let moi = $state(null);
@@ -158,6 +159,7 @@
         <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
+        <MiseAJour charger={api.admin.miseAJour} installer={api.admin.installerMiseAJour} />
         {#if vue === 'journal'}
           <div class="pile">
             <h1>Journal de la plateforme</h1>
