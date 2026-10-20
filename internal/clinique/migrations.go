@@ -54,6 +54,55 @@ BEGIN SELECT RAISE(ABORT, 'le journal d''audit ne peut pas être modifié'); END
 CREATE TRIGGER journal_audit_pas_de_suppression BEFORE DELETE ON journal_audit
 BEGIN SELECT RAISE(ABORT, 'le journal d''audit ne peut pas être effacé'); END;
 `,
+	// 2 : paramétrage de la clinique (étape 2)
+	`
+ALTER TABLE clinique ADD COLUMN pays TEXT NOT NULL DEFAULT '';
+ALTER TABLE clinique ADD COLUMN monnaie TEXT NOT NULL DEFAULT '';
+ALTER TABLE clinique ADD COLUMN monnaie_secondaire TEXT NOT NULL DEFAULT '';
+ALTER TABLE clinique ADD COLUMN adresse TEXT NOT NULL DEFAULT '';
+ALTER TABLE clinique ADD COLUMN telephone TEXT NOT NULL DEFAULT '';
+ALTER TABLE clinique ADD COLUMN logo BLOB;
+ALTER TABLE clinique ADD COLUMN logo_type TEXT NOT NULL DEFAULT '';
+
+-- On n'efface jamais une ligne de paramétrage : on la désactive (actif = 0),
+-- pour que les anciennes factures et consultations restent lisibles.
+CREATE TABLE services (
+	id      INTEGER PRIMARY KEY,
+	nom     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	actif   INTEGER NOT NULL DEFAULT 1,
+	cree_le TEXT NOT NULL
+);
+
+CREATE TABLE salles (
+	id         INTEGER PRIMARY KEY,
+	nom        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	service_id INTEGER REFERENCES services(id),
+	actif      INTEGER NOT NULL DEFAULT 1,
+	cree_le    TEXT NOT NULL
+);
+
+-- Prix en unités de la monnaie principale de la clinique (sans centimes).
+CREATE TABLE types_consultation (
+	id         INTEGER PRIMARY KEY,
+	nom        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	service_id INTEGER REFERENCES services(id),
+	prix       INTEGER NOT NULL CHECK (prix >= 0),
+	actif      INTEGER NOT NULL DEFAULT 1,
+	cree_le    TEXT NOT NULL
+);
+
+-- Organismes qui prennent en charge des patients conventionnés.
+CREATE TABLE organismes (
+	id                   INTEGER PRIMARY KEY,
+	nom                  TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	type                 TEXT NOT NULL CHECK (type IN ('entreprise', 'mutuelle', 'autre')),
+	telephone            TEXT NOT NULL DEFAULT '',
+	adresse              TEXT NOT NULL DEFAULT '',
+	taux_prise_en_charge INTEGER NOT NULL DEFAULT 100 CHECK (taux_prise_en_charge BETWEEN 0 AND 100),
+	actif                INTEGER NOT NULL DEFAULT 1,
+	cree_le              TEXT NOT NULL
+);
+`,
 }
 
 func migrer(db *sql.DB) error {
