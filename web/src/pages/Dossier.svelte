@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, age, date, dateHeure, taille } from '../lib/api.js';
+  import { api, age, date, dateHeure, taille, heure, jourLong } from '../lib/api.js';
   import FormulaireIdentite from '../lib/FormulaireIdentite.svelte';
   import Courbe from '../lib/Courbe.svelte';
 
@@ -205,6 +205,12 @@
         {#if p.dateNaissance}<span>Né{p.sexe === 'F' ? 'e' : ''} le {date(p.dateNaissance)}</span>{/if}
         {#if p.telephone1}<span class="mono">{p.telephone1}</span>{/if}
       </p>
+      {#if d.rendezVous?.length}
+        {@const r = d.rendezVous[0]}
+        <p class="prochains-rdv">
+          Prochain rendez-vous : <strong>{jourLong(r.debut.slice(0, 10))} à {heure(r.debut)}</strong>{r.medecin ? ` avec ${r.medecin}` : r.service ? `, ${r.service}` : ''}{d.rendezVous.length > 1 ? ` (et ${d.rendezVous.length - 1} autre${d.rendezVous.length > 2 ? 's' : ''})` : ''}
+        </p>
+      {/if}
     </div>
     <div class="pile" style="gap:0.4rem;justify-items:end">
       {#if pecActuelle?.organismeId}
