@@ -1,6 +1,6 @@
 # PRD — kassMedical+
 
-*Version 0.5 · 18 octobre 2026 · Validé par christian kalambayi*
+*Version 0.6 · 18 octobre 2026 · Validé par christian kalambayi*
 
 > **Comment lire ce document.** Un PRD décrit *quoi* construire et *pourquoi*, pas *comment* le coder. Il s'appuie sur ton cahier des charges (CDCF) et sur tes réponses aux questions de cadrage. Il découpe le projet en **versions** : la V1 doit pouvoir être livrée, testée chez de vraies cliniques, puis améliorée. Les passages marqués **[Hypothèse]** sont des choix que j'ai faits à ta place : corrige-les si besoin.
 >
@@ -165,6 +165,8 @@ Ces fonctionnalités du CDCF sont importantes mais repoussées, pour livrer une 
 ## 7. Décisions d'implémentation
 
 Ce sont des orientations techniques, que je préciserai au moment de coder.
+
+- **Technologies retenues** (validé par christian le 18/10/2026) : **Go** pour le serveur (un seul fichier exécutable, lancé comme service Windows), **SQLite** pour la base de données (un fichier par clinique, en local comme en ligne), **Svelte** pour les écrans. Le serveur en ligne de kassMedical+ tourne sur un **VPS Windows Server**.
 
 - **Application web** accessible depuis un navigateur, adaptée aux ordinateurs et tablettes. L'espace patient doit être lisible sur téléphone.
 - **Une seule application pour toutes les cliniques** (on dit « multi-clients » ou « multi-tenant ») : chaque donnée appartient à une clinique, et le système empêche techniquement une clinique de voir les données d'une autre. C'est l'exigence de sécurité numéro un.

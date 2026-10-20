@@ -1,0 +1,10 @@
+# Dépendances et écrans compilés
+web/node_modules/
+internal/web/dist/app/
+
+# Exécutables
+/kassmedical
+/kassmedical.exe
+
+# Données locales (bases SQLite des cliniques)
+donnees/

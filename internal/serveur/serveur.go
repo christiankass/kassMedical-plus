@@ -1,0 +1,342 @@
+// Package serveur expose l'API HTTP et les écrans de kassMedical+.
+package serveur
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"mime"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/auth"
+	"github.com/christiankass/kassmedical-plus/internal/clinique"
+	"github.com/christiankass/kassmedical-plus/internal/roles"
+	"github.com/christiankass/kassmedical-plus/internal/web"
+)
+
+// NomCookie est le nom du cookie de session. Sa valeur est
+// « <code clinique>.<jeton> » : le code dit dans quelle base chercher la
+// session, et un jeton n'est valable que dans la base de sa clinique.
+const NomCookie = "km_session"
+
+// Serveur regroupe les dépendances des gestionnaires HTTP.
+type Serveur struct {
+	Cliniques *clinique.Registre
+}
+
+// Handler renvoie le routeur HTTP complet.
+func (s *Serveur) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/config", s.config)
+	mux.HandleFunc("POST /api/connexion", s.connexion)
+	mux.HandleFunc("POST /api/deconnexion", s.authentifie(s.deconnexion))
+	mux.HandleFunc("GET /api/moi", s.authentifie(s.moi))
+	mux.HandleFunc("GET /api/modules/{id}", s.authentifie(s.module))
+	mux.HandleFunc("GET /api/journal", s.authentifie(s.autorise("journal", s.journal)))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		erreur(w, http.StatusNotFound, "Adresse inconnue.")
+	})
+	mux.Handle("/", ecrans())
+	return entetesSecurite(mux)
+}
+
+// ---------- Contexte de la requête ----------
+
+type cleContexte struct{}
+
+type session struct {
+	clinique    *clinique.Clinique
+	utilisateur *auth.Utilisateur
+	jeton       string
+}
+
+func sessionDe(r *http.Request) *session {
+	return r.Context().Value(cleContexte{}).(*session)
+}
+
+// authentifie n'appelle suivant que si la requête porte une session valide.
+func (s *Serveur) authentifie(suivant http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(NomCookie)
+		if err != nil {
+			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
+			return
+		}
+		code, jeton, ok := strings.Cut(cookie.Value, ".")
+		if !ok {
+			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
+			return
+		}
+		c, err := s.Cliniques.Ouvrir(code)
+		if err != nil {
+			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
+			return
+		}
+		u, err := auth.Session(c.DB, jeton)
+		if errors.Is(err, auth.ErrSessionExpiree) {
+			audit.Enregistrer(c.DB, audit.Entree{UtilisateurID: &u.ID, Identifiant: u.Identifiant,
+				Action: audit.SessionExpiree, AdresseIP: ip(r)})
+			effacerCookie(w)
+			erreur(w, http.StatusUnauthorized, "Votre session a expiré après une période d'inactivité. Veuillez vous reconnecter.")
+			return
+		}
+		if err != nil {
+			if !errors.Is(err, auth.ErrSession) {
+				log.Printf("session : %v", err)
+			}
+			effacerCookie(w)
+			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
+			return
+		}
+		ctx := context.WithValue(r.Context(), cleContexte{}, &session{clinique: c, utilisateur: u, jeton: jeton})
+		suivant(w, r.WithContext(ctx))
+	}
+}
+
+// autorise n'appelle suivant que si le rôle a accès au module. Chaque
+// refus est inscrit au journal d'audit.
+func (s *Serveur) autorise(idModule string, suivant http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m, _ := roles.Trouver(idModule)
+		if !s.verifierAcces(w, r, m) {
+			return
+		}
+		suivant(w, r)
+	}
+}
+
+func (s *Serveur) verifierAcces(w http.ResponseWriter, r *http.Request, m roles.Module) bool {
+	se := sessionDe(r)
+	if m.Peut(se.utilisateur.Role) {
+		return true
+	}
+	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+		Identifiant: se.utilisateur.Identifiant, Action: audit.AccesRefuse, Cible: m.ID, AdresseIP: ip(r)})
+	erreur(w, http.StatusForbidden, "Accès refusé : votre rôle ne permet pas d'ouvrir cette page.")
+	return false
+}
+
+// ---------- Gestionnaires ----------
+
+func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
+	// Sur le serveur local d'une clinique, il n'y a qu'une clinique :
+	// l'écran de connexion n'a alors pas besoin de demander son code.
+	type cliniqueJSON struct {
+		Code string `json:"code"`
+		Nom  string `json:"nom"`
+	}
+	var rep struct {
+		Clinique *cliniqueJSON `json:"clinique"`
+		Demo     bool          `json:"demo"`
+	}
+	codes, err := s.Cliniques.Codes()
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	if len(codes) == 1 {
+		if c, err := s.Cliniques.Ouvrir(codes[0]); err == nil {
+			rep.Clinique = &cliniqueJSON{Code: c.Code, Nom: c.Nom}
+			rep.Demo = c.Code == "demo"
+		}
+	}
+	envoyer(w, rep)
+}
+
+func (s *Serveur) connexion(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Clinique    string `json:"clinique"`
+		Identifiant string `json:"identifiant"`
+		MotDePasse  string `json:"motDePasse"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	req.Clinique = strings.ToLower(strings.TrimSpace(req.Clinique))
+	req.Identifiant = strings.TrimSpace(req.Identifiant)
+
+	c, err := s.Cliniques.Ouvrir(req.Clinique)
+	if err != nil {
+		erreur(w, http.StatusUnauthorized, "Code clinique, identifiant ou mot de passe incorrect.")
+		return
+	}
+	u, err := auth.Authentifier(c.DB, req.Identifiant, req.MotDePasse)
+	entree := audit.Entree{Identifiant: req.Identifiant, AdresseIP: ip(r)}
+	if u != nil {
+		entree.UtilisateurID = &u.ID
+	}
+	switch {
+	case errors.Is(err, auth.ErrBloque):
+		entree.Action = audit.CompteBloque
+		audit.Enregistrer(c.DB, entree)
+		erreur(w, http.StatusTooManyRequests, "Trop d'essais incorrects : ce compte est bloqué pendant 5 minutes.")
+		return
+	case errors.Is(err, auth.ErrIdentifiants):
+		entree.Action = audit.EchecConnexion
+		audit.Enregistrer(c.DB, entree)
+		erreur(w, http.StatusUnauthorized, "Code clinique, identifiant ou mot de passe incorrect.")
+		return
+	case err != nil:
+		erreurInterne(w, err)
+		return
+	}
+	jeton, err := auth.OuvrirSession(c.DB, u.ID)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	entree.Action = audit.Connexion
+	audit.Enregistrer(c.DB, entree)
+	http.SetCookie(w, &http.Cookie{
+		Name:     NomCookie,
+		Value:    c.Code + "." + jeton,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil,
+		SameSite: http.SameSiteStrictMode,
+	})
+	s.envoyerMoi(w, c, u)
+}
+
+func (s *Serveur) deconnexion(w http.ResponseWriter, r *http.Request) {
+	se := sessionDe(r)
+	if err := auth.FermerSession(se.clinique.DB, se.jeton); err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+		Identifiant: se.utilisateur.Identifiant, Action: audit.Deconnexion, AdresseIP: ip(r)})
+	effacerCookie(w)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Serveur) moi(w http.ResponseWriter, r *http.Request) {
+	se := sessionDe(r)
+	s.envoyerMoi(w, se.clinique, se.utilisateur)
+}
+
+func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *auth.Utilisateur) {
+	modules := roles.Autorises(u.Role)
+	if modules == nil {
+		modules = []roles.Module{}
+	}
+	envoyer(w, map[string]any{
+		"utilisateur": u,
+		"libelleRole": roles.Libelles[u.Role],
+		"clinique":    map[string]string{"code": c.Code, "nom": c.Nom},
+		"modules":     modules,
+	})
+}
+
+func (s *Serveur) module(w http.ResponseWriter, r *http.Request) {
+	m, ok := roles.Trouver(r.PathValue("id"))
+	if !ok {
+		erreur(w, http.StatusNotFound, "Cette page n'existe pas.")
+		return
+	}
+	if !s.verifierAcces(w, r, m) {
+		return
+	}
+	se := sessionDe(r)
+	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+		Identifiant: se.utilisateur.Identifiant, Action: audit.OuverturePage, Cible: m.ID, AdresseIP: ip(r)})
+	envoyer(w, m)
+}
+
+func (s *Serveur) journal(w http.ResponseWriter, r *http.Request) {
+	entrees, err := audit.Derniers(sessionDe(r).clinique.DB, 500)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, entrees)
+}
+
+// ---------- Écrans ----------
+
+func ecrans() http.Handler {
+	fichiers, ok := web.Fichiers()
+	if !ok {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write([]byte("Les écrans de kassMedical+ n'ont pas été compilés. Lancez « npm run build » dans le dossier web/, puis recompilez le serveur.\n"))
+		})
+	}
+	statique := http.FileServerFS(fichiers)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Les écrans sont une application d'une seule page : toute adresse
+		// inconnue renvoie index.html.
+		chemin := strings.TrimPrefix(r.URL.Path, "/")
+		if chemin != "" {
+			if _, err := fs.Stat(fichiers, chemin); err != nil {
+				r.URL.Path = "/"
+			}
+		}
+		statique.ServeHTTP(w, r)
+	})
+}
+
+// ---------- Utilitaires ----------
+
+func entetesSecurite(suivant http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		suivant.ServeHTTP(w, r)
+	})
+}
+
+// lireJSON décode le corps de la requête. Exiger le type JSON empêche un
+// autre site d'envoyer un formulaire à la place de l'utilisateur.
+func lireJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/json" {
+		erreur(w, http.StatusUnsupportedMediaType, "Requête invalide.")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		erreur(w, http.StatusBadRequest, "Requête invalide.")
+		return false
+	}
+	return true
+}
+
+func envoyer(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	json.NewEncoder(w).Encode(v)
+}
+
+func erreur(w http.ResponseWriter, statut int, message string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(statut)
+	json.NewEncoder(w).Encode(map[string]string{"erreur": message})
+}
+
+func erreurInterne(w http.ResponseWriter, err error) {
+	log.Printf("erreur interne : %v", err)
+	erreur(w, http.StatusInternalServerError, "Erreur interne du serveur.")
+}
+
+func effacerCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: NomCookie, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode})
+}
+
+func ip(r *http.Request) string {
+	hote, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return hote
+}
