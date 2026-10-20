@@ -98,4 +98,111 @@ CREATE TABLE organismes (
 	cree_le              TEXT NOT NULL
 );
 `,
+	// 3 : dossier patient (étape 3)
+	`
+CREATE TABLE patients (
+	id                INTEGER PRIMARY KEY,
+	-- Numéro unique dans la clinique, par exemple KM-2026-00412.
+	numero            TEXT NOT NULL UNIQUE,
+	nom               TEXT NOT NULL,
+	post_nom          TEXT NOT NULL DEFAULT '',
+	prenom            TEXT NOT NULL DEFAULT '',
+	sexe              TEXT NOT NULL CHECK (sexe IN ('F', 'M')),
+	date_naissance    TEXT NOT NULL DEFAULT '', -- AAAA-MM-JJ, vide si inconnue
+	lieu_naissance    TEXT NOT NULL DEFAULT '',
+	nationalite       TEXT NOT NULL DEFAULT '',
+	telephone1        TEXT NOT NULL DEFAULT '',
+	telephone2        TEXT NOT NULL DEFAULT '',
+	telephone3        TEXT NOT NULL DEFAULT '',
+	email             TEXT NOT NULL DEFAULT '',
+	profession        TEXT NOT NULL DEFAULT '',
+	etat_civil        TEXT NOT NULL DEFAULT '',
+	ville             TEXT NOT NULL DEFAULT '',
+	commune           TEXT NOT NULL DEFAULT '',
+	adresse           TEXT NOT NULL DEFAULT '',
+	contact_nom       TEXT NOT NULL DEFAULT '', -- personne à prévenir
+	contact_telephone TEXT NOT NULL DEFAULT '',
+	numero_fosa       TEXT NOT NULL DEFAULT '',
+	-- Texte de recherche : noms sans accents, numéro et chiffres des téléphones.
+	recherche         TEXT NOT NULL DEFAULT '',
+	actif             INTEGER NOT NULL DEFAULT 1,
+	cree_le           TEXT NOT NULL,
+	cree_par          TEXT NOT NULL,
+	modifie_le        TEXT NOT NULL
+);
+CREATE INDEX patients_recherche ON patients(recherche);
+
+-- Historique des prises en charge : la ligne la plus récente est la
+-- prise en charge actuelle. organisme_id vide = patient privé.
+CREATE TABLE prises_en_charge (
+	id             INTEGER PRIMARY KEY,
+	patient_id     INTEGER NOT NULL REFERENCES patients(id),
+	organisme_id   INTEGER REFERENCES organismes(id),
+	matricule      TEXT NOT NULL DEFAULT '', -- numéro d'employé ou d'adhérent
+	depuis         TEXT NOT NULL,
+	enregistre_par TEXT NOT NULL
+);
+CREATE INDEX prises_en_charge_patient ON prises_en_charge(patient_id);
+
+-- Informations médicales (médecins et infirmiers seulement).
+CREATE TABLE dossiers_medicaux (
+	patient_id               INTEGER PRIMARY KEY REFERENCES patients(id),
+	groupe_sanguin           TEXT NOT NULL DEFAULT '',
+	electrophorese           TEXT NOT NULL DEFAULT '', -- AA, AS, SS, SC…
+	medecin_traitant         TEXT NOT NULL DEFAULT '',
+	antecedents_medicaux     TEXT NOT NULL DEFAULT '',
+	antecedents_chirurgicaux TEXT NOT NULL DEFAULT '',
+	antecedents_familiaux    TEXT NOT NULL DEFAULT '',
+	antecedents_gyneco       TEXT NOT NULL DEFAULT '',
+	mode_de_vie              TEXT NOT NULL DEFAULT '',
+	modifie_le               TEXT NOT NULL,
+	modifie_par              TEXT NOT NULL
+);
+
+CREATE TABLE allergies (
+	id         INTEGER PRIMARY KEY,
+	patient_id INTEGER NOT NULL REFERENCES patients(id),
+	substance  TEXT NOT NULL,
+	reaction   TEXT NOT NULL DEFAULT '',
+	gravite    TEXT NOT NULL CHECK (gravite IN ('legere', 'moderee', 'severe')),
+	actif      INTEGER NOT NULL DEFAULT 1,
+	cree_le    TEXT NOT NULL,
+	cree_par   TEXT NOT NULL
+);
+CREATE INDEX allergies_patient ON allergies(patient_id);
+
+-- Constantes vitales. Une valeur non mesurée reste vide (NULL).
+CREATE TABLE constantes (
+	id                  INTEGER PRIMARY KEY,
+	patient_id          INTEGER NOT NULL REFERENCES patients(id),
+	prise_le            TEXT NOT NULL,
+	temperature         REAL,    -- °C
+	tension_systolique  INTEGER, -- mmHg
+	tension_diastolique INTEGER, -- mmHg
+	pouls               INTEGER, -- battements par minute
+	frequence_resp      INTEGER, -- respirations par minute
+	spo2                INTEGER, -- %
+	glycemie            REAL,    -- g/L
+	poids               REAL,    -- kg
+	taille              REAL,    -- cm
+	perimetre_cranien   REAL,    -- cm
+	perimetre_abdominal REAL,    -- cm
+	saisi_par           TEXT NOT NULL
+);
+CREATE INDEX constantes_patient ON constantes(patient_id, prise_le);
+
+CREATE TABLE documents (
+	id          INTEGER PRIMARY KEY,
+	patient_id  INTEGER NOT NULL REFERENCES patients(id),
+	nom_fichier TEXT NOT NULL,
+	type        TEXT NOT NULL,
+	taille      INTEGER NOT NULL,
+	contenu     BLOB NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	actif       INTEGER NOT NULL DEFAULT 1,
+	cree_le     TEXT NOT NULL,
+	cree_par    TEXT NOT NULL
+);
+CREATE INDEX documents_patient ON documents(patient_id);
+`,
 }

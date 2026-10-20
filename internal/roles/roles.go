@@ -90,6 +90,20 @@ var Modules = []Module{
 		roles: []Role{Directeur}},
 }
 
+// Le dossier patient a deux parties : l'identité, que voit tout le module
+// « patients », et la partie médicale, réservée aux soignants (le
+// secrétariat ne voit ni antécédents, ni allergies, ni constantes).
+
+// VoitMedical indique si r peut lire la partie médicale d'un dossier.
+func VoitMedical(r Role) bool { return r == Medecin || r == Infirmier }
+
+// ModifieMedical indique si r peut modifier les antécédents, le groupe
+// sanguin et l'électrophorèse.
+func ModifieMedical(r Role) bool { return r == Medecin }
+
+// SaisitConstantes indique si r peut saisir constantes et allergies.
+func SaisitConstantes(r Role) bool { return r == Medecin || r == Infirmier }
+
 // Trouver renvoie le module d'identifiant id.
 func Trouver(id string) (Module, bool) {
 	for _, m := range Modules {
