@@ -13,9 +13,9 @@
     anomalies = true, // colorer les points hors norme
   } = $props();
 
-  const L = 560;
-  const H = 170;
-  const marge = { g: 44, d: 12, h: 12, b: 26 };
+  const L = 340;
+  const H = 150;
+  const marge = { g: 40, d: 10, h: 10, b: 24 };
 
   let points = $derived(
     series.map((s) => ({

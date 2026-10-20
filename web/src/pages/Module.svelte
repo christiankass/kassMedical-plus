@@ -35,10 +35,12 @@
     <Dossier id={sous} {onSessionPerdue} />
   {/key}
 {:else if module}
-  <div class="pile">
-    <h1>{module.titre}</h1>
-    <p class="sous-titre">{module.description}</p>
-  </div>
+  {#if module.id !== 'patients'}
+    <div class="pile">
+      <h1>{module.titre}</h1>
+      <p class="sous-titre">{module.description}</p>
+    </div>
+  {/if}
   {#if module.id === 'journal'}
     <Journal charger={api.journal} {onSessionPerdue} />
   {:else if module.id === 'patients'}

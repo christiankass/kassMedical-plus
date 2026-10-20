@@ -214,7 +214,7 @@ legend { padding: 0; margin-bottom: 0.35rem; }
 .bandeau-allergies { background: var(--critique-pale); border: 1px solid var(--critique); border-radius: var(--r-md); padding: 0.65rem 0.9rem; color: var(--encre); }
 .bandeau-allergies strong, .bandeau-allergies .severe, .texte-critique { color: var(--critique); }
 .bandeau-allergies .severe { font-weight: 700; }
-.grille-constantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.9rem; }
+.grille-constantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.9rem; }
 .avec-unite { display: flex; align-items: center; gap: 0.4rem; }
 .avec-unite input { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
 .unite { font-weight: 400; color: var(--encre-2); font-size: 0.85rem; min-width: 2.6rem; }
@@ -224,7 +224,7 @@ legend { padding: 0; margin-bottom: 0.35rem; }
 .courbe svg { width: 100%; height: auto; display: block; }
 .courbe .norme { fill: var(--succes-pale); }
 .courbe .grille { stroke: var(--trait); stroke-width: 1; }
-.courbe .axe { font: 11px var(--f-donnee); fill: var(--encre-2); }
+.courbe .axe { font: 10px var(--f-donnee); fill: var(--encre-2); }
 .courbe .ligne { fill: none; stroke-width: 2; stroke-linejoin: round; }
 .courbe .point { stroke: var(--surface); stroke-width: 1.5; }
 .courbe .ligne.serie-0 { stroke: var(--soin); }
