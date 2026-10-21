@@ -71,7 +71,7 @@ func lancerWindows(o *options) bool {
 		preparerConsole()
 		commeAdministrateur("-installer", installer)
 		return true
-	case o.motDePasse && o.donnees == "" && serviceInstalle():
+	case o.motDePasse && o.donnees == "" && (serviceInstalle() || existe(filepath.Join(donneesInstallees(), "plateforme.db"))):
 		// Les données du service sont dans ProgramData, réservé aux administrateurs.
 		preparerConsole()
 		commeAdministrateur("-mot-de-passe-admin", func() {
@@ -439,17 +439,25 @@ func retirerService() error {
 
 // ---------- Outils ----------
 
+func existe(chemin string) bool {
+	_, err := os.Stat(chemin)
+	return err == nil
+}
+
+// serviceInstalle dit si le service existe. Il demande le moins de droits
+// possible : mgr.Connect exige d'être administrateur et échouerait sur un
+// simple double-clic.
 func serviceInstalle() bool {
-	m, err := mgr.Connect()
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return false
 	}
-	defer m.Disconnect()
-	s, err := m.OpenService(nomService)
+	defer windows.CloseServiceHandle(m)
+	s, err := windows.OpenService(m, windows.StringToUTF16Ptr(nomService), windows.SERVICE_QUERY_STATUS)
 	if err != nil {
 		return false
 	}
-	s.Close()
+	windows.CloseServiceHandle(s)
 	return true
 }
 
