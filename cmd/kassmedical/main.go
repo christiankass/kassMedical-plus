@@ -86,6 +86,11 @@ func main() {
 
 	adresse := fmt.Sprintf(":%d", *port)
 	url := fmt.Sprintf("http://localhost:%d", *port)
+	if *enLigne {
+		// Une autre adresse que celle du serveur de la clinique : sur un même
+		// ordinateur d'essai, les deux connexions ne se mélangent pas.
+		url = fmt.Sprintf("http://127.0.0.1:%d", *port)
+	}
 	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: *enLigne}
 	srv := &http.Server{
 		Addr:              adresse,

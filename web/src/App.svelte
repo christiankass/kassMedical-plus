@@ -41,7 +41,13 @@
   onMount(() => {
     const changer = () => (route = lireRoute());
     window.addEventListener('hashchange', changer);
-    Promise.all([api.config().catch(() => null), api.moi().catch(() => null)])
+    // 403 : clinique suspendue par kassMedical+, le message dit pourquoi.
+    const lireMoi = () =>
+      api.moi().catch((e) => {
+        if (e.statut === 403) message = e.message;
+        return null;
+      });
+    Promise.all([api.config().catch(() => null), lireMoi()])
       .then(([c, m]) => {
         config = c;
         moi = m;
@@ -80,8 +86,9 @@
   <p class="centre">Chargement…</p>
 {:else if config?.installation}
   <Installation onInstalle={installe} />
-{:else if route.page === 'admin'}
-  <EspaceAdmin />
+{:else if route.page === 'admin' || config?.enLigne}
+  <!-- Le serveur en ligne n'a pas de connexion pour le personnel des cliniques. -->
+  <EspaceAdmin enLigne={config?.enLigne} />
 {:else if !moi}
   <Connexion {message} onConnecte={connecte} />
 {:else}
