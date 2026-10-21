@@ -343,4 +343,120 @@ CREATE TABLE synchro_etat (
 );
 INSERT INTO synchro_etat (id) VALUES (1);
 `,
+	// 7 : ordonnances et pharmacie (étape 7)
+	`
+-- Catalogue de la pharmacie. Les quantités sont comptées dans l'unité de
+-- vente (comprimé, flacon, boîte…) ; le prix de vente est en monnaie de
+-- la clinique, sans décimales.
+CREATE TABLE produits (
+	id             INTEGER PRIMARY KEY,
+	code           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	nom            TEXT NOT NULL,              -- nom commercial
+	generique      TEXT NOT NULL DEFAULT '',   -- DCI
+	dosage         TEXT NOT NULL DEFAULT '',
+	forme          TEXT NOT NULL DEFAULT '',   -- comprimé, sirop, injectable…
+	famille        TEXT NOT NULL DEFAULT '',
+	unite          TEXT NOT NULL DEFAULT 'unité',
+	prix_vente     INTEGER NOT NULL DEFAULT 0,
+	stock_securite INTEGER NOT NULL DEFAULT 0,
+	actif          INTEGER NOT NULL DEFAULT 1,
+	cree_le        TEXT NOT NULL,
+	modifie_le     TEXT NOT NULL
+);
+
+-- Livraison reçue d'un fournisseur.
+CREATE TABLE livraisons (
+	id          INTEGER PRIMARY KEY,
+	fournisseur TEXT NOT NULL,
+	reference   TEXT NOT NULL DEFAULT '',  -- numéro du bon de livraison
+	note        TEXT NOT NULL DEFAULT '',
+	recue_le    TEXT NOT NULL,
+	recue_par   TEXT NOT NULL
+);
+
+-- Un lot est une quantité d'un produit avec un même numéro et une même
+-- date de péremption. On délivre toujours le lot qui périme le premier.
+CREATE TABLE lots (
+	id             INTEGER PRIMARY KEY,
+	produit_id     INTEGER NOT NULL REFERENCES produits(id),
+	livraison_id   INTEGER REFERENCES livraisons(id),
+	numero         TEXT NOT NULL DEFAULT '',
+	peremption     TEXT NOT NULL,             -- AAAA-MM-JJ
+	quantite_recue INTEGER NOT NULL,
+	quantite       INTEGER NOT NULL CHECK (quantite >= 0), -- reste en stock
+	prix_achat     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX lots_produit ON lots(produit_id, peremption);
+
+-- Ordonnance d'une consultation : rédigée pendant la consultation,
+-- envoyée à la pharmacie à la clôture.
+CREATE TABLE ordonnances (
+	id              INTEGER PRIMARY KEY,
+	consultation_id INTEGER NOT NULL UNIQUE REFERENCES consultations(id),
+	patient_id      INTEGER NOT NULL REFERENCES patients(id),
+	medecin_id      INTEGER NOT NULL REFERENCES utilisateurs(id),
+	statut          TEXT NOT NULL DEFAULT 'redaction'
+		CHECK (statut IN ('redaction', 'a_delivrer', 'delivree', 'partielle', 'non_delivree', 'hors_pharmacie')),
+	cree_le         TEXT NOT NULL,
+	emise_le        TEXT,
+	delivree_le     TEXT,
+	delivree_par    TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX ordonnances_statut ON ordonnances(statut, emise_le);
+CREATE INDEX ordonnances_patient ON ordonnances(patient_id);
+
+-- Ligne d'ordonnance. Sans produit : médicament hors catalogue, que le
+-- patient achète ailleurs.
+CREATE TABLE lignes_ordonnance (
+	id                INTEGER PRIMARY KEY,
+	ordonnance_id     INTEGER NOT NULL REFERENCES ordonnances(id),
+	produit_id        INTEGER REFERENCES produits(id),
+	libelle           TEXT NOT NULL,
+	posologie         TEXT NOT NULL DEFAULT '', -- dose et fréquence : « 1 comprimé 3 fois par jour »
+	voie              TEXT NOT NULL DEFAULT '',
+	duree             TEXT NOT NULL DEFAULT '',
+	quantite          INTEGER NOT NULL DEFAULT 0,
+	quantite_delivree INTEGER NOT NULL DEFAULT 0,
+	prix_unitaire     INTEGER NOT NULL DEFAULT 0, -- figé à la délivrance, pour la caisse
+	ordre             INTEGER NOT NULL
+);
+CREATE INDEX lignes_ordonnance_ordonnance ON lignes_ordonnance(ordonnance_id);
+
+-- Vente au comptoir, à une personne avec ou sans dossier.
+CREATE TABLE ventes (
+	id         INTEGER PRIMARY KEY,
+	client     TEXT NOT NULL DEFAULT '',
+	patient_id INTEGER REFERENCES patients(id),
+	total      INTEGER NOT NULL,
+	statut     TEXT NOT NULL DEFAULT 'a_encaisser' CHECK (statut IN ('a_encaisser', 'payee', 'annulee')),
+	vendue_le  TEXT NOT NULL,
+	vendue_par TEXT NOT NULL
+);
+CREATE INDEX ventes_vendue_le ON ventes(vendue_le);
+
+CREATE TABLE lignes_vente (
+	id            INTEGER PRIMARY KEY,
+	vente_id      INTEGER NOT NULL REFERENCES ventes(id),
+	produit_id    INTEGER NOT NULL REFERENCES produits(id),
+	quantite      INTEGER NOT NULL CHECK (quantite > 0),
+	prix_unitaire INTEGER NOT NULL
+);
+CREATE INDEX lignes_vente_vente ON lignes_vente(vente_id);
+
+-- Chaque entrée ou sortie de stock, lot par lot. Quantité positive :
+-- entrée ; négative : sortie.
+CREATE TABLE mouvements_stock (
+	id            INTEGER PRIMARY KEY,
+	produit_id    INTEGER NOT NULL REFERENCES produits(id),
+	lot_id        INTEGER NOT NULL REFERENCES lots(id),
+	quantite      INTEGER NOT NULL,
+	type          TEXT NOT NULL CHECK (type IN ('livraison', 'delivrance', 'vente', 'ajustement')),
+	ordonnance_id INTEGER REFERENCES ordonnances(id),
+	vente_id      INTEGER REFERENCES ventes(id),
+	motif         TEXT NOT NULL DEFAULT '',
+	le            TEXT NOT NULL,
+	par           TEXT NOT NULL
+);
+CREATE INDEX mouvements_stock_produit ON mouvements_stock(produit_id, le);
+`,
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
+	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
 
@@ -627,6 +628,10 @@ func Cloturer(db *sql.DB, id, medecinID int64, sortir bool) error {
 	now := horodatage()
 	if _, err := tx.Exec(`UPDATE consultations SET statut = 'cloturee', cloture_le = ?, modifie_le = ? WHERE id = ?`,
 		now, now, id); err != nil {
+		return err
+	}
+	// L'ordonnance part à la pharmacie.
+	if err := pharmacie.Emettre(tx, id, now); err != nil {
 		return err
 	}
 	if sortir && passage != nil {
