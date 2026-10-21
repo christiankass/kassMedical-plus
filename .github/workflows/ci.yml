@@ -76,23 +76,29 @@ jobs:
         with:
           name: kassmedical-windows
 
-      - name: Installer comme service
+      - name: Installer comme service (le 8080 étant pris par un autre programme)
         shell: pwsh
         run: |
+          # Un autre programme écoute sur localhost:8080, comme chez christian.
+          $autre = [System.Net.Sockets.TcpListener]::new([ipaddress]::Loopback, 8080)
+          $autre.Start()
           echo "" | .\kassmedical.exe -installer
           $s = Get-Service kassmedical
           if ($s.Status -ne 'Running') { throw "service : $($s.Status)" }
-          $r = Invoke-RestMethod http://localhost:8080/api/config
+          $port = Get-Content "$env:ProgramData\kassMedical+\port.txt"
+          if ($port -ne '8580') { throw "port choisi : $port" }
+          $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service -or $r.codeRequis) { throw "config : $($r | ConvertTo-Json)" }
-          if (-not (Test-Path "$env:PUBLIC\Desktop\kassMedical+.url")) { throw "raccourci absent" }
+          if (-not (Select-String -Path "$env:PUBLIC\Desktop\kassMedical+.url" -Pattern '8580' -Quiet)) { throw "raccourci" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
+          $autre.Stop()
 
       - name: Redémarrage après un arrêt anormal
         shell: pwsh
         run: |
           Stop-Process -Name kassmedical -Force
           Start-Sleep -Seconds 12
-          $r = Invoke-RestMethod http://localhost:8080/api/config
+          $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service) { throw "le service n'a pas redémarré" }
 
       - name: Désinstaller
