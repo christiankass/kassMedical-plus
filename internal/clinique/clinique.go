@@ -27,6 +27,13 @@ var codeValide = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,31}$`)
 // ErrInconnue signale une clinique qui n'existe pas.
 var ErrInconnue = errors.New("clinique inconnue")
 
+// VersionSchema est le numéro de la dernière migration des bases de
+// clinique de ce programme.
+func VersionSchema() int { return len(migrations) }
+
+// Chemin renvoie le fichier de la base d'une clinique.
+func (r *Registre) Chemin(code string) string { return r.chemin(code) }
+
 // CodeValide indique si code peut servir de code de clinique.
 func CodeValide(code string) bool { return codeValide.MatchString(code) }
 
@@ -40,6 +47,11 @@ type Clinique struct {
 // Registre donne accès aux bases des cliniques d'un dossier de données.
 type Registre struct {
 	dossier string
+
+	// Preparer, s'il est donné, est appelé sur chaque base à son
+	// ouverture (sur le serveur d'une clinique : les déclencheurs de la
+	// synchronisation).
+	Preparer func(db *sql.DB) error
 
 	mu       sync.Mutex
 	ouvertes map[string]*Clinique
@@ -114,6 +126,20 @@ func (r *Registre) Creer(code, nom string) (*Clinique, error) {
 	return c, nil
 }
 
+// Copie ouvre la base d'une clinique sur le serveur en ligne, en la
+// créant vide si besoin : elle se remplit avec ce qu'envoie la clinique.
+func (r *Registre) Copie(code string) (*Clinique, error) {
+	if !CodeValide(code) {
+		return nil, ErrInconnue
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.ouvertes[code]; ok {
+		return c, nil
+	}
+	return r.ouvrirFichier(code)
+}
+
 // Annuler ferme et efface une clinique qui vient d'être créée, quand la
 // suite de sa création a échoué. Ne jamais l'utiliser sur une clinique
 // qui contient des données.
@@ -141,6 +167,12 @@ func (r *Registre) ouvrirFichier(code string) (*Clinique, error) {
 	db, err := base.Ouvrir(r.chemin(code), migrations)
 	if err != nil {
 		return nil, fmt.Errorf("clinique %s : %w", code, err)
+	}
+	if r.Preparer != nil {
+		if err := r.Preparer(db); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("clinique %s : %w", code, err)
+		}
 	}
 	c := &Clinique{Code: code, DB: db}
 	// La ligne n'existe pas encore juste après une création.
