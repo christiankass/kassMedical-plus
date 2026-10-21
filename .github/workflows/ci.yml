@@ -91,10 +91,13 @@ jobs:
       - name: Réparer quand un autre programme prend localhost:8080
         shell: pwsh
         run: |
-          # Comme chez christian : un autre programme se réserve 127.0.0.1:8080
-          # alors que kassMedical+ écoute déjà sur toutes les adresses.
+          # Comme chez christian : un autre programme tient 127.0.0.1:8080, et
+          # kassMedical+, démarré après lui, écoute sur toutes les adresses.
+          Stop-Service kassmedical
           $autre = [System.Net.Sockets.TcpListener]::new([ipaddress]::Loopback, 8080)
           $autre.Start()
+          Start-Service kassmedical
+          Start-Sleep -Seconds 3
           echo "" | .\kassmedical.exe
           $port = Get-Content "$env:ProgramData\kassMedical+\port.txt"
           if ($port -ne '8580') { throw "port choisi : $port" }
