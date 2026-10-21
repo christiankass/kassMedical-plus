@@ -44,7 +44,7 @@
   {/key}
 {:else if module}
   {#if !['patients', 'rendez-vous', 'consultations'].includes(module.id)}
-    <div class="pile">
+    <div class="titre-page">
       <h1>{module.titre}</h1>
       <p class="sous-titre">{module.description}</p>
     </div>

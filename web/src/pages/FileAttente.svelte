@@ -246,19 +246,21 @@
 
   <section class="colonne">
     <h2>Terminés <span class="compte">{termines.length}</span></h2>
-    <ul class="liste-simple carte">
-      {#each termines as p (p.id)}
-        <li>
-          <div class="rangee" style="gap:0.5rem">
-            <span class="mono petit">{p.numero}</span>
-            <a href="#/module/patients/{p.patient.id}" class="nom-patient">{p.patient.nomComplet}</a>
-            <span class="puce {p.statut === 'sorti' ? 'actif' : 'inactif'}">{p.statut === 'sorti' ? `Sorti à ${heure(p.sortiLe)}` : 'Reparti sans être vu'}</span>
-          </div>
-        </li>
-      {:else}
-        <li class="petit">Personne pour l'instant.</li>
-      {/each}
-    </ul>
+    {#if termines.length}
+      <ul class="liste-simple carte">
+        {#each termines as p (p.id)}
+          <li>
+            <div class="rangee" style="gap:0.5rem">
+              <span class="mono petit">{p.numero}</span>
+              <a href="#/module/patients/{p.patient.id}" class="nom-patient">{p.patient.nomComplet}</a>
+              <span class="puce {p.statut === 'sorti' ? 'actif' : 'inactif'}">{p.statut === 'sorti' ? `Sorti à ${heure(p.sortiLe)}` : 'Reparti sans être vu'}</span>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="vide carte">Personne pour l'instant.</p>
+    {/if}
   </section>
 </div>
 <p class="petit">La file se met à jour toute seule toutes les 15 secondes, sur tous les postes.</p>

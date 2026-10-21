@@ -87,7 +87,7 @@
           <label class="champ">
             Identifiant
             <input id="pe-identifiant" bind:value={formulaire.identifiant} autocomplete="off" required />
-            <span class="aide">Sans espace ni accent, par exemple « mukendi.a ».</span>
+            <span class="aide">Sans espace ni accent, par exemple «&nbsp;mukendi.a&nbsp;».</span>
           </label>
         {/if}
         <label class="champ">
