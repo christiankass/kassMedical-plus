@@ -214,6 +214,10 @@ func (s *Serveur) creerClinique(w http.ResponseWriter, r *http.Request) {
 	if !lireJSON(w, r, &req) {
 		return
 	}
+	if s.EnLigne {
+		erreur(w, http.StatusBadRequest, "Sur le serveur en ligne, on crée un abonnement : la clinique elle-même se crée sur son serveur local.")
+		return
+	}
 	admin := adminDe(r)
 	req.Code = strings.ToLower(strings.TrimSpace(req.Code))
 	req.Nom = strings.TrimSpace(req.Nom)

@@ -32,6 +32,10 @@ type Serveur struct {
 	Cliniques  *clinique.Registre
 	Plateforme *plateforme.Plateforme
 
+	// EnLigne est vrai sur le serveur en ligne de kassMedical+, qui reçoit
+	// une copie des données des cliniques (option -en-ligne).
+	EnLigne bool
+
 	// Mise à jour automatique (absente dans les tests).
 	MiseAJour  *miseajour.Gestionnaire
 	Exe        string           // chemin du programme en cours
@@ -109,6 +113,18 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/mise-a-jour", s.administrateur(s.etatMiseAJour))
 	mux.HandleFunc("POST /api/admin/mise-a-jour/installation", s.administrateur(s.installerMiseAJour))
 
+	// Synchronisation avec le serveur en ligne
+	mux.HandleFunc("GET /api/synchro", s.authentifie(s.autorise("parametres", s.etatSynchro)))
+	mux.HandleFunc("GET /api/admin/cliniques/{code}/liaison", s.administrateur(s.liaisonAdmin))
+	mux.HandleFunc("PUT /api/admin/cliniques/{code}/liaison", s.administrateur(s.lierClinique))
+	mux.HandleFunc("DELETE /api/admin/cliniques/{code}/liaison", s.administrateur(s.delierClinique))
+	mux.HandleFunc("POST /api/admin/cliniques/{code}/liaison/envoi", s.administrateur(s.envoyerClinique))
+	mux.HandleFunc("POST /api/synchro/envoi", s.recevoir)
+	mux.HandleFunc("GET /api/admin/abonnements", s.administrateur(s.abonnements))
+	mux.HandleFunc("POST /api/admin/abonnements", s.administrateur(s.creerAbonnement))
+	mux.HandleFunc("POST /api/admin/abonnements/{code}/cle", s.administrateur(s.nouvelleCle))
+	mux.HandleFunc("POST /api/admin/abonnements/{code}/suspension", s.administrateur(s.suspendre))
+
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
 	mux.HandleFunc("POST /api/admin/connexion", s.connexionAdmin)
@@ -172,6 +188,9 @@ func (s *Serveur) authentifie(suivant http.HandlerFunc) http.HandlerFunc {
 			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
 			return
 		}
+		if s.cliniqueFermee(w, c) {
+			return
+		}
 		ctx := context.WithValue(r.Context(), cleContexte{}, &session{clinique: c, utilisateur: u, jeton: jeton})
 		suivant(w, r.WithContext(ctx))
 	}
@@ -218,6 +237,8 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		Installation bool `json:"installation"`
 		// Version est le numéro du programme (0 : version de test).
 		Version int `json:"version"`
+		// EnLigne est vrai sur le serveur en ligne de kassMedical+.
+		EnLigne bool `json:"enLigne"`
 	}
 	installee, err := s.Plateforme.Installee()
 	if err != nil {
@@ -225,6 +246,7 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.Installation = !installee
+	rep.EnLigne = s.EnLigne
 	if s.MiseAJour != nil {
 		rep.Version = s.MiseAJour.Actuelle
 	}
@@ -233,7 +255,7 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	if len(codes) == 1 {
+	if len(codes) == 1 && !s.EnLigne {
 		if c, err := s.Cliniques.Ouvrir(codes[0]); err == nil {
 			if coord, err := parametres.LireCoordonnees(c.DB); err == nil {
 				rep.Clinique = &cliniqueJSON{Code: c.Code, Nom: coord.Nom, Logo: coord.Logo}
@@ -259,6 +281,9 @@ func (s *Serveur) connexion(w http.ResponseWriter, r *http.Request) {
 	c, err := s.Cliniques.Ouvrir(req.Clinique)
 	if err != nil {
 		erreur(w, http.StatusUnauthorized, "Code clinique, identifiant ou mot de passe incorrect.")
+		return
+	}
+	if s.cliniqueFermee(w, c) {
 		return
 	}
 	u, err := auth.Authentifier(c.DB, req.Identifiant, req.MotDePasse)
