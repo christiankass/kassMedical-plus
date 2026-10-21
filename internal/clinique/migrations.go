@@ -253,4 +253,71 @@ CREATE TABLE passages (
 CREATE INDEX passages_jour ON passages(jour, statut);
 CREATE INDEX passages_patient ON passages(patient_id);
 `,
+
+	// 5 : consultations (étape 5)
+	`
+CREATE TABLE consultations (
+	id                INTEGER PRIMARY KEY,
+	patient_id        INTEGER NOT NULL REFERENCES patients(id),
+	passage_id        INTEGER REFERENCES passages(id),
+	medecin_id        INTEGER NOT NULL REFERENCES utilisateurs(id),
+	statut            TEXT NOT NULL DEFAULT 'ouverte' CHECK (statut IN ('ouverte', 'cloturee')),
+	plainte           TEXT NOT NULL DEFAULT '',
+	histoire          TEXT NOT NULL DEFAULT '',
+	interrogatoire    TEXT NOT NULL DEFAULT '',
+	examen_physique   TEXT NOT NULL DEFAULT '',
+	soins             TEXT NOT NULL DEFAULT '',
+	conduite          TEXT NOT NULL DEFAULT '',
+	ordonnance_sortie TEXT NOT NULL DEFAULT '',
+	commence_le       TEXT NOT NULL,
+	modifie_le        TEXT NOT NULL,
+	cloture_le        TEXT
+);
+CREATE INDEX consultations_patient ON consultations(patient_id, commence_le);
+CREATE INDEX consultations_medecin ON consultations(medecin_id, statut);
+
+-- Diagnostics d'une consultation : code CIM-10 (ou vide) et libellé.
+CREATE TABLE diagnostics (
+	id              INTEGER PRIMARY KEY,
+	consultation_id INTEGER NOT NULL REFERENCES consultations(id),
+	code            TEXT NOT NULL DEFAULT '',
+	libelle         TEXT NOT NULL,
+	principal       INTEGER NOT NULL DEFAULT 0,
+	ordre           INTEGER NOT NULL
+);
+CREATE INDEX diagnostics_consultation ON diagnostics(consultation_id);
+CREATE INDEX diagnostics_code ON diagnostics(code);
+
+-- Examens demandés (laboratoire ou imagerie). Le laboratoire les reçoit
+-- à l'étape 8.
+CREATE TABLE demandes_examens (
+	id              INTEGER PRIMARY KEY,
+	consultation_id INTEGER NOT NULL REFERENCES consultations(id),
+	patient_id      INTEGER NOT NULL REFERENCES patients(id),
+	type            TEXT NOT NULL CHECK (type IN ('labo', 'imagerie')),
+	code            TEXT NOT NULL DEFAULT '',
+	libelle         TEXT NOT NULL,
+	famille         TEXT NOT NULL DEFAULT '',
+	urgent          INTEGER NOT NULL DEFAULT 0,
+	note            TEXT NOT NULL DEFAULT '',
+	statut          TEXT NOT NULL DEFAULT 'demande' CHECK (statut IN ('demande', 'annule')),
+	demande_le      TEXT NOT NULL,
+	demande_par     TEXT NOT NULL
+);
+CREATE INDEX demandes_examens_statut ON demandes_examens(type, statut, demande_le);
+CREATE INDEX demandes_examens_consultation ON demandes_examens(consultation_id);
+
+-- Avis demandé à un confrère sur une consultation.
+CREATE TABLE avis (
+	id              INTEGER PRIMARY KEY,
+	consultation_id INTEGER NOT NULL REFERENCES consultations(id),
+	demandeur_id    INTEGER NOT NULL REFERENCES utilisateurs(id),
+	medecin_id      INTEGER NOT NULL REFERENCES utilisateurs(id),
+	question        TEXT NOT NULL,
+	reponse         TEXT NOT NULL DEFAULT '',
+	demande_le      TEXT NOT NULL,
+	repondu_le      TEXT
+);
+CREATE INDEX avis_medecin ON avis(medecin_id, repondu_le);
+`,
 }

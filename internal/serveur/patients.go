@@ -12,6 +12,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/accueil"
 	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/consultations"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
@@ -139,7 +140,13 @@ func (s *Serveur) lirePatient(w http.ResponseWriter, r *http.Request) {
 			erreurInterne(w, err)
 			return
 		}
-		rep["medical"] = map[string]any{"infos": infos, "allergies": allergies, "constantes": constantes, "documents": docs}
+		cons, err := consultations.DuPatient(db, id)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
+		rep["medical"] = map[string]any{"infos": infos, "allergies": allergies, "constantes": constantes, "documents": docs,
+			"consultations": cons}
 	}
 	s.tracerPatient(r, audit.OuvertureDossier, p.Numero, "")
 	envoyer(w, rep)

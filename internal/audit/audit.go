@@ -40,6 +40,14 @@ const (
 	RendezVous       = "rendez_vous"
 	ArriveePatient   = "arrivee_patient"
 	ModificationFile = "modification_file"
+
+	// Étape 5
+	OuvertureConsultation    = "ouverture_consultation"
+	ModificationConsultation = "modification_consultation"
+	DemandeExamen            = "demande_examen"
+	DemandeAvis              = "demande_avis"
+	ReponseAvis              = "reponse_avis"
+	ClotureConsultation      = "cloture_consultation"
 )
 
 // Entree est une ligne du journal.

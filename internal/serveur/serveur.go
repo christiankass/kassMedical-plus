@@ -88,6 +88,21 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/accueil/rendez-vous", rdv(s.prendreRendezVous))
 	mux.HandleFunc("PUT /api/accueil/rendez-vous/{id}/statut", rdv(s.changerStatutRendezVous))
 
+	// Consultations (médecins seulement)
+	cons := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("consultations", h)) }
+	mux.HandleFunc("GET /api/consultations", cons(s.tableauConsultations))
+	mux.HandleFunc("GET /api/consultations/references", cons(s.referencesConsultation))
+	mux.HandleFunc("GET /api/consultations/cim10", cons(s.chercherCIM10))
+	mux.HandleFunc("POST /api/consultations", cons(s.commencerConsultation))
+	mux.HandleFunc("GET /api/consultations/{id}", cons(s.lireConsultation))
+	mux.HandleFunc("PUT /api/consultations/{id}", cons(s.enregistrerConsultation))
+	mux.HandleFunc("PUT /api/consultations/{id}/diagnostics", cons(s.definirDiagnostics))
+	mux.HandleFunc("POST /api/consultations/{id}/examens", cons(s.demanderExamen))
+	mux.HandleFunc("POST /api/consultations/{id}/examens/{eid}/annulation", cons(s.annulerExamen))
+	mux.HandleFunc("POST /api/consultations/{id}/avis", cons(s.demanderAvis))
+	mux.HandleFunc("POST /api/consultations/{id}/cloture", cons(s.cloturerConsultation))
+	mux.HandleFunc("POST /api/avis/{id}/reponse", cons(s.repondreAvis))
+
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))
 	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("parametres", s.installerMiseAJour)))
