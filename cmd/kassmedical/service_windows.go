@@ -1,0 +1,441 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+	"golang.org/x/sys/windows/svc"
+	"golang.org/x/sys/windows/svc/mgr"
+
+	"github.com/christiankass/kassmedical-plus/internal/miseajour"
+)
+
+const (
+	nomService      = "kassmedical"
+	nomAffiche      = "kassMedical+"
+	cleDesinstaller = `Software\Microsoft\Windows\CurrentVersion\Uninstall\kassMedical+`
+	portInstalle    = 8080
+)
+
+// Emplacements de l'installation : le programme dans « Program Files »,
+// les données (bases, sauvegardes, journal du serveur) dans « ProgramData ».
+func dossierProgramme() string { return filepath.Join(os.Getenv("ProgramFiles"), nomAffiche) }
+func dossierCommun() string    { return filepath.Join(os.Getenv("ProgramData"), nomAffiche) }
+func donneesInstallees() string {
+	return filepath.Join(dossierCommun(), "donnees")
+}
+func adresseLocale() string { return fmt.Sprintf("http://localhost:%d", portInstalle) }
+
+// lancerWindows décide quoi faire sous Windows. Il renvoie faux quand le
+// programme doit tourner dans la fenêtre de commande, comme avant.
+func lancerWindows(o *options) bool {
+	if service, _ := svc.IsWindowsService(); service {
+		executerService(o)
+		return true
+	}
+	switch {
+	case o.desinstaller:
+		preparerConsole()
+		commeAdministrateur("-desinstaller", desinstaller)
+		return true
+	case o.installer:
+		preparerConsole()
+		commeAdministrateur("-installer", installer)
+		return true
+	case o.nombre > 0:
+		// Des options : on garde la fenêtre (essais, serveur en ligne).
+		return false
+	}
+	// Double-clic sur kassmedical.exe.
+	preparerConsole()
+	if serviceInstalle() {
+		demarrerSiArrete()
+		fmt.Println("kassMedical+ est déjà installé : ouverture dans le navigateur…")
+		ouvrirNavigateur(adresseLocale())
+		time.Sleep(time.Second)
+		return true
+	}
+	commeAdministrateur("-installer", installer)
+	return true
+}
+
+// ---------- Le service ----------
+
+type serviceKM struct{ o *options }
+
+func executerService(o *options) {
+	enService = true
+	o.navigateur = false
+	o.port = portInstalle
+	if o.donnees == "" {
+		o.donnees = donneesInstallees()
+	}
+	os.MkdirAll(o.donnees, 0o755)
+	// Ce que le serveur écrit va dans un fichier, faute de fenêtre.
+	if f, err := os.OpenFile(filepath.Join(dossierCommun(), "journal-serveur.txt"),
+		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
+		os.Stdout, os.Stderr = f, f
+		fmt.Printf("\n----- %s -----\n", time.Now().Format("02/01/2006 15:04:05"))
+	}
+	if err := svc.Run(nomService, &serviceKM{o}); err != nil {
+		fmt.Println("Erreur du service : " + err.Error())
+		os.Exit(1)
+	}
+}
+
+// Execute est appelé par Windows : il démarre le serveur puis attend
+// l'ordre d'arrêt (arrêt du service ou de l'ordinateur).
+func (s *serviceKM) Execute(_ []string, ordres <-chan svc.ChangeRequest, etat chan<- svc.Status) (bool, uint32) {
+	etat <- svc.Status{State: svc.StartPending}
+	arret := make(chan struct{})
+	fini := make(chan struct{})
+	go func() {
+		executer(s.o, arret)
+		close(fini)
+	}()
+	etat <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
+	for {
+		select {
+		case o := <-ordres:
+			switch o.Cmd {
+			case svc.Interrogate:
+				etat <- o.CurrentStatus
+			case svc.Stop, svc.Shutdown:
+				etat <- svc.Status{State: svc.StopPending, WaitHint: 20000}
+				close(arret)
+				select {
+				case <-fini:
+				case <-time.After(20 * time.Second):
+				}
+				return false, 0
+			}
+		case <-fini:
+			// Arrêt inattendu : un code d'erreur fait relancer le service.
+			return true, 1
+		}
+	}
+}
+
+// ---------- Installation ----------
+
+// commeAdministrateur exécute f si le programme a les droits
+// d'administrateur ; sinon, il se relance en les demandant (fenêtre
+// « Voulez-vous autoriser… » de Windows).
+func commeAdministrateur(option string, f func()) {
+	if windows.GetCurrentProcessToken().IsElevated() {
+		f()
+		return
+	}
+	exe, _ := os.Executable()
+	fmt.Println("Windows va demander l'autorisation d'installer kassMedical+ : répondez Oui.")
+	err := windows.ShellExecute(0, windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe),
+		windows.StringToUTF16Ptr(option), windows.StringToUTF16Ptr(filepath.Dir(exe)), windows.SW_NORMAL)
+	if err != nil {
+		patienter("Autorisation refusée : kassMedical+ n'a pas été installé.")
+	}
+}
+
+func installer() {
+	fmt.Println("Installation de kassMedical+ sur cet ordinateur…")
+	if serviceInstalle() {
+		demarrerSiArrete()
+		fmt.Println("kassMedical+ est déjà installé.")
+		ouvrirNavigateur(adresseLocale())
+		patienter("")
+		return
+	}
+	if portOccupe(portInstalle) {
+		patienter("Le port 8080 est déjà utilisé, sans doute par une ancienne fenêtre noire de kassMedical+.\n" +
+			"Fermez-la, puis double-cliquez de nouveau sur kassmedical.exe.")
+		return
+	}
+	source, err := os.Executable()
+	if err != nil {
+		patienter("Erreur : " + err.Error())
+		return
+	}
+	programme := filepath.Join(dossierProgramme(), "kassmedical.exe")
+	etapes := []struct {
+		texte string
+		faire func() error
+	}{
+		{"Copie du programme", func() error { return copierProgramme(source, programme) }},
+		{"Reprise des données", func() error { return reprendreDonnees(filepath.Join(filepath.Dir(source), "donnees")) }},
+		{"Création du service Windows", func() error { return creerService(programme) }},
+		{"Ouverture du pare-feu pour les autres postes", func() error { return ouvrirPareFeu(programme) }},
+		{"Raccourcis sur le bureau et dans le menu Démarrer", creerRaccourcis},
+		{"Inscription dans « Applications installées »", func() error { return inscrire(programme) }},
+		{"Démarrage", demarrerSiArrete},
+	}
+	for _, e := range etapes {
+		fmt.Printf("  - %s… ", e.texte)
+		if err := e.faire(); err != nil {
+			fmt.Println("échec")
+			patienter("Erreur : " + err.Error())
+			return
+		}
+		fmt.Println("ok")
+	}
+	fmt.Print("  - Attente du serveur… ")
+	if attendreServeur(2 * time.Minute) {
+		fmt.Println("ok")
+	} else {
+		fmt.Println("pas encore de réponse (il continue de démarrer)")
+	}
+	fmt.Println()
+	fmt.Println("kassMedical+ est installé. Il démarre maintenant tout seul avec l'ordinateur,")
+	fmt.Println("sans fenêtre noire. Pour l'ouvrir : l'icône kassMedical+ du bureau.")
+	fmt.Println("Données : " + donneesInstallees())
+	ouvrirNavigateur(adresseLocale())
+	fmt.Println()
+	fmt.Println("Cette fenêtre se ferme dans 15 secondes.")
+	time.Sleep(15 * time.Second)
+}
+
+func copierProgramme(source, cible string) error {
+	if strings.EqualFold(filepath.Clean(source), filepath.Clean(cible)) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(cible), 0o755); err != nil {
+		return err
+	}
+	return copierFichier(source, cible)
+}
+
+// reprendreDonnees copie les données des essais (le dossier « donnees » à
+// côté du kassmedical.exe double-cliqué), si l'installation n'en a pas
+// encore.
+func reprendreDonnees(anciennes string) error {
+	cible := donneesInstallees()
+	if _, err := os.Stat(cible); err == nil {
+		return nil
+	}
+	if _, err := os.Stat(anciennes); err != nil {
+		return os.MkdirAll(cible, 0o755)
+	}
+	return filepath.WalkDir(anciennes, func(chemin string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(anciennes, chemin)
+		vers := filepath.Join(cible, rel)
+		if d.IsDir() {
+			return os.MkdirAll(vers, 0o755)
+		}
+		return copierFichier(chemin, vers)
+	})
+}
+
+func copierFichier(de, vers string) error {
+	src, err := os.Open(de)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.Create(vers)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		dst.Close()
+		return err
+	}
+	return dst.Close()
+}
+
+func creerService(programme string) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.CreateService(nomService, programme, mgr.Config{
+		DisplayName: nomAffiche,
+		Description: "Serveur kassMedical+ de la clinique. Il fonctionne sans internet et envoie une copie des données au serveur en ligne.",
+		StartType:   mgr.StartAutomatic,
+	})
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	// Après un arrêt anormal ou une mise à jour, Windows relance le service
+	// au bout de 5 secondes.
+	relance := mgr.RecoveryAction{Type: mgr.ServiceRestart, Delay: 5 * time.Second}
+	if err := s.SetRecoveryActions([]mgr.RecoveryAction{relance, relance, relance}, 3600); err != nil {
+		return err
+	}
+	return s.SetRecoveryActionsOnNonCrashFailures(true)
+}
+
+func ouvrirPareFeu(programme string) error {
+	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAffiche).Run()
+	return exec.Command("netsh", "advfirewall", "firewall", "add", "rule", "name="+nomAffiche,
+		"dir=in", "action=allow", "program="+programme, "enable=yes", "profile=any").Run()
+}
+
+// Les raccourcis sont des liens internet : ils ouvrent l'application dans
+// le navigateur, pour tous les comptes Windows de l'ordinateur.
+func cheminsRaccourcis() []string {
+	return []string{
+		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nomAffiche+".url"),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`, nomAffiche+".url"),
+	}
+}
+
+func creerRaccourcis() error {
+	contenu := "[InternetShortcut]\r\nURL=" + adresseLocale() + "\r\n" +
+		"IconFile=" + filepath.Join(dossierProgramme(), "kassmedical.exe") + "\r\nIconIndex=0\r\n"
+	for _, c := range cheminsRaccourcis() {
+		if err := os.WriteFile(c, []byte(contenu), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func inscrire(programme string) error {
+	k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, cleDesinstaller, registry.SET_VALUE)
+	if err != nil {
+		return err
+	}
+	defer k.Close()
+	textes := map[string]string{
+		"DisplayName":     nomAffiche,
+		"Publisher":       nomAffiche,
+		"DisplayIcon":     programme,
+		"InstallLocation": dossierProgramme(),
+		"UninstallString": `"` + programme + `" -desinstaller`,
+		"DisplayVersion":  strconv.Itoa(miseajour.Nouveau().Actuelle),
+	}
+	for nom, v := range textes {
+		if err := k.SetStringValue(nom, v); err != nil {
+			return err
+		}
+	}
+	k.SetDWordValue("NoModify", 1)
+	return k.SetDWordValue("NoRepair", 1)
+}
+
+// ---------- Désinstallation ----------
+
+// desinstaller retire le service, les raccourcis et le programme. Les
+// données restent dans ProgramData : rien n'est jamais effacé.
+func desinstaller() {
+	fmt.Println("Désinstallation de kassMedical+…")
+	if m, err := mgr.Connect(); err == nil {
+		if s, err := m.OpenService(nomService); err == nil {
+			s.Control(svc.Stop)
+			attendreArret(s, 30*time.Second)
+			if err := s.Delete(); err != nil {
+				fmt.Println("Service : " + err.Error())
+			}
+			s.Close()
+		}
+		m.Disconnect()
+	}
+	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAffiche).Run()
+	for _, c := range cheminsRaccourcis() {
+		os.Remove(c)
+	}
+	registry.DeleteKey(registry.LOCAL_MACHINE, cleDesinstaller)
+	fmt.Println()
+	fmt.Println("kassMedical+ est désinstallé. Les données restent dans " + dossierCommun() + ".")
+	// Le programme en cours ne peut pas s'effacer lui-même : une commande
+	// le fait quelques secondes après sa fermeture.
+	exec.Command("cmd", "/c", "ping -n 4 127.0.0.1 >nul & rmdir /s /q \""+dossierProgramme()+"\"").Start()
+	time.Sleep(5 * time.Second)
+}
+
+// ---------- Outils ----------
+
+func serviceInstalle() bool {
+	m, err := mgr.Connect()
+	if err != nil {
+		return false
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(nomService)
+	if err != nil {
+		return false
+	}
+	s.Close()
+	return true
+}
+
+// demarrerSiArrete démarre le service s'il ne tourne pas. Sans droits
+// d'administrateur, ce n'est pas grave : il démarre avec l'ordinateur.
+func demarrerSiArrete() error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(nomService)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	st, err := s.Query()
+	if err == nil && st.State != svc.Stopped {
+		return nil
+	}
+	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+		return err
+	}
+	return nil
+}
+
+func attendreArret(s *mgr.Service, max time.Duration) {
+	fin := time.Now().Add(max)
+	for time.Now().Before(fin) {
+		if st, err := s.Query(); err != nil || st.State == svc.Stopped {
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
+func attendreServeur(max time.Duration) bool {
+	fin := time.Now().Add(max)
+	client := &http.Client{Timeout: 2 * time.Second}
+	for time.Now().Before(fin) {
+		if r, err := client.Get(adresseLocale() + "/api/config"); err == nil {
+			r.Body.Close()
+			return true
+		}
+		time.Sleep(time.Second)
+	}
+	return false
+}
+
+func portOccupe(port int) bool {
+	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return true
+	}
+	l.Close()
+	return false
+}
+
+// patienter affiche un message et attend Entrée, pour qu'on ait le temps
+// de le lire avant que la fenêtre se ferme.
+func patienter(message string) {
+	if message != "" {
+		fmt.Println()
+		fmt.Println(message)
+	}
+	fmt.Println("Appuyez sur Entrée pour fermer.")
+	fmt.Scanln()
+}

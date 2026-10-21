@@ -2,7 +2,11 @@
   import { api } from '../lib/api.js';
   import Marque from '../lib/Marque.svelte';
 
-  let { onInstalle } = $props();
+  let { config, onInstalle } = $props();
+
+  // En service Windows, le code n'est demandé qu'aux autres ordinateurs,
+  // qui ne peuvent pas le voir : ils doivent passer par le serveur.
+  let surUnAutrePoste = $derived(config?.service && config?.codeRequis);
 
   let code = $state('');
   let nomComplet = $state('');
@@ -32,6 +36,16 @@
 </script>
 
 <div class="page-seule">
+  {#if surUnAutrePoste}
+    <div class="carte boite large pile">
+      <Marque />
+      <h1>Bienvenue dans kassMedical+</h1>
+      <p>
+        Le compte administrateur kassMedical+ se crée sur l'ordinateur où kassMedical+ est installé. Ouvrez
+        l'icône <strong>kassMedical+</strong> du bureau de cet ordinateur.
+      </p>
+    </div>
+  {:else}
   <form class="carte boite large" onsubmit={envoyer}>
     <Marque />
     <h1>Bienvenue dans kassMedical+</h1>
@@ -40,12 +54,14 @@
     </p>
     {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
 
+    {#if config?.codeRequis !== false}
     <label class="champ">
       Code d'installation
       <!-- svelte-ignore a11y_autofocus -->
       <input id="code" class="mono" bind:value={code} placeholder="123-456" required autofocus />
       <span class="aide">Il est affiché dans la fenêtre noire de kassMedical+, sur l'ordinateur où il tourne.</span>
     </label>
+    {/if}
     <div class="grille-champs">
       <label class="champ">Nom complet <input id="nom" bind:value={nomComplet} autocomplete="name" required /></label>
       <label class="champ">
@@ -64,4 +80,5 @@
     </div>
     <button type="submit" disabled={envoi}>{envoi ? 'Création…' : 'Créer mon compte administrateur'}</button>
   </form>
+  {/if}
 </div>

@@ -65,3 +65,39 @@ jobs:
           gh release create "n$NUMERO" kassmedical.exe derniere.json derniere.json.sig \
             --repo christiankass/kassmedical-versions --latest \
             --title "Version n° $NUMERO" --notes "$NOTES"
+
+  # Essai réel sur Windows : installation comme service, réponse du
+  # serveur, puis désinstallation.
+  essai-windows:
+    runs-on: windows-latest
+    needs: construire
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kassmedical-windows
+
+      - name: Installer comme service
+        shell: pwsh
+        run: |
+          echo "" | .\kassmedical.exe -installer
+          $s = Get-Service kassmedical
+          if ($s.Status -ne 'Running') { throw "service : $($s.Status)" }
+          $r = Invoke-RestMethod http://localhost:8080/api/config
+          if (-not $r.service -or $r.codeRequis) { throw "config : $($r | ConvertTo-Json)" }
+          if (-not (Test-Path "$env:PUBLIC\Desktop\kassMedical+.url")) { throw "raccourci absent" }
+          if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
+
+      - name: Redémarrage après un arrêt anormal
+        shell: pwsh
+        run: |
+          Stop-Process -Name kassmedical -Force
+          Start-Sleep -Seconds 12
+          $r = Invoke-RestMethod http://localhost:8080/api/config
+          if (-not $r.service) { throw "le service n'a pas redémarré" }
+
+      - name: Désinstaller
+        shell: pwsh
+        run: |
+          echo "" | & "$env:ProgramFiles\kassMedical+\kassmedical.exe" -desinstaller
+          if (Get-Service kassmedical -ErrorAction SilentlyContinue) { throw "service encore présent" }
+          if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données effacées" }

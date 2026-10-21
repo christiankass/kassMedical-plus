@@ -83,7 +83,7 @@ func (s *Serveur) installation(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusConflict, "Le compte administrateur existe déjà. Connectez-vous.")
 		return
 	}
-	if !s.Plateforme.VerifierCode(strings.TrimSpace(req.Code)) {
+	if !s.sansCode(r) && !s.Plateforme.VerifierCode(strings.TrimSpace(req.Code)) {
 		audit.Enregistrer(s.Plateforme.DB, audit.Entree{Identifiant: req.Identifiant, Action: audit.EchecConnexion,
 			Details: "code d'installation incorrect", AdresseIP: ip(r)})
 		erreur(w, http.StatusForbidden, "Code d'installation incorrect. Recopiez le code affiché dans la fenêtre noire de kassMedical+.")

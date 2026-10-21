@@ -87,7 +87,7 @@
 {#if chargement}
   <p class="centre">Chargement…</p>
 {:else if config?.installation}
-  <Installation onInstalle={installe} />
+  <Installation {config} onInstalle={installe} />
 {:else if route.page === 'admin' || config?.enLigne}
   <!-- Le serveur en ligne n'a pas de connexion pour le personnel des cliniques. -->
   <EspaceAdmin enLigne={config?.enLigne} />

@@ -36,6 +36,12 @@ type Serveur struct {
 	// une copie des données des cliniques (option -en-ligne).
 	EnLigne bool
 
+	// Service est vrai quand kassMedical+ tourne comme service Windows,
+	// sans fenêtre : le code d'installation n'est alors visible par
+	// personne. Le premier compte administrateur se crée sans code, mais
+	// seulement depuis l'ordinateur où kassMedical+ est installé.
+	Service bool
+
 	// Mise à jour automatique (absente dans les tests).
 	MiseAJour  *miseajour.Gestionnaire
 	Exe        string           // chemin du programme en cours
@@ -256,6 +262,9 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		Version int `json:"version"`
 		// EnLigne est vrai sur le serveur en ligne de kassMedical+.
 		EnLigne bool `json:"enLigne"`
+		// CodeRequis : l'installation demande le code d'installation.
+		CodeRequis bool `json:"codeRequis"`
+		Service    bool `json:"service"`
 	}
 	installee, err := s.Plateforme.Installee()
 	if err != nil {
@@ -263,7 +272,8 @@ func (s *Serveur) config(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rep.Installation = !installee
-	rep.EnLigne = s.EnLigne
+	rep.CodeRequis = rep.Installation && !s.sansCode(r)
+	rep.EnLigne, rep.Service = s.EnLigne, s.Service
 	if s.MiseAJour != nil {
 		rep.Version = s.MiseAJour.Actuelle
 	}
@@ -476,6 +486,13 @@ func effacerCookie(w http.ResponseWriter) { effacerCookieNomme(w, NomCookie) }
 func effacerCookieNomme(w http.ResponseWriter, nom string) {
 	http.SetCookie(w, &http.Cookie{Name: nom, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode})
+}
+
+// sansCode dit si l'installation peut se faire sans code : en service
+// Windows, depuis l'ordinateur du serveur lui-même.
+func (s *Serveur) sansCode(r *http.Request) bool {
+	a := net.ParseIP(ip(r))
+	return s.Service && a != nil && a.IsLoopback()
 }
 
 func ip(r *http.Request) string {
