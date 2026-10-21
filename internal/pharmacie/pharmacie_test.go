@@ -65,6 +65,10 @@ func TestStockEtAlertes(t *testing.T) {
 	if n, _ := pharmacie.AjouterCatalogueDeDepart(db); n != 0 {
 		t.Fatalf("pas de doublon au second ajout : %d", n)
 	}
+	// La recherche ignore les accents et combine les mots.
+	if l, _ := pharmacie.Produits(db, "artem 20", false); len(l) != 1 || l[0].Code != "AL20120" {
+		t.Fatalf("recherche sans accents : %+v", l)
+	}
 	para := produit(t, db, "PARA500")
 	para.PrixVente, para.StockSecurite = 50, 100
 	if _, err := pharmacie.EnregistrerProduit(db, para); err != nil {

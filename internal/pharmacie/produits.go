@@ -84,32 +84,40 @@ func scannerProduit(s interface{ Scan(...any) error }) (Produit, error) {
 }
 
 // Produits renvoie le catalogue, trié par nom. q filtre sur le code, le
-// nom, le nom générique ou la famille.
+// nom, le nom générique, le dosage ou la famille, sans tenir compte des
+// accents (« artem » retrouve « Artéméther »).
 func Produits(db *sql.DB, q string, inactifs bool) ([]Produit, error) {
 	requete := `SELECT ` + champsProduit + ` FROM produits p WHERE 1 = 1`
-	args := []any{aujourdhui()}
 	if !inactifs {
 		requete += ` AND p.actif = 1`
 	}
-	for _, mot := range strings.Fields(q) {
-		requete += ` AND (p.code LIKE ? OR p.nom LIKE ? OR p.generique LIKE ? OR p.famille LIKE ?)`
-		m := "%" + mot + "%"
-		args = append(args, m, m, m, m)
-	}
-	rows, err := db.Query(requete+` ORDER BY p.nom COLLATE NOCASE, p.dosage LIMIT 500`, args...)
+	rows, err := db.Query(requete+` ORDER BY p.nom COLLATE NOCASE, p.dosage`, aujourdhui())
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	mots := strings.Fields(parametres.Cle(q))
 	res := []Produit{}
-	for rows.Next() {
+	for rows.Next() && len(res) < 500 {
 		p, err := scannerProduit(rows)
 		if err != nil {
 			return nil, err
 		}
-		res = append(res, p)
+		if correspond(p, mots) {
+			res = append(res, p)
+		}
 	}
 	return res, rows.Err()
+}
+
+func correspond(p Produit, mots []string) bool {
+	texte := parametres.Cle(strings.Join([]string{p.Code, p.Nom, p.Generique, p.Dosage, p.Famille}, " "))
+	for _, m := range mots {
+		if !strings.Contains(texte, m) {
+			return false
+		}
+	}
+	return true
 }
 
 // LireProduit renvoie un produit avec son stock.

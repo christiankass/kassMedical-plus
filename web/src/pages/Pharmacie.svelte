@@ -27,6 +27,13 @@
 
   onMount(charger);
 
+  // Changer d'onglet efface le message de l'action précédente.
+  $effect(() => {
+    onglet;
+    message = erreur = '';
+    ouverte = null;
+  });
+
   async function charger() {
     try {
       t = await api.pharmacie.tableau();
