@@ -21,6 +21,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/serveur"
+	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
 func main() {
@@ -28,6 +29,7 @@ func main() {
 	donnees := flag.String("donnees", "", "dossier des données (par défaut : « donnees » à côté de l'exécutable)")
 	navigateur := flag.Bool("navigateur", true, "ouvrir le navigateur au démarrage")
 	majAuto := flag.Bool("mise-a-jour", true, "chercher et installer les nouvelles versions")
+	enLigne := flag.Bool("en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
 	flag.Parse()
 	preparerConsole()
 
@@ -57,6 +59,10 @@ func main() {
 	if err != nil {
 		arreter(err)
 	}
+	if !*enLigne {
+		// Chaque changement est noté pour partir vers le serveur en ligne.
+		registre.Preparer = synchro.Preparer
+	}
 	defer registre.Fermer()
 
 	plat, err := plateforme.Ouvrir(*donnees)
@@ -80,7 +86,12 @@ func main() {
 
 	adresse := fmt.Sprintf(":%d", *port)
 	url := fmt.Sprintf("http://localhost:%d", *port)
-	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat}
+	if *enLigne {
+		// Une autre adresse que celle du serveur de la clinique : sur un même
+		// ordinateur d'essai, les deux connexions ne se mélangent pas.
+		url = fmt.Sprintf("http://127.0.0.1:%d", *port)
+	}
+	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: *enLigne}
 	srv := &http.Server{
 		Addr:              adresse,
 		Handler:           app.Handler(),
@@ -104,6 +115,11 @@ func main() {
 			os.Exit(0)
 		}
 		go maj.Surveiller(context.Background())
+	}
+	if *enLigne {
+		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
+	} else {
+		go app.SynchroniserEnBoucle(context.Background())
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")
 	fmt.Println("Données : " + *donnees)

@@ -27,6 +27,13 @@ const (
 	ChangementMotDePasse   = "changement_mot_de_passe"
 	MiseAJour              = "mise_a_jour"
 
+	// Étape 6
+	LiaisonEnLigne       = "liaison_en_ligne"
+	CreationAbonnement   = "creation_abonnement"
+	NouvelleCleLiaison   = "nouvelle_cle_liaison"
+	SuspensionClinique   = "suspension_clinique"
+	ReactivationClinique = "reactivation_clinique"
+
 	// Étape 3
 	CreationPatient      = "creation_patient"
 	ModificationPatient  = "modification_patient"

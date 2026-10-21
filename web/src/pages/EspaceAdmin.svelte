@@ -4,6 +4,11 @@
   import Marque from '../lib/Marque.svelte';
   import Journal from './Journal.svelte';
   import MiseAJour from '../lib/MiseAJour.svelte';
+  import Liaison from '../lib/Liaison.svelte';
+  import Abonnements from './Abonnements.svelte';
+
+  // Sur le serveur en ligne, on gère les abonnements au lieu des cliniques.
+  let { enLigne = false } = $props();
 
   let chargement = $state(true);
   let moi = $state(null);
@@ -23,6 +28,7 @@
   let creee = $state(null);
   let envoi = $state(false);
   let codeModifie = false;
+  let reglee = $state(null); // clinique dont on règle la liaison
 
   onMount(async () => {
     try {
@@ -36,6 +42,7 @@
   });
 
   async function charger() {
+    if (enLigne) return;
     [cliniques, pays] = await Promise.all([api.admin.cliniques(), api.pays()]);
   }
 
@@ -71,6 +78,7 @@
 
   function nouvelle() {
     creee = null;
+    reglee = null;
     erreur = '';
     codeModifie = false;
     formulaire = { nom: '', code: '', pays: 'CD', logo: '', directeur: { nomComplet: '', identifiant: 'directeur', motDePasse: '' } };
@@ -146,8 +154,8 @@
   <div class="cadre">
     <nav class="menu" aria-label="Menu administrateur">
       <Marque href="#/admin" />
-      <p class="clinique">Administration</p>
-      <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}>Cliniques clientes</a>
+      <p class="clinique">{enLigne ? 'Serveur en ligne' : 'Administration'}</p>
+      <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}>{enLigne ? 'Cliniques abonnées' : 'Cliniques clientes'}</a>
       <a class="lien" href="#/admin" class:actif={vue === 'journal'} onclick={() => (vue = 'journal')}>Journal</a>
     </nav>
     <div class="principal">
@@ -163,9 +171,11 @@
         {#if vue === 'journal'}
           <div class="pile">
             <h1>Journal de la plateforme</h1>
-            <p class="sous-titre">Connexions des administrateurs et créations de cliniques.</p>
+            <p class="sous-titre">Connexions des administrateurs, cliniques, abonnements et suspensions.</p>
           </div>
           <Journal charger={api.admin.journal} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
+        {:else if enLigne}
+          <Abonnements onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
         {:else}
           <div class="entete">
             <div class="pile">
@@ -230,10 +240,16 @@
             </form>
           {/if}
 
+          {#if reglee}
+            {#key reglee.code}
+              <Liaison clinique={reglee} onFermer={() => (reglee = null)} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
+            {/key}
+          {/if}
+
           <div class="tableau">
             <table>
               <thead>
-                <tr><th>Clinique</th><th>Code</th><th>Pays</th><th>Monnaie</th><th class="nombre">Comptes actifs</th></tr>
+                <tr><th>Clinique</th><th>Code</th><th>Pays</th><th>Monnaie</th><th class="nombre">Comptes actifs</th><th>Serveur en ligne</th></tr>
               </thead>
               <tbody>
                 {#each cliniques as c (c.code)}
@@ -243,9 +259,14 @@
                     <td>{c.nomPays || '—'}</td>
                     <td>{monnaieCourte(c.monnaie)}{c.monnaieSecondaire ? ` + ${monnaieCourte(c.monnaieSecondaire)}` : ''}</td>
                     <td class="nombre">{c.comptes}</td>
+                    <td>
+                      <button class="petit-bouton discret" aria-expanded={reglee?.code === c.code} onclick={() => { formulaire = null; reglee = c; }}>
+                        Liaison
+                      </button>
+                    </td>
                   </tr>
                 {:else}
-                  <tr><td colspan="5" class="vide">Aucune clinique pour l'instant. Cliquez sur « Nouvelle clinique » pour créer la première.</td></tr>
+                  <tr><td colspan="6" class="vide">Aucune clinique pour l'instant. Cliquez sur « Nouvelle clinique » pour créer la première.</td></tr>
                 {/each}
               </tbody>
             </table>

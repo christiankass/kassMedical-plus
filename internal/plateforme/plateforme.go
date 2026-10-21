@@ -58,6 +58,20 @@ BEGIN SELECT RAISE(ABORT, 'le journal d''audit ne peut pas être modifié'); END
 CREATE TRIGGER journal_audit_pas_de_suppression BEFORE DELETE ON journal_audit
 BEGIN SELECT RAISE(ABORT, 'le journal d''audit ne peut pas être effacé'); END;
 `,
+	// 2 : cliniques abonnées, sur le serveur en ligne (étape 6)
+	`
+CREATE TABLE abonnements (
+	code             TEXT PRIMARY KEY,
+	nom              TEXT NOT NULL,
+	cle_hash         TEXT NOT NULL,
+	suspendue        INTEGER NOT NULL DEFAULT 0,
+	motif            TEXT NOT NULL DEFAULT '',
+	cree_le          TEXT NOT NULL,
+	derniere_synchro TEXT NOT NULL DEFAULT '',
+	en_attente       INTEGER NOT NULL DEFAULT 0,
+	lignes_recues    INTEGER NOT NULL DEFAULT 0
+);
+`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant

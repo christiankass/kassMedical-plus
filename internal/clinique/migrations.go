@@ -320,4 +320,27 @@ CREATE TABLE avis (
 );
 CREATE INDEX avis_medecin ON avis(medecin_id, repondu_le);
 `,
+	// 6 : synchronisation avec le serveur en ligne (étape 6)
+	`
+-- Chaque ligne ajoutée, modifiée ou effacée est notée ici par des
+-- déclencheurs (voir le paquet synchro), puis envoyée au serveur en ligne.
+CREATE TABLE synchro_journal (
+	id      INTEGER PRIMARY KEY,
+	tableau TEXT NOT NULL,
+	ligne   INTEGER NOT NULL
+);
+
+-- État de la liaison avec le serveur en ligne (une seule ligne).
+CREATE TABLE synchro_etat (
+	id               INTEGER PRIMARY KEY CHECK (id = 1),
+	adresse          TEXT NOT NULL DEFAULT '',
+	cle              TEXT NOT NULL DEFAULT '',
+	tout_envoyer     INTEGER NOT NULL DEFAULT 1,
+	suspendue        INTEGER NOT NULL DEFAULT 0,
+	motif_suspension TEXT NOT NULL DEFAULT '',
+	derniere_synchro TEXT NOT NULL DEFAULT '',
+	derniere_erreur  TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO synchro_etat (id) VALUES (1);
+`,
 }

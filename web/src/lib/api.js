@@ -117,6 +117,7 @@ export const api = {
   // Mise à jour du programme (directeur)
   miseAJour: () => appel('GET', '/api/mise-a-jour'),
   installerMiseAJour: () => appel('POST', '/api/mise-a-jour/installation', {}),
+  synchro: () => appel('GET', '/api/synchro'),
 
   // Espace administrateur kassMedical+
   installation: (d) => appel('POST', '/api/installation', d),
@@ -129,6 +130,17 @@ export const api = {
     journal: () => appel('GET', '/api/admin/journal'),
     miseAJour: () => appel('GET', '/api/admin/mise-a-jour'),
     installerMiseAJour: () => appel('POST', '/api/admin/mise-a-jour/installation', {}),
+    // Liaison d'une clinique avec le serveur en ligne (serveur de la clinique)
+    liaison: (code) => appel('GET', `/api/admin/cliniques/${encodeURIComponent(code)}/liaison`),
+    lier: (code, adresse, cle) => appel('PUT', `/api/admin/cliniques/${encodeURIComponent(code)}/liaison`, { adresse, cle }),
+    delier: (code) => appel('DELETE', `/api/admin/cliniques/${encodeURIComponent(code)}/liaison`),
+    envoyer: (code) => appel('POST', `/api/admin/cliniques/${encodeURIComponent(code)}/liaison/envoi`, {}),
+    // Abonnements (serveur en ligne)
+    abonnements: () => appel('GET', '/api/admin/abonnements'),
+    creerAbonnement: (code, nom) => appel('POST', '/api/admin/abonnements', { code, nom }),
+    nouvelleCle: (code) => appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/cle`, {}),
+    suspendre: (code, suspendue, motif = '') =>
+      appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/suspension`, { suspendue, motif }),
   },
 };
 

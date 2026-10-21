@@ -39,8 +39,13 @@
     demande_avis: 'Avis demandé',
     reponse_avis: 'Avis donné',
     cloture_consultation: 'Consultation clôturée',
+    liaison_en_ligne: 'Liaison avec le serveur en ligne',
+    creation_abonnement: 'Nouvel abonnement',
+    nouvelle_cle_liaison: 'Nouvelle clé de liaison',
+    suspension_clinique: 'Clinique suspendue',
+    reactivation_clinique: 'Clinique réactivée',
   };
-  const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque'];
+  const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque', 'suspension_clinique'];
 
   const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
 

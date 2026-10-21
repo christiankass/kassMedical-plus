@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, lireImage, montant, monnaieCourte } from '../lib/api.js';
+  import { api, dateHeure, lireImage, montant, monnaieCourte } from '../lib/api.js';
   import ListeParametres from '../lib/ListeParametres.svelte';
   import Personnel from './Personnel.svelte';
 
@@ -23,7 +23,13 @@
   let erreurCoord = $state('');
   let versionLogo = $state(Date.now());
 
-  onMount(charger);
+  // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
+  let copie = $state(null);
+
+  onMount(() => {
+    charger();
+    api.synchro().then((e) => (copie = e)).catch(() => {});
+  });
 
   async function charger() {
     try {
@@ -140,6 +146,30 @@
         </dl>
         <p class="petit">Le pays et la monnaie sont fixés par kassMedical+ à l'ouverture de la clinique.</p>
       </div>
+      {#if copie}
+        <div class="carte pile">
+          <h2>Copie en ligne</h2>
+          {#if !copie.liee}
+            <p class="petit">
+              Les données restent sur le serveur de la clinique. La copie de sécurité en ligne sera activée par kassMedical+.
+            </p>
+          {:else}
+            <p class="petit">
+              Une copie des données part vers le serveur en ligne de kassMedical+ dès qu'internet est là. Vos données
+              restent ici : la clinique continue de fonctionner sans internet.
+            </p>
+            <dl class="pile" style="gap:0.4rem;margin:0">
+              <div><dt class="etiquette">Dernière copie complète</dt><dd style="margin:0">{copie.derniereSynchro ? dateHeure(copie.derniereSynchro) : 'Pas encore'}</dd></div>
+              <div><dt class="etiquette">En attente d'envoi</dt><dd style="margin:0">{copie.enAttente} {copie.enAttente > 1 ? 'modifications' : 'modification'}</dd></div>
+            </dl>
+            {#if copie.derniereErreur}
+              <p class="info" style="margin:0">Dernier essai : {copie.derniereErreur} Les modifications partiront au retour de la connexion.</p>
+            {:else if copie.enAttente === 0}
+              <p class="succes" style="margin:0">Tout est copié.</p>
+            {/if}
+          {/if}
+        </div>
+      {/if}
     </div>
   {:else if onglet === 'services'}
     <ListeParametres
