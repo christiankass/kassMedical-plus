@@ -1,8 +1,10 @@
 # PRD — kassMedical+
 
-*Version 0.7 · 20 octobre 2026 · Validé par christian kalambayi*
+*Version 0.8 · 21 octobre 2026 · Validé par christian kalambayi*
 
 > **Comment lire ce document.** Un PRD décrit *quoi* construire et *pourquoi*, pas *comment* le coder. Il s'appuie sur ton cahier des charges (CDCF) et sur tes réponses aux questions de cadrage. Il découpe le projet en **versions** : la V1 doit pouvoir être livrée, testée chez de vraies cliniques, puis améliorée. Les passages marqués **[Hypothèse]** sont des choix que j'ai faits à ta place : corrige-les si besoin.
+>
+> **Nouveau dans la v0.8** : les applications mobiles (patient, médecin, gestionnaire, administrateur kassMedical+) sont ajoutées en V3.
 >
 > **Nouveau dans la v0.7** : après l'analyse de MedicoSoft (logiciel utilisé dans une clinique de Kinshasa), cinq fonctions entrent dans la V1 en version simple : patients conventionnés, demandes d'imagerie, compte rendu opératoire, caisse complète (acompte, crédit, remise, pro forma, annulation) et vente en pharmacie au comptoir. La fiche patient, la consultation, le laboratoire et l'hospitalisation sont précisés.
 >
@@ -181,6 +183,7 @@ Ces fonctionnalités du CDCF sont importantes mais repoussées, pour livrer une 
 | Régimes alimentaires et suivi hôtelier | V2 | Secondaire par rapport aux soins |
 | Urgences et triage, planning du bloc opératoire (Module 7) ; le compte rendu opératoire est en V1 | V3 | Flux très spécifiques, à concevoir avec les équipes concernées |
 | RH, pointage, gardes et paie (Module 9) | V3 | C'est presque un second logiciel ; la paie dépend du droit du travail de chaque pays |
+| Applications mobiles (Android et iPhone) : patient (rendez-vous, résultats, ordonnances, factures), médecin (sa file, ses patients, ses consultations), gestionnaire de la clinique (activité, recettes, stock), administrateur kassMedical+ (suivi de toutes les cliniques, abonnements, suspensions) | V3 | Choix de christian (21/10/2026). D'ici là, tout passe par le navigateur, et l'espace patient est lisible sur téléphone |
 
 ## 7. Décisions d'implémentation
 

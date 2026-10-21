@@ -106,6 +106,23 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/consultations/{id}/avis", cons(s.demanderAvis))
 	mux.HandleFunc("POST /api/consultations/{id}/cloture", cons(s.cloturerConsultation))
 	mux.HandleFunc("POST /api/avis/{id}/reponse", cons(s.repondreAvis))
+	mux.HandleFunc("GET /api/consultations/produits", cons(s.produitsPrescription))
+	mux.HandleFunc("PUT /api/consultations/{id}/ordonnance", cons(s.definirOrdonnance))
+
+	// Pharmacie (étape 7)
+	pha := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("pharmacie", h)) }
+	mux.HandleFunc("GET /api/ordonnances/{id}", s.authentifie(s.lireOrdonnance))
+	mux.HandleFunc("GET /api/pharmacie", pha(s.tableauPharmacie))
+	mux.HandleFunc("GET /api/pharmacie/produits", pha(s.produitsPharmacie))
+	mux.HandleFunc("POST /api/pharmacie/produits", pha(s.enregistrerProduit))
+	mux.HandleFunc("GET /api/pharmacie/produits/{id}", pha(s.ficheProduit))
+	mux.HandleFunc("PUT /api/pharmacie/produits/{id}", pha(s.enregistrerProduit))
+	mux.HandleFunc("POST /api/pharmacie/catalogue-de-depart", pha(s.catalogueDeDepart))
+	mux.HandleFunc("PUT /api/pharmacie/lots/{id}", pha(s.ajusterLot))
+	mux.HandleFunc("GET /api/pharmacie/livraisons", pha(s.livraisons))
+	mux.HandleFunc("POST /api/pharmacie/livraisons", pha(s.enregistrerLivraison))
+	mux.HandleFunc("POST /api/pharmacie/ordonnances/{id}/delivrance", pha(s.delivrerOrdonnance))
+	mux.HandleFunc("POST /api/pharmacie/ventes", pha(s.vendre))
 
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))

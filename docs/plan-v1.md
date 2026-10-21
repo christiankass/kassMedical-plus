@@ -1,6 +1,6 @@
 # Plan de développement de la V1 — kassMedical+
 
-*Mis à jour le 20 octobre 2026 · Basé sur le [PRD v0.7](PRD.md) · Technologies : Go + SQLite + Svelte*
+*Mis à jour le 20 octobre 2026 · Basé sur le [PRD v0.8](PRD.md) · Technologies : Go + SQLite + Svelte*
 
 > **Avancement** : étape 1 terminée (18/10/2026), étapes 2 à 5 terminées (20/10/2026). La v0.7 ajoute ce qu'on a appris de MedicoSoft (marqué « nouveau » ci-dessous).
 
@@ -16,7 +16,7 @@
 | 4 ✅ | **Rendez-vous et file d'attente** : orientation du patient vers un service ou un médecin (nouveau), agenda par médecin, service ou salle ; statuts arrivé, en consultation, sorti | Prendre un rendez-vous, orienter un patient, le suivre de l'accueil jusqu'à la sortie |
 | 5 ✅ | **Consultation** : une page en parties repliables (plainte, antécédents, examen physique, diagnostic CIM-10, conduite à tenir…), demande d'examens, avis d'un spécialiste (nouveau), clôture de la consultation (nouveau) | Faire une consultation complète en moins de 3 minutes |
 | 6 ✅ | **Synchronisation** : envoi automatique vers le serveur en ligne au retour d'internet ; espace administrateur kassMedical+ en ligne (suspendre ou réactiver une clinique, voir son utilisation) | Couper internet, travailler, rebrancher, et voir les données arriver en ligne |
-| 7 | **Ordonnances et pharmacie** : ordonnance imprimable, catalogue de produits, réception des livraisons, délivrance, vente au comptoir (nouveau), stock, alertes de rupture et de péremption | Prescrire, délivrer, vendre au comptoir, voir le stock baisser et l'alerte apparaître |
+| 7 ✅ | **Ordonnances et pharmacie** : ordonnance imprimable, catalogue de produits, réception des livraisons, délivrance, vente au comptoir (nouveau), stock, alertes de rupture et de péremption | Prescrire, délivrer, vendre au comptoir, voir le stock baisser et l'alerte apparaître |
 | 8 | **Laboratoire et imagerie** : catalogue par familles, file des demandes avec compteurs, numéro labo et étiquettes, prise en charge, saisie et validation des résultats ; demandes d'imagerie avec compte rendu et images (nouveau) | Demander une NFS et une échographie, saisir les résultats, les retrouver dans le dossier |
 | 9 | **Facturation et caisse** : facture automatique, actes ajoutés à la main, remise, pro forma, acompte et reste à payer, annulation avec motif (nouveau) ; part des conventionnés facturée à l'organisme avec relevé mensuel (nouveau) ; espèces et carte, francs CFA, franc congolais et dollar, reçu, clôture du jour | Encaisser une journée fictive avec un acompte et un patient conventionné, puis vérifier la clôture |
 | 10 | **Import Excel** : patients et stock existants | Importer un fichier de test |

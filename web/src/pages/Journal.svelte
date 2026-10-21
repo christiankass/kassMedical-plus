@@ -44,6 +44,12 @@
     nouvelle_cle_liaison: 'Nouvelle clé de liaison',
     suspension_clinique: 'Clinique suspendue',
     reactivation_clinique: 'Clinique réactivée',
+    redaction_ordonnance: 'Ordonnance rédigée',
+    delivrance_ordonnance: 'Ordonnance délivrée',
+    vente_comptoir: 'Vente au comptoir',
+    livraison_pharmacie: 'Livraison reçue',
+    ajustement_stock: 'Stock corrigé',
+    modification_produit: 'Produit modifié',
   };
   const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque', 'suspension_clinique'];
 

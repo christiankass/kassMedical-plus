@@ -10,6 +10,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/consultations"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
+	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
 )
 
 // Les adresses /api/consultations/... servent le module « consultations »,
@@ -133,8 +134,14 @@ func (s *Serveur) lireConsultation(w http.ResponseWriter, r *http.Request) {
 	if c.MedecinID != se.utilisateur.ID {
 		s.tracerPatient(r, audit.OuvertureConsultation, c.Patient.Numero, "lecture de la consultation n° "+itoa(c.ID)+" de "+c.Medecin)
 	}
+	ordonnance, err := pharmacie.OrdonnanceDeConsultation(db, c.ID)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
 	envoyer(w, map[string]any{
 		"consultation": c,
+		"ordonnance":   ordonnance,
 		"modifiable":   c.MedecinID == se.utilisateur.ID && c.Statut == "ouverte",
 		"auteur":       c.MedecinID == se.utilisateur.ID,
 		"contexte":     map[string]any{"infos": infos, "allergies": allergies, "constantes": dernieres},
