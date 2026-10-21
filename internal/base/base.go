@@ -13,8 +13,12 @@ import (
 // Ouvrir ouvre (ou crée) le fichier SQLite et applique les migrations
 // qui manquent.
 func Ouvrir(chemin string, migrations []string) (*sql.DB, error) {
+	// _txlock=immediate : une transaction réserve l'écriture dès son début.
+	// Sinon, deux postes qui lisent puis écrivent en même temps se
+	// bloquent et SQLite renvoie aussitôt « database is locked », sans
+	// attendre busy_timeout. Avec ce réglage, le second attend son tour.
 	dsn := "file:" + filepath.ToSlash(chemin) +
-		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
