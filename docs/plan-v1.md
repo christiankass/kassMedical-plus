@@ -20,7 +20,7 @@
 | 8 | **Laboratoire et imagerie** : catalogue par familles, file des demandes avec compteurs, numéro labo et étiquettes, prise en charge, saisie et validation des résultats ; demandes d'imagerie avec compte rendu et images (nouveau) | Demander une NFS et une échographie, saisir les résultats, les retrouver dans le dossier |
 | 9 | **Facturation et caisse** : facture automatique, actes ajoutés à la main, remise, pro forma, acompte et reste à payer, annulation avec motif (nouveau) ; part des conventionnés facturée à l'organisme avec relevé mensuel (nouveau) ; espèces et carte, francs CFA, franc congolais et dollar, reçu, clôture du jour | Encaisser une journée fictive avec un acompte et un patient conventionné, puis vérifier la clôture |
 | 10 | **Import Excel** : patients et stock existants | Importer un fichier de test |
-| 11 | **Installation et mise en ligne** : programme d'installation Windows (service Windows), serveur VPS Windows Server, sauvegardes quotidiennes | Installer kassMedical+ sur un PC Windows comme le ferait une clinique |
+| 11 | **Installation et mise en ligne** : programme d'installation Windows (service Windows, **fait en avance le 21/10/2026**), serveur VPS Windows Server, sauvegardes quotidiennes | Installer kassMedical+ sur un PC Windows comme le ferait une clinique |
 
 ➡️ **Premier pilote** : installation dans une première clinique, avec le parcours accueil, consultation, pharmacie, laboratoire et caisse.
 
