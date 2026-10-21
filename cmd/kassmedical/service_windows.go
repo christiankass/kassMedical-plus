@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -26,8 +27,11 @@ const (
 	nomService      = "kassmedical"
 	nomAffiche      = "kassMedical+"
 	cleDesinstaller = `Software\Microsoft\Windows\CurrentVersion\Uninstall\kassMedical+`
-	portInstalle    = 8080
 )
+
+// portsPossibles sont essayés dans l'ordre : un autre programme de
+// l'ordinateur utilise parfois déjà le 8080.
+var portsPossibles = []int{8080, 8580, 8780, 9080, 18080}
 
 // Emplacements de l'installation : le programme dans « Program Files »,
 // les données (bases, sauvegardes, journal du serveur) dans « ProgramData ».
@@ -36,7 +40,20 @@ func dossierCommun() string    { return filepath.Join(os.Getenv("ProgramData"), 
 func donneesInstallees() string {
 	return filepath.Join(dossierCommun(), "donnees")
 }
-func adresseLocale() string { return fmt.Sprintf("http://localhost:%d", portInstalle) }
+func fichierPort() string { return filepath.Join(dossierCommun(), "port.txt") }
+
+// portInstalle est le port choisi à l'installation.
+func portInstalle() int {
+	if b, err := os.ReadFile(fichierPort()); err == nil {
+		if p, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+			return p
+		}
+	}
+	return portsPossibles[0]
+}
+
+func adresse(port int) string { return fmt.Sprintf("http://localhost:%d", port) }
+func adresseLocale() string   { return adresse(portInstalle()) }
 
 // lancerWindows décide quoi faire sous Windows. Il renvoie faux quand le
 // programme doit tourner dans la fenêtre de commande, comme avant.
@@ -62,10 +79,15 @@ func lancerWindows(o *options) bool {
 	preparerConsole()
 	if serviceInstalle() {
 		demarrerSiArrete()
-		fmt.Println("kassMedical+ est déjà installé : ouverture dans le navigateur…")
-		ouvrirNavigateur(adresseLocale())
-		time.Sleep(time.Second)
-		return true
+		if attendreService(portInstalle(), 30*time.Second) {
+			fmt.Println("kassMedical+ est déjà installé : ouverture dans le navigateur…")
+			ouvrirNavigateur(adresseLocale())
+			time.Sleep(time.Second)
+			return true
+		}
+		// Il ne répond pas, ou un autre programme répond à sa place :
+		// l'installation est refaite (les données sont gardées).
+		fmt.Println("kassMedical+ ne répond pas : réparation de l'installation…")
 	}
 	commeAdministrateur("-installer", installer)
 	return true
@@ -78,7 +100,6 @@ type serviceKM struct{ o *options }
 func executerService(o *options) {
 	enService = true
 	o.navigateur = false
-	o.port = portInstalle
 	if o.donnees == "" {
 		o.donnees = donneesInstallees()
 	}
@@ -151,14 +172,37 @@ func installer() {
 	fmt.Println("Installation de kassMedical+ sur cet ordinateur…")
 	if serviceInstalle() {
 		demarrerSiArrete()
-		fmt.Println("kassMedical+ est déjà installé.")
-		ouvrirNavigateur(adresseLocale())
-		patienter("")
-		return
+		if attendreService(portInstalle(), 30*time.Second) {
+			fmt.Println("kassMedical+ est déjà installé.")
+			ouvrirNavigateur(adresseLocale())
+			patienter("")
+			return
+		}
+		fmt.Print("  - Retrait de l'installation qui ne répond pas… ")
+		if err := retirerService(); err != nil {
+			fmt.Println("échec")
+			patienter("Erreur : " + err.Error())
+			return
+		}
+		fmt.Println("ok")
 	}
-	if portOccupe(portInstalle) {
-		patienter("Le port 8080 est déjà utilisé, sans doute par une ancienne fenêtre noire de kassMedical+.\n" +
-			"Fermez-la, puis double-cliquez de nouveau sur kassmedical.exe.")
+	port := 0
+	for _, p := range portsPossibles {
+		switch etatPort(p) {
+		case portLibre:
+			port = p
+		case portKassMedical:
+			patienter(fmt.Sprintf("Une ancienne fenêtre noire de kassMedical+ est ouverte (port %d).\n", p) +
+				"Fermez-la, puis double-cliquez de nouveau sur kassmedical.exe.")
+			return
+		}
+		if port != 0 {
+			break
+		}
+		fmt.Printf("  - Le port %d est déjà pris par un autre programme : on en essaie un autre.\n", p)
+	}
+	if port == 0 {
+		patienter("Aucun port libre trouvé pour kassMedical+.")
 		return
 	}
 	source, err := os.Executable()
@@ -173,7 +217,10 @@ func installer() {
 	}{
 		{"Copie du programme", func() error { return copierProgramme(source, programme) }},
 		{"Reprise des données", func() error { return reprendreDonnees(filepath.Join(filepath.Dir(source), "donnees")) }},
-		{"Création du service Windows", func() error { return creerService(programme) }},
+		{fmt.Sprintf("Choix du port %d", port), func() error {
+			return os.WriteFile(fichierPort(), []byte(strconv.Itoa(port)), 0o644)
+		}},
+		{"Création du service Windows", func() error { return creerService(programme, port) }},
 		{"Ouverture du pare-feu pour les autres postes", func() error { return ouvrirPareFeu(programme) }},
 		{"Raccourcis sur le bureau et dans le menu Démarrer", creerRaccourcis},
 		{"Inscription dans « Applications installées »", func() error { return inscrire(programme) }},
@@ -189,7 +236,7 @@ func installer() {
 		fmt.Println("ok")
 	}
 	fmt.Print("  - Attente du serveur… ")
-	if attendreServeur(2 * time.Minute) {
+	if attendreService(port, 2*time.Minute) {
 		fmt.Println("ok")
 	} else {
 		fmt.Println("pas encore de réponse (il continue de démarrer)")
@@ -197,6 +244,7 @@ func installer() {
 	fmt.Println()
 	fmt.Println("kassMedical+ est installé. Il démarre maintenant tout seul avec l'ordinateur,")
 	fmt.Println("sans fenêtre noire. Pour l'ouvrir : l'icône kassMedical+ du bureau.")
+	fmt.Println("Adresse : " + adresse(port) + " (depuis les autres postes : l'adresse de cet ordinateur, port " + strconv.Itoa(port) + ")")
 	fmt.Println("Données : " + donneesInstallees())
 	ouvrirNavigateur(adresseLocale())
 	fmt.Println()
@@ -255,7 +303,7 @@ func copierFichier(de, vers string) error {
 	return dst.Close()
 }
 
-func creerService(programme string) error {
+func creerService(programme string, port int) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -265,7 +313,7 @@ func creerService(programme string) error {
 		DisplayName: nomAffiche,
 		Description: "Serveur kassMedical+ de la clinique. Il fonctionne sans internet et envoie une copie des données au serveur en ligne.",
 		StartType:   mgr.StartAutomatic,
-	})
+	}, "-port", strconv.Itoa(port))
 	if err != nil {
 		return err
 	}
@@ -334,16 +382,8 @@ func inscrire(programme string) error {
 // données restent dans ProgramData : rien n'est jamais effacé.
 func desinstaller() {
 	fmt.Println("Désinstallation de kassMedical+…")
-	if m, err := mgr.Connect(); err == nil {
-		if s, err := m.OpenService(nomService); err == nil {
-			s.Control(svc.Stop)
-			attendreArret(s, 30*time.Second)
-			if err := s.Delete(); err != nil {
-				fmt.Println("Service : " + err.Error())
-			}
-			s.Close()
-		}
-		m.Disconnect()
+	if err := retirerService(); err != nil {
+		fmt.Println("Service : " + err.Error())
 	}
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAffiche).Run()
 	for _, c := range cheminsRaccourcis() {
@@ -356,6 +396,34 @@ func desinstaller() {
 	// le fait quelques secondes après sa fermeture.
 	exec.Command("cmd", "/c", "ping -n 4 127.0.0.1 >nul & rmdir /s /q \""+dossierProgramme()+"\"").Start()
 	time.Sleep(5 * time.Second)
+}
+
+// retirerService arrête et supprime le service, et attend que Windows
+// l'ait vraiment effacé (sinon on ne peut pas le recréer).
+func retirerService() error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(nomService)
+	if err != nil {
+		return nil
+	}
+	s.Control(svc.Stop)
+	attendreArret(s, 30*time.Second)
+	err = s.Delete()
+	s.Close()
+	if err != nil {
+		return err
+	}
+	for i := 0; i < 40; i++ {
+		if !serviceInstalle() {
+			return nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return errors.New("Windows n'a pas encore supprimé l'ancien service : redémarrez l'ordinateur et recommencez")
 }
 
 // ---------- Outils ----------
@@ -407,25 +475,76 @@ func attendreArret(s *mgr.Service, max time.Duration) {
 	}
 }
 
-func attendreServeur(max time.Duration) bool {
-	fin := time.Now().Add(max)
+type etat int
+
+const (
+	portLibre etat = iota
+	portKassMedical
+	portAutre
+)
+
+// etatPort dit si le port est libre, pris par kassMedical+ ou pris par
+// un autre programme. Un programme peut écouter sur « localhost »
+// seulement : on essaie donc aussi de s'y connecter.
+func etatPort(port int) etat {
+	if _, ok := lireConfig(port); ok {
+		return portKassMedical
+	}
+	for _, hote := range []string{"127.0.0.1", "[::1]"} {
+		if c, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", hote, port), time.Second); err == nil {
+			c.Close()
+			return portAutre
+		}
+	}
+	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return portAutre
+	}
+	l.Close()
+	return portLibre
+}
+
+// lireConfig interroge le serveur sur ce port, en IPv4 et en IPv6 :
+// « localhost » mène à l'un ou à l'autre selon le navigateur, et un autre
+// programme peut en tenir un seul. ok est vrai si c'est bien kassMedical+
+// qui répond partout ; service dit s'il tourne comme service.
+func lireConfig(port int) (service bool, ok bool) {
 	client := &http.Client{Timeout: 2 * time.Second}
+	for _, hote := range []string{"127.0.0.1", "[::1]"} {
+		c, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", hote, port), time.Second)
+		if err != nil {
+			continue // personne n'écoute à cette adresse
+		}
+		c.Close()
+		r, err := client.Get(fmt.Sprintf("http://%s:%d/api/config", hote, port))
+		if err != nil {
+			return false, false
+		}
+		var cfg map[string]any
+		err = json.NewDecoder(r.Body).Decode(&cfg)
+		r.Body.Close()
+		if _, nous := cfg["installation"]; err != nil || !nous {
+			return false, false
+		}
+		service, ok = cfg["service"] == true, true
+	}
+	return service, ok
+}
+
+// attendreService attend que le service kassMedical+ réponde sur ce port.
+// Il abandonne tout de suite si un autre programme y répond.
+func attendreService(port int, max time.Duration) bool {
+	fin := time.Now().Add(max)
 	for time.Now().Before(fin) {
-		if r, err := client.Get(adresseLocale() + "/api/config"); err == nil {
-			r.Body.Close()
+		service, ok := lireConfig(port)
+		if ok && service {
 			return true
+		}
+		if !ok && etatPort(port) == portAutre {
+			return false
 		}
 		time.Sleep(time.Second)
 	}
-	return false
-}
-
-func portOccupe(port int) bool {
-	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
-	if err != nil {
-		return true
-	}
-	l.Close()
 	return false
 }
 

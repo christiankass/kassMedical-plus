@@ -82,17 +82,37 @@ jobs:
           echo "" | .\kassmedical.exe -installer
           $s = Get-Service kassmedical
           if ($s.Status -ne 'Running') { throw "service : $($s.Status)" }
+          if ((Get-Content "$env:ProgramData\kassMedical+\port.txt") -ne '8080') { throw "port" }
           $r = Invoke-RestMethod http://localhost:8080/api/config
           if (-not $r.service -or $r.codeRequis) { throw "config : $($r | ConvertTo-Json)" }
           if (-not (Test-Path "$env:PUBLIC\Desktop\kassMedical+.url")) { throw "raccourci absent" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
+
+      - name: Réparer quand un autre programme prend localhost:8080
+        shell: pwsh
+        run: |
+          # Comme chez christian : un autre programme tient 127.0.0.1:8080, et
+          # kassMedical+, démarré après lui, écoute sur toutes les adresses.
+          Stop-Service kassmedical
+          $autre = [System.Net.Sockets.TcpListener]::new([ipaddress]::Loopback, 8080)
+          $autre.Start()
+          Start-Service kassmedical
+          Start-Sleep -Seconds 3
+          echo "" | .\kassmedical.exe
+          $port = Get-Content "$env:ProgramData\kassMedical+\port.txt"
+          if ($port -ne '8580') { throw "port choisi : $port" }
+          $r = Invoke-RestMethod http://localhost:8580/api/config
+          if (-not $r.service) { throw "config : $($r | ConvertTo-Json)" }
+          if (-not (Select-String -Path "$env:PUBLIC\Desktop\kassMedical+.url" -Pattern '8580' -Quiet)) { throw "raccourci" }
+          if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données perdues" }
+          $autre.Stop()
 
       - name: Redémarrage après un arrêt anormal
         shell: pwsh
         run: |
           Stop-Process -Name kassmedical -Force
           Start-Sleep -Seconds 12
-          $r = Invoke-RestMethod http://localhost:8080/api/config
+          $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service) { throw "le service n'a pas redémarré" }
 
       - name: Désinstaller
