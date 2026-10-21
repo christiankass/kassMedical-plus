@@ -38,6 +38,7 @@ type options struct {
 	enLigne      bool
 	installer    bool
 	desinstaller bool
+	motDePasse   bool
 	nombre       int // nombre d'options données
 }
 
@@ -53,12 +54,23 @@ func main() {
 	flag.BoolVar(&o.enLigne, "en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
 	flag.BoolVar(&o.installer, "installer", false, "installer kassMedical+ comme service Windows")
 	flag.BoolVar(&o.desinstaller, "desinstaller", false, "retirer le service Windows (les données sont gardées)")
+	flag.BoolVar(&o.motDePasse, "mot-de-passe-admin", false, "choisir un nouveau mot de passe administrateur kassMedical+ (accès perdu)")
 	flag.Parse()
 	o.nombre = flag.NFlag()
 	if lancerWindows(o) {
 		return
 	}
 	preparerConsole()
+	if o.motDePasse {
+		if o.donnees == "" {
+			exe, _ := os.Executable()
+			o.donnees = filepath.Join(filepath.Dir(exe), "donnees")
+		}
+		if err := changerMotDePasseAdmin(o.donnees, os.Stdin, os.Stdout); err != nil {
+			arreter(err)
+		}
+		return
+	}
 	executer(o, nil)
 }
 

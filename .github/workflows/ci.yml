@@ -115,6 +115,15 @@ jobs:
           $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service) { throw "le service n'a pas redémarré" }
 
+      - name: Nouveau mot de passe administrateur (accès perdu)
+        shell: pwsh
+        run: |
+          $corps = @{ identifiant = 'christian'; nomComplet = 'Christian K'; motDePasse = 'oublie2026' } | ConvertTo-Json
+          Invoke-RestMethod -Method Post http://localhost:8580/api/installation -ContentType 'application/json' -Body $corps | Out-Null
+          "nouveau2026`nnouveau2026`n`n" | .\kassmedical.exe -mot-de-passe-admin
+          $corps = @{ identifiant = 'christian'; motDePasse = 'nouveau2026' } | ConvertTo-Json
+          Invoke-RestMethod -Method Post http://localhost:8580/api/admin/connexion -ContentType 'application/json' -Body $corps | Out-Null
+
       - name: Désinstaller
         shell: pwsh
         run: |

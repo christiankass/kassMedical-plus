@@ -71,6 +71,17 @@ func lancerWindows(o *options) bool {
 		preparerConsole()
 		commeAdministrateur("-installer", installer)
 		return true
+	case o.motDePasse && o.donnees == "" && serviceInstalle():
+		// Les données du service sont dans ProgramData, réservé aux administrateurs.
+		preparerConsole()
+		commeAdministrateur("-mot-de-passe-admin", func() {
+			if err := changerMotDePasseAdmin(donneesInstallees(), os.Stdin, os.Stdout); err != nil {
+				patienter("Erreur : " + err.Error())
+				return
+			}
+			patienter("")
+		})
+		return true
 	case o.nombre > 0:
 		// Des options : on garde la fenêtre (essais, serveur en ligne).
 		return false
@@ -160,11 +171,11 @@ func commeAdministrateur(option string, f func()) {
 		return
 	}
 	exe, _ := os.Executable()
-	fmt.Println("Windows va demander l'autorisation d'installer kassMedical+ : répondez Oui.")
+	fmt.Println("Windows va demander une autorisation pour kassMedical+ : répondez Oui.")
 	err := windows.ShellExecute(0, windows.StringToUTF16Ptr("runas"), windows.StringToUTF16Ptr(exe),
 		windows.StringToUTF16Ptr(option), windows.StringToUTF16Ptr(filepath.Dir(exe)), windows.SW_NORMAL)
 	if err != nil {
-		patienter("Autorisation refusée : kassMedical+ n'a pas été installé.")
+		patienter("Autorisation refusée : rien n'a été fait.")
 	}
 }
 
