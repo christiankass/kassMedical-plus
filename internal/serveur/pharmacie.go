@@ -8,6 +8,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/consultations"
+	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
@@ -104,7 +105,13 @@ func (s *Serveur) lireOrdonnance(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusNotFound, "Cette ordonnance n'est pas encore envoyée à la pharmacie.")
 		return
 	}
-	envoyer(w, o)
+	// L'en-tête de la clinique, pour l'impression.
+	c, err := parametres.LireCoordonnees(se.clinique.DB)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"ordonnance": o, "clinique": c})
 }
 
 // ---------- Côté pharmacien ----------
@@ -129,8 +136,13 @@ func (s *Serveur) tableauPharmacie(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
+	c, err := parametres.LireCoordonnees(db)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
 	envoyer(w, map[string]any{"ordonnances": ordonnances, "ventes": ventes, "alertes": alertes,
-		"joursAlerte": pharmacie.JoursAlertePeremption})
+		"joursAlerte": pharmacie.JoursAlertePeremption, "monnaie": c.Monnaie})
 }
 
 func (s *Serveur) produitsPharmacie(w http.ResponseWriter, r *http.Request) {

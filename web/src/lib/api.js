@@ -112,6 +112,26 @@ export const api = {
     demanderAvis: (id, medecinId, question) => appel('POST', `/api/consultations/${id}/avis`, { medecinId, question }),
     repondreAvis: (avisId, reponse) => appel('POST', `/api/avis/${avisId}/reponse`, { reponse }),
     cloturer: (id, sortir) => appel('POST', `/api/consultations/${id}/cloture`, { sortir }),
+    produits: (q) => appel('GET', `/api/consultations/produits?q=${encodeURIComponent(q)}`),
+    ordonnance: (id, lignes) => appel('PUT', `/api/consultations/${id}/ordonnance`, lignes),
+  },
+
+  // Ordonnance imprimable (médecin et pharmacien)
+  ordonnance: (id) => appel('GET', `/api/ordonnances/${id}`),
+
+  // Pharmacie (étape 7)
+  pharmacie: {
+    tableau: () => appel('GET', '/api/pharmacie'),
+    produits: (q = '', inactifs = false) =>
+      appel('GET', `/api/pharmacie/produits?q=${encodeURIComponent(q)}${inactifs ? '&inactifs=1' : ''}`),
+    produit: (id) => appel('GET', `/api/pharmacie/produits/${id}`),
+    enregistrerProduit: (p) => (p.id ? appel('PUT', `/api/pharmacie/produits/${p.id}`, p) : appel('POST', '/api/pharmacie/produits', p)),
+    catalogueDeDepart: () => appel('POST', '/api/pharmacie/catalogue-de-depart', {}),
+    ajusterLot: (id, quantite, motif) => appel('PUT', `/api/pharmacie/lots/${id}`, { quantite, motif }),
+    livraisons: () => appel('GET', '/api/pharmacie/livraisons'),
+    livrer: (l) => appel('POST', '/api/pharmacie/livraisons', l),
+    delivrer: (id, lignes) => appel('POST', `/api/pharmacie/ordonnances/${id}/delivrance`, lignes),
+    vendre: (v) => appel('POST', '/api/pharmacie/ventes', v),
   },
 
   // Mise à jour du programme (directeur)

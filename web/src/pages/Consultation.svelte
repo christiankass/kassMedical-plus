@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, age, dateHeure, heure } from '../lib/api.js';
   import ChoixDiagnostics from '../lib/ChoixDiagnostics.svelte';
+  import RedactionOrdonnance from '../lib/RedactionOrdonnance.svelte';
 
   // Une consultation, de l'ouverture à la clôture. Les textes
   // s'enregistrent tout seuls quand le médecin s'arrête d'écrire.
@@ -146,8 +147,14 @@
   // ---------- Clôture ----------
   let sortir = $state(true);
   let confirmation = $state(false);
+  let redaction = $state();
   async function cloturer() {
     if (!(await sauver())) return;
+    if (redaction && !(await redaction.finaliser())) {
+      erreurAction = "Complétez l'ordonnance (posologie et quantité de chaque médicament) avant de clôturer.";
+      confirmation = false;
+      return;
+    }
     if (await agir(() => api.consultations.cloturer(id, sortir), 'Consultation clôturée.')) confirmation = false;
   }
 
@@ -373,14 +380,27 @@
         </div>
       </details>
 
-      <details class="partie" open={ouverte('ordonnanceSortie', true)}>
-        <summary><span class="num">7</span> Traitement de sortie</summary>
+      <details class="partie" open>
+        <summary><span class="num">7</span> Ordonnance {#if d.ordonnance?.lignes.length}<span class="compte">{d.ordonnance.lignes.length}</span>{/if}</summary>
         <div class="pile corps-partie">
+          <RedactionOrdonnance
+            bind:this={redaction}
+            consultationId={id}
+            ordonnance={d.ordonnance}
+            {modifiable}
+            onChange={(o) => (d.ordonnance = o)}
+            onErreur={(e) => !gerer(e) && (erreurAction = e.message)}
+          />
           {#if modifiable}
-            <textarea id="c-ordonnance" rows="4" aria-label="Traitement de sortie" bind:value={sections.ordonnanceSortie} oninput={modifie} placeholder="Artéméther-luméfantrine 80/480 : 1 cp matin et soir pendant 3 jours…"></textarea>
-            <p class="petit">L'ordonnance imprimable, reliée à la pharmacie, arrive à l'étape 6.</p>
-          {:else}
-            <p class="texte-lu">{sections.ordonnanceSortie || '—'}</p>
+            <label class="champ">
+              Conseils et remarques (imprimés sous l'ordonnance)
+              <textarea id="c-ordonnance" rows="2" bind:value={sections.ordonnanceSortie} oninput={modifie} placeholder="Boire beaucoup d'eau, revenir si la fièvre persiste…"></textarea>
+            </label>
+            {#if d.ordonnance}
+              <div><a class="bouton secondaire petit-bouton" href="#/imprimer/ordonnance/{d.ordonnance.id}" target="_blank" rel="noopener">Imprimer l'ordonnance</a></div>
+            {/if}
+          {:else if sections.ordonnanceSortie}
+            <div><span class="etiquette">Conseils et remarques</span><p class="texte-lu">{sections.ordonnanceSortie}</p></div>
           {/if}
         </div>
       </details>
