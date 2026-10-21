@@ -504,23 +504,31 @@ func etatPort(port int) etat {
 	return portLibre
 }
 
-// lireConfig interroge le serveur sur ce port. ok est vrai si c'est bien
-// kassMedical+ qui répond ; service dit s'il tourne comme service.
+// lireConfig interroge le serveur sur ce port, en IPv4 et en IPv6 :
+// « localhost » mène à l'un ou à l'autre selon le navigateur, et un autre
+// programme peut en tenir un seul. ok est vrai si c'est bien kassMedical+
+// qui répond partout ; service dit s'il tourne comme service.
 func lireConfig(port int) (service bool, ok bool) {
 	client := &http.Client{Timeout: 2 * time.Second}
-	r, err := client.Get(adresse(port) + "/api/config")
-	if err != nil {
-		return false, false
+	for _, hote := range []string{"127.0.0.1", "[::1]"} {
+		c, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", hote, port), time.Second)
+		if err != nil {
+			continue // personne n'écoute à cette adresse
+		}
+		c.Close()
+		r, err := client.Get(fmt.Sprintf("http://%s:%d/api/config", hote, port))
+		if err != nil {
+			return false, false
+		}
+		var cfg map[string]any
+		err = json.NewDecoder(r.Body).Decode(&cfg)
+		r.Body.Close()
+		if _, nous := cfg["installation"]; err != nil || !nous {
+			return false, false
+		}
+		service, ok = cfg["service"] == true, true
 	}
-	defer r.Body.Close()
-	var cfg map[string]any
-	if json.NewDecoder(r.Body).Decode(&cfg) != nil {
-		return false, false
-	}
-	if _, ok := cfg["installation"]; !ok {
-		return false, false
-	}
-	return cfg["service"] == true, true
+	return service, ok
 }
 
 // attendreService attend que le service kassMedical+ réponde sur ce port.
