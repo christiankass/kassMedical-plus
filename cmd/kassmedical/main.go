@@ -1,7 +1,12 @@
 // Commande kassmedical : le serveur kassMedical+, en un seul exécutable.
 //
-// Lancé sans option, il range ses données dans le dossier « donnees » à
-// côté de l'exécutable, écoute sur le port 8080 et ouvre le navigateur.
+// Sous Windows, un double-clic l'installe comme service Windows (il
+// tourne alors sans fenêtre et démarre avec l'ordinateur), ou ouvre
+// l'application s'il est déjà installé.
+//
+// Avec des options (par exemple -port), il tourne dans une fenêtre de
+// commande, comme pendant les essais : ses données sont alors dans le
+// dossier « donnees » à côté de l'exécutable.
 package main
 
 import (
@@ -24,48 +29,74 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
-func main() {
-	port := flag.Int("port", 8080, "port d'écoute")
-	donnees := flag.String("donnees", "", "dossier des données (par défaut : « donnees » à côté de l'exécutable)")
-	navigateur := flag.Bool("navigateur", true, "ouvrir le navigateur au démarrage")
-	majAuto := flag.Bool("mise-a-jour", true, "chercher et installer les nouvelles versions")
-	enLigne := flag.Bool("en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
-	flag.Parse()
-	preparerConsole()
+// options regroupe les options de la ligne de commande.
+type options struct {
+	port         int
+	donnees      string
+	navigateur   bool
+	majAuto      bool
+	enLigne      bool
+	installer    bool
+	desinstaller bool
+	nombre       int // nombre d'options données
+}
 
+// enService est vrai quand le programme tourne comme service Windows.
+var enService bool
+
+func main() {
+	o := &options{}
+	flag.IntVar(&o.port, "port", 8080, "port d'écoute")
+	flag.StringVar(&o.donnees, "donnees", "", "dossier des données (par défaut : « donnees » à côté de l'exécutable)")
+	flag.BoolVar(&o.navigateur, "navigateur", true, "ouvrir le navigateur au démarrage")
+	flag.BoolVar(&o.majAuto, "mise-a-jour", true, "chercher et installer les nouvelles versions")
+	flag.BoolVar(&o.enLigne, "en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
+	flag.BoolVar(&o.installer, "installer", false, "installer kassMedical+ comme service Windows")
+	flag.BoolVar(&o.desinstaller, "desinstaller", false, "retirer le service Windows (les données sont gardées)")
+	flag.Parse()
+	o.nombre = flag.NFlag()
+	if lancerWindows(o) {
+		return
+	}
+	preparerConsole()
+	executer(o, nil)
+}
+
+// executer fait tourner le serveur jusqu'à la fermeture de arret (service
+// Windows) ou pour toujours (fenêtre de commande).
+func executer(o *options, arret <-chan struct{}) {
 	exe, err := os.Executable()
 	if err != nil {
 		arreter(err)
 	}
-	if *donnees == "" {
-		*donnees = filepath.Join(filepath.Dir(exe), "donnees")
+	if o.donnees == "" {
+		o.donnees = filepath.Join(filepath.Dir(exe), "donnees")
 	}
 
 	// Au démarrage, personne n'est encore connecté : c'est le meilleur
 	// moment pour installer une nouvelle version.
 	maj := miseajour.Nouveau()
 	miseajour.Nettoyer(exe)
-	if maj.Active() && *majAuto {
+	if maj.Active() && o.majAuto {
 		fmt.Printf("kassMedical+ version n° %d. Recherche d'une mise à jour…\n", maj.Actuelle)
-		if installerAuDemarrage(maj, exe, *donnees) {
-			relancer(exe)
-			return
+		if installerAuDemarrage(maj, exe, o.donnees) {
+			redemarrer(exe)
 		}
 	} else if !maj.Active() {
-		*majAuto = false
+		o.majAuto = false
 	}
 
-	registre, err := clinique.NouveauRegistre(*donnees)
+	registre, err := clinique.NouveauRegistre(o.donnees)
 	if err != nil {
 		arreter(err)
 	}
-	if !*enLigne {
+	if !o.enLigne {
 		// Chaque changement est noté pour partir vers le serveur en ligne.
 		registre.Preparer = synchro.Preparer
 	}
 	defer registre.Fermer()
 
-	plat, err := plateforme.Ouvrir(*donnees)
+	plat, err := plateforme.Ouvrir(o.donnees)
 	if err != nil {
 		arreter(err)
 	}
@@ -84,20 +115,20 @@ func main() {
 		arreter(err)
 	}
 
-	adresse := fmt.Sprintf(":%d", *port)
-	url := fmt.Sprintf("http://localhost:%d", *port)
-	if *enLigne {
+	adresse := fmt.Sprintf(":%d", o.port)
+	url := fmt.Sprintf("http://localhost:%d", o.port)
+	if o.enLigne {
 		// Une autre adresse que celle du serveur de la clinique : sur un même
 		// ordinateur d'essai, les deux connexions ne se mélangent pas.
-		url = fmt.Sprintf("http://127.0.0.1:%d", *port)
+		url = fmt.Sprintf("http://127.0.0.1:%d", o.port)
 	}
-	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: *enLigne}
+	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: o.enLigne, Service: enService}
 	srv := &http.Server{
 		Addr:              adresse,
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	if *majAuto {
+	if o.majAuto {
 		app.MiseAJour, app.Exe = maj, exe
 		// Après une installation demandée depuis l'écran : on arrête
 		// proprement, on sauvegarde les bases, puis on relance.
@@ -108,29 +139,58 @@ func main() {
 			srv.Shutdown(ctx)
 			registre.Fermer()
 			plat.Fermer()
-			if err := miseajour.Sauvegarder(*donnees, numero); err != nil {
+			if err := miseajour.Sauvegarder(o.donnees, numero); err != nil {
 				fmt.Println("Attention : sauvegarde impossible : " + err.Error())
 			}
-			relancer(exe)
-			os.Exit(0)
+			redemarrer(exe)
 		}
 		go maj.Surveiller(context.Background())
 	}
-	if *enLigne {
+	if o.enLigne {
 		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")
-	fmt.Println("Données : " + *donnees)
-	fmt.Println("Pour arrêter : fermez cette fenêtre ou appuyez sur Ctrl+C.")
-	if *navigateur {
+	fmt.Println("Données : " + o.donnees)
+	if !enService {
+		fmt.Println("Pour arrêter : fermez cette fenêtre ou appuyez sur Ctrl+C.")
+	}
+	if o.navigateur {
 		go ouvrirNavigateur(url)
+	}
+	if arret != nil {
+		go func() {
+			<-arret
+			ctx, annuler := context.WithTimeout(context.Background(), 10*time.Second)
+			defer annuler()
+			srv.Shutdown(ctx)
+		}()
 	}
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		arreter(err)
 	}
+	if arret != nil {
+		select {
+		case <-arret:
+			fmt.Println("kassMedical+ est arrêté.")
+			return
+		default:
+		}
+	}
 	select {} // arrêt pour mise à jour : Redemarrer termine le programme
+}
+
+// redemarrer lance la nouvelle version après une mise à jour et termine
+// celle-ci. En service, Windows relance le service tout seul après un
+// arrêt anormal (voir l'installation) : il suffit de s'arrêter.
+func redemarrer(exe string) {
+	if enService {
+		fmt.Println("Redémarrage du service…")
+		os.Exit(1)
+	}
+	relancer(exe)
+	os.Exit(0)
 }
 
 // installerAuDemarrage installe la nouvelle version s'il y en a une, et
@@ -166,6 +226,9 @@ func installerAuDemarrage(maj *miseajour.Gestionnaire, exe, donnees string) bool
 // pour que la fenêtre ne se ferme pas avant qu'il ait pu lire le message.
 func arreter(err error) {
 	fmt.Println("Erreur : " + err.Error())
+	if enService {
+		os.Exit(1)
+	}
 	fmt.Println("Appuyez sur Entrée pour fermer.")
 	bufio.NewReader(os.Stdin).ReadString('\n')
 	os.Exit(1)
