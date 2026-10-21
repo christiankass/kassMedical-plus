@@ -55,6 +55,14 @@ const (
 	DemandeAvis              = "demande_avis"
 	ReponseAvis              = "reponse_avis"
 	ClotureConsultation      = "cloture_consultation"
+
+	// Étape 7
+	RedactionOrdonnance  = "redaction_ordonnance"
+	DelivranceOrdonnance = "delivrance_ordonnance"
+	VenteComptoir        = "vente_comptoir"
+	LivraisonPharmacie   = "livraison_pharmacie"
+	AjustementStock      = "ajustement_stock"
+	ModificationProduit  = "modification_produit"
 )
 
 // Entree est une ligne du journal.
