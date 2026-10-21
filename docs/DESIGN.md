@@ -61,3 +61,4 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, palette,
 | 20/10/2026 | Création initiale | /design — SIH multi-cliniques Afrique francophone, ordinateur + mobile |
 | 20/10/2026 | Passage en version claire (v2) | christian a trouvé la v1 trop sombre : vert éclairci, menu blanc, mode sombre mis de côté |
 | 20/10/2026 | Polices auto-hébergées | Les cliniques doivent fonctionner sans internet |
+| 21/10/2026 | Formulaires : cases alignées en haut, colonnes identiques sur toutes les lignes, largeur de travail limitée à 1240 px | Retour de christian : les champs d'une même ligne n'avaient pas la même hauteur |
