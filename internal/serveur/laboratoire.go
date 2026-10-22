@@ -98,7 +98,7 @@ func (s *Serveur) prendreBon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	b, err := laboratoire.Prendre(se.clinique.DB, id, t, se.utilisateur.Identifiant)
+	b, err := laboratoire.Prendre(se.clinique.DB, id, t, se.utilisateur.NomComplet)
 	if !s.resultatLabo(w, err) {
 		return
 	}
@@ -119,7 +119,7 @@ func (s *Serveur) enregistrerResultats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	b, err := laboratoire.Enregistrer(se.clinique.DB, id, t, req.Saisies, req.Valider, se.utilisateur.Identifiant)
+	b, err := laboratoire.Enregistrer(se.clinique.DB, id, t, req.Saisies, req.Valider, se.utilisateur.NomComplet)
 	if !s.resultatLabo(w, err) {
 		return
 	}
@@ -156,7 +156,7 @@ func (s *Serveur) ajouterImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	did, err := laboratoire.AjouterImage(se.clinique.DB, id, r.URL.Query().Get("nom"), contenu, se.utilisateur.Identifiant)
+	did, err := laboratoire.AjouterImage(se.clinique.DB, id, r.URL.Query().Get("nom"), contenu, se.utilisateur.NomComplet)
 	if !s.resultatLabo(w, err) {
 		return
 	}

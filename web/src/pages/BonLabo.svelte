@@ -62,7 +62,10 @@
   }
 
   const prendre = () =>
-    agir(() => api.laboratoire.prendre(consultationId, type), 'Pris en charge. Imprimez les étiquettes pour les tubes.');
+    agir(
+      () => api.laboratoire.prendre(consultationId, type),
+      type === 'labo' ? 'Pris en charge. Imprimez les étiquettes pour les tubes.' : 'Pris en charge.',
+    );
 
   function saisies() {
     return aSaisir.map((l) => ({ analyseId: l.analyseId, valeurs: valeurs[l.analyseId] ?? {}, commentaire: commentaires[l.analyseId] ?? '' }));

@@ -91,7 +91,8 @@ func Catalogue(db *sql.DB, t string, inactifs bool) ([]Examen, error) {
 	if !inactifs {
 		requete += ` AND actif = 1`
 	}
-	rows, err := db.Query(requete+` ORDER BY type DESC, famille COLLATE NOCASE, id`, t)
+	rows, err := db.Query(requete+` ORDER BY type DESC,
+		(SELECT min(e2.id) FROM examens e2 WHERE e2.type = examens.type AND e2.famille = examens.famille), id`, t)
 	if err != nil {
 		return nil, err
 	}

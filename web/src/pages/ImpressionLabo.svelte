@@ -96,7 +96,7 @@
           {/if}
           {#if l.commentaire}
             <p style="white-space:pre-wrap;margin:0.5rem 0 0">
-              {#if type === 'labo'}<strong>Conclusion : </strong>{/if}{l.commentaire}
+              {#if type === 'labo'}<strong>Conclusion :</strong>{' '}{/if}{l.commentaire}
             </p>
           {/if}
         </section>

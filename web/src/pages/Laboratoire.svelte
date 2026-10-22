@@ -122,7 +122,7 @@
                 {b.lignes.map((l) => l.code || l.libelle).join(', ')}
                 <br /><span class="petit">{b.medecin}</span>
               </td>
-              <td class="mono" title={dateHeure(b.demandeLe)}>{maintenant - new Date(b.demandeLe) < 864e5 ? `il y a ${depuis(b.demandeLe, maintenant)}` : dateHeure(b.demandeLe)}</td>
+              <td title={dateHeure(b.demandeLe)}>{maintenant - new Date(b.demandeLe) < 6e4 ? "à l'instant" : maintenant - new Date(b.demandeLe) < 864e5 ? `il y a ${depuis(b.demandeLe, maintenant)}` : dateHeure(b.demandeLe)}</td>
               <td><span class="puce {classeEtat[b.etat]}">{libelleEtat[b.etat]}</span></td>
               <td>
                 <button class="petit-bouton" class:secondaire={b.etat === 'valide'} onclick={() => (ouvert = { consultationId: b.consultationId, type: b.type })}>

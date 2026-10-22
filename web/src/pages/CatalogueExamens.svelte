@@ -184,8 +184,8 @@
     <section class="pile" style="gap:0.5rem">
       <h2 class="etiquette">{famille || 'Sans famille'}</h2>
       <div class="tableau">
-        <table>
-          <thead><tr><th>Code</th><th>Examen</th>{#if type === 'labo'}<th>Valeurs normales</th>{/if}<th class="nombre">Prix</th><th></th></tr></thead>
+        <table class="catalogue">
+          <thead><tr><th>Code</th><th>Examen</th>{#if type === 'labo'}<th>Valeurs normales</th>{/if}<th class="nombre prix">Prix</th><th class="action"></th></tr></thead>
           <tbody>
             {#each liste as e (e.id)}
               <tr>
