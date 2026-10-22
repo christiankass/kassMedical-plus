@@ -64,6 +64,11 @@ func lancerWindows(o *options) bool {
 		return true
 	}
 	switch {
+	case o.fenetre:
+		// Lancé par le raccourci : pas de fenêtre noire, seulement l'application.
+		windows.NewLazySystemDLL("kernel32.dll").NewProc("FreeConsole").Call()
+		ouvrirFenetre(adresseLocale())
+		return true
 	case o.desinstaller:
 		preparerConsole()
 		commeAdministrateur("-desinstaller", desinstaller)
@@ -92,8 +97,8 @@ func lancerWindows(o *options) bool {
 	if serviceInstalle() {
 		demarrerSiArrete()
 		if attendreService(portInstalle(), 30*time.Second) {
-			fmt.Println("kassMedical+ est déjà installé : ouverture dans le navigateur…")
-			ouvrirNavigateur(adresseLocale())
+			fmt.Println("kassMedical+ est déjà installé : ouverture…")
+			ouvrirApplication()
 			time.Sleep(time.Second)
 			return true
 		}
@@ -187,7 +192,7 @@ func installer() {
 		demarrerSiArrete()
 		if attendreService(portInstalle(), 30*time.Second) {
 			fmt.Println("kassMedical+ est déjà installé.")
-			ouvrirNavigateur(adresseLocale())
+			ouvrirApplication()
 			patienter("")
 			return
 		}
@@ -259,7 +264,7 @@ func installer() {
 	fmt.Println("sans fenêtre noire. Pour l'ouvrir : l'icône kassMedical+ du bureau.")
 	fmt.Println("Adresse : " + adresse(port) + " (depuis les autres postes : l'adresse de cet ordinateur, port " + strconv.Itoa(port) + ")")
 	fmt.Println("Données : " + donneesInstallees())
-	ouvrirNavigateur(adresseLocale())
+	ouvrirApplication()
 	fmt.Println()
 	fmt.Println("Cette fenêtre se ferme dans 15 secondes.")
 	time.Sleep(15 * time.Second)
@@ -346,10 +351,9 @@ func ouvrirPareFeu(programme string) error {
 		"dir=in", "action=allow", "program="+programme, "enable=yes", "profile=any").Run()
 }
 
-// Les raccourcis ouvrent kassMedical+ dans sa propre fenêtre Edge (mode
-// application) : pas de barre d'adresse, et sa propre icône dans la barre
-// des tâches, qu'on peut épingler. Sans Edge, on revient à un lien
-// internet qui ouvre le navigateur habituel. Pour tous les comptes Windows.
+// Les raccourcis lancent « kassmedical.exe -fenetre » : kassMedical+
+// s'ouvre dans sa propre fenêtre, avec son icône K+ dans la barre des
+// tâches, qu'on peut épingler. Pour tous les comptes Windows.
 func cheminsRaccourcis() []string {
 	return []string{
 		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nomAffiche),
@@ -357,27 +361,26 @@ func cheminsRaccourcis() []string {
 	}
 }
 
-// edge renvoie le chemin de Microsoft Edge, présent sur Windows 10 et 11.
-func edge() string {
-	for _, d := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
-		c := filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`)
-		if _, err := os.Stat(c); err == nil {
-			return c
-		}
+func programmeInstalle() string { return filepath.Join(dossierProgramme(), "kassmedical.exe") }
+
+// ouvrirApplication ouvre la fenêtre kassMedical+ dans un processus à
+// part, depuis le programme installé, pour pouvoir fermer cette console.
+func ouvrirApplication() {
+	if exec.Command(programmeInstalle(), "-fenetre").Start() != nil {
+		ouvrirNavigateur(adresseLocale())
 	}
-	return ""
 }
 
 func creerRaccourcis() error {
-	icone := filepath.Join(dossierProgramme(), "kassmedical.exe")
-	navigateur := edge()
+	programme := programmeInstalle()
 	for _, c := range cheminsRaccourcis() {
 		os.Remove(c + ".url")
 		os.Remove(c + ".lnk")
-		if navigateur != "" && creerLnk(c+".lnk", navigateur, "--app="+adresseLocale(), icone) == nil {
+		if creerLnk(c+".lnk", programme, "-fenetre", programme) == nil {
 			continue
 		}
-		contenu := "[InternetShortcut]\r\nURL=" + adresseLocale() + "\r\nIconFile=" + icone + "\r\nIconIndex=0\r\n"
+		// Sans PowerShell : un lien internet qui ouvre le navigateur.
+		contenu := "[InternetShortcut]\r\nURL=" + adresseLocale() + "\r\nIconFile=" + programme + "\r\nIconIndex=0\r\n"
 		if err := os.WriteFile(c+".url", []byte(contenu), 0o644); err != nil {
 			return err
 		}
@@ -385,34 +388,44 @@ func creerRaccourcis() error {
 	return nil
 }
 
-// creerLnk fabrique un vrai raccourci Windows (.lnk) avec PowerShell.
+// creerLnk fabrique un vrai raccourci Windows (.lnk) avec PowerShell. La
+// console du programme démarre réduite : on ne voit que la fenêtre.
 func creerLnk(chemin, cible, arguments, icone string) error {
 	q := func(t string) string { return "'" + strings.ReplaceAll(t, "'", "''") + "'" }
 	script := "$r = (New-Object -ComObject WScript.Shell).CreateShortcut(" + q(chemin) + "); " +
 		"$r.TargetPath = " + q(cible) + "; $r.Arguments = " + q(arguments) + "; " +
-		"$r.IconLocation = " + q(icone+",0") + "; $r.Description = " + q(nomAffiche) + "; $r.Save()"
+		"$r.IconLocation = " + q(icone+",0") + "; $r.Description = " + q(nomAffiche) + "; " +
+		"$r.WindowStyle = 7; $r.Save()"
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	if err := cmd.Run(); err != nil {
 		return err
 	}
-	if _, err := os.Stat(chemin); err != nil {
-		return err
-	}
-	return nil
+	_, err := os.Stat(chemin)
+	return err
 }
 
-// raccourcisAJour remplace, au démarrage du service, les anciens liens
-// internet par les raccourcis en fenêtre d'application (installations
-// faites avant cette version, mises à jour automatiquement).
+// raccourcisAJour refait, au démarrage du service, les raccourcis des
+// installations précédentes (lien internet, puis fenêtre Edge) pour
+// qu'ils ouvrent la fenêtre kassMedical+. Un raccourci effacé n'est pas
+// recréé.
 func raccourcisAJour() {
+	a := false
 	for _, c := range cheminsRaccourcis() {
-		if _, err := os.Stat(c + ".url"); err == nil && edge() != "" {
-			if err := creerRaccourcis(); err != nil {
-				fmt.Println("Raccourcis : " + err.Error())
-			}
-			return
+		if existe(c+".url") || existe(c+".lnk") {
+			a = true
 		}
+	}
+	if !a {
+		return
+	}
+	cible, _ := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command",
+		"(New-Object -ComObject WScript.Shell).CreateShortcut('"+cheminsRaccourcis()[0]+".lnk').Arguments").Output()
+	if strings.TrimSpace(string(cible)) == "-fenetre" {
+		return
+	}
+	if err := creerRaccourcis(); err != nil {
+		fmt.Println("Raccourcis : " + err.Error())
 	}
 }
 

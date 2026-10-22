@@ -225,10 +225,14 @@ func (g *Gestionnaire) avancer(n, total int64) {
 
 // Remplacer met le nouveau programme à la place de l'actuel. Windows
 // permet de renommer un programme en cours d'exécution : l'actuel devient
-// « kassmedical.ancien.exe », effacé au prochain démarrage.
+// « kassmedical.ancien.exe », effacé au prochain démarrage. Si cet ancien
+// tourne encore (une fenêtre kassMedical+ restée ouverte), on prend un
+// autre nom.
 func Remplacer(exe, nouveau string) error {
 	ancien := cheminAncien(exe)
-	os.Remove(ancien)
+	if os.Remove(ancien) != nil && fichierExiste(ancien) {
+		ancien = filepath.Join(filepath.Dir(exe), fmt.Sprintf("kassmedical.ancien-%d.exe", time.Now().UnixNano()))
+	}
 	if err := os.Rename(exe, ancien); err != nil {
 		return err
 	}
@@ -239,8 +243,20 @@ func Remplacer(exe, nouveau string) error {
 	return nil
 }
 
-// Nettoyer efface l'ancien programme laissé par une mise à jour.
-func Nettoyer(exe string) { os.Remove(cheminAncien(exe)) }
+// Nettoyer efface les anciens programmes laissés par les mises à jour
+// (ceux qui tournent encore restent jusqu'à la prochaine fois).
+func Nettoyer(exe string) {
+	os.Remove(cheminAncien(exe))
+	anciens, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), "kassmedical.ancien-*.exe"))
+	for _, a := range anciens {
+		os.Remove(a)
+	}
+}
+
+func fichierExiste(chemin string) bool {
+	_, err := os.Stat(chemin)
+	return err == nil
+}
 
 func cheminAncien(exe string) string {
 	return filepath.Join(filepath.Dir(exe), "kassmedical.ancien.exe")
