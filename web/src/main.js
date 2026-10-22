@@ -1,10 +1,10 @@
 import { mount } from 'svelte';
 // Polices intégrées à l'application : elles s'affichent même sans internet.
-import '@fontsource/fraunces/latin-600.css';
-import '@fontsource/source-sans-3/latin-400.css';
-import '@fontsource/source-sans-3/latin-600.css';
-import '@fontsource/source-sans-3/latin-700.css';
-import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ubuntu/latin-400.css';
+import '@fontsource/ubuntu/latin-500.css';
+import '@fontsource/ubuntu/latin-700.css';
+import '@fontsource/ubuntu-mono/latin-400.css';
+import '@fontsource/ubuntu-mono/latin-700.css';
 import './app.css';
 import App from './App.svelte';
 

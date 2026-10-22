@@ -16,11 +16,11 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans 
 - **Validé** : version claire (v2), le 20/10/2026. La v1 a été jugée trop sombre.
 
 ## Typography
-- **Display/Hero** : Fraunces (500–600) — titres de page et nom du patient uniquement. Donne un ton humain au dossier.
-- **Body** : Source Sans 3 (400/600/700) — très lisible en petite taille, accents français complets.
-- **Data/Tables** : IBM Plex Mono (400/500) avec `tabular-nums` — n° de dossier, constantes, codes CIM-10, heures, montants (FC, FCFA).
-- **Code** : IBM Plex Mono.
-- **Loading** : polices **auto-hébergées** dans le build Svelte (les cliniques travaillent sans internet). Fichiers à récupérer depuis Google Fonts (licence OFL). Repli : Georgia / Segoe UI / Consolas.
+- **Display/Hero** : Ubuntu (500) — titres de page.
+- **Body** : Ubuntu (400/500/700) — choix de christian, accents français complets.
+- **Data/Tables** : Ubuntu Mono (400/700) avec `tabular-nums` — n° de dossier, constantes, codes CIM-10, heures, montants (FC, FCFA).
+- **Code** : Ubuntu Mono.
+- **Loading** : polices **auto-hébergées** dans le build Svelte (les cliniques travaillent sans internet). Paquets @fontsource/ubuntu et @fontsource/ubuntu-mono (licence Ubuntu Font). Repli : Segoe UI / Consolas.
 - **Scale** : 12 / 14 / 16 / 20 / 24 / 32 / 44 px. Texte courant 16 px minimum.
 
 ## Color
@@ -67,3 +67,5 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans 
 | 22/10/2026 | Palette bleue : bleu, bleu médical, turquoise, gris (remplace le vert soin et l'ocre) | Choix de christian |
 | 22/10/2026 | Logo « K+ stéthoscope » (barre bleu nuit #0A2A50, tubes bleu #2684C4 et turquoise #2CB3B7, croix turquoise) : en-tête, onglet du navigateur et icône du programme Windows | Logo fourni par christian, redessiné en SVG pour rester net à toutes les tailles |
 | 22/10/2026 | Plus de barre de couleur sur le bord gauche des cartes (file d'attente, agenda, bandeau patient, avis, ordonnance) : bordure fine et grise partout, l'état se lit dans l'étiquette ou la colonne | Retour de christian : « pas beau » |
+| 22/10/2026 | Police Ubuntu partout (titres, texte) et Ubuntu Mono pour les chiffres, à la place de Fraunces, Source Sans 3 et IBM Plex Mono | Choix de christian |
+| 22/10/2026 | kassMedical+ s'ouvre dans sa propre fenêtre (Edge en mode application) avec son icône dans la barre des tâches ; manifeste web pour l'installer depuis Chrome ou Edge sur les autres postes | Demande de christian |

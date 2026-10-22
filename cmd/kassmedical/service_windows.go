@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -121,6 +122,7 @@ func executerService(o *options) {
 		os.Stdout, os.Stderr = f, f
 		fmt.Printf("\n----- %s -----\n", time.Now().Format("02/01/2006 15:04:05"))
 	}
+	go raccourcisAJour()
 	if err := svc.Run(nomService, &serviceKM{o}); err != nil {
 		fmt.Println("Erreur du service : " + err.Error())
 		os.Exit(1)
@@ -344,24 +346,74 @@ func ouvrirPareFeu(programme string) error {
 		"dir=in", "action=allow", "program="+programme, "enable=yes", "profile=any").Run()
 }
 
-// Les raccourcis sont des liens internet : ils ouvrent l'application dans
-// le navigateur, pour tous les comptes Windows de l'ordinateur.
+// Les raccourcis ouvrent kassMedical+ dans sa propre fenêtre Edge (mode
+// application) : pas de barre d'adresse, et sa propre icône dans la barre
+// des tâches, qu'on peut épingler. Sans Edge, on revient à un lien
+// internet qui ouvre le navigateur habituel. Pour tous les comptes Windows.
 func cheminsRaccourcis() []string {
 	return []string{
-		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nomAffiche+".url"),
-		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`, nomAffiche+".url"),
+		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nomAffiche),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`, nomAffiche),
 	}
 }
 
+// edge renvoie le chemin de Microsoft Edge, présent sur Windows 10 et 11.
+func edge() string {
+	for _, d := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
+		c := filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`)
+		if _, err := os.Stat(c); err == nil {
+			return c
+		}
+	}
+	return ""
+}
+
 func creerRaccourcis() error {
-	contenu := "[InternetShortcut]\r\nURL=" + adresseLocale() + "\r\n" +
-		"IconFile=" + filepath.Join(dossierProgramme(), "kassmedical.exe") + "\r\nIconIndex=0\r\n"
+	icone := filepath.Join(dossierProgramme(), "kassmedical.exe")
+	navigateur := edge()
 	for _, c := range cheminsRaccourcis() {
-		if err := os.WriteFile(c, []byte(contenu), 0o644); err != nil {
+		os.Remove(c + ".url")
+		os.Remove(c + ".lnk")
+		if navigateur != "" && creerLnk(c+".lnk", navigateur, "--app="+adresseLocale(), icone) == nil {
+			continue
+		}
+		contenu := "[InternetShortcut]\r\nURL=" + adresseLocale() + "\r\nIconFile=" + icone + "\r\nIconIndex=0\r\n"
+		if err := os.WriteFile(c+".url", []byte(contenu), 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// creerLnk fabrique un vrai raccourci Windows (.lnk) avec PowerShell.
+func creerLnk(chemin, cible, arguments, icone string) error {
+	q := func(t string) string { return "'" + strings.ReplaceAll(t, "'", "''") + "'" }
+	script := "$r = (New-Object -ComObject WScript.Shell).CreateShortcut(" + q(chemin) + "); " +
+		"$r.TargetPath = " + q(cible) + "; $r.Arguments = " + q(arguments) + "; " +
+		"$r.IconLocation = " + q(icone+",0") + "; $r.Description = " + q(nomAffiche) + "; $r.Save()"
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+	if _, err := os.Stat(chemin); err != nil {
+		return err
+	}
+	return nil
+}
+
+// raccourcisAJour remplace, au démarrage du service, les anciens liens
+// internet par les raccourcis en fenêtre d'application (installations
+// faites avant cette version, mises à jour automatiquement).
+func raccourcisAJour() {
+	for _, c := range cheminsRaccourcis() {
+		if _, err := os.Stat(c + ".url"); err == nil && edge() != "" {
+			if err := creerRaccourcis(); err != nil {
+				fmt.Println("Raccourcis : " + err.Error())
+			}
+			return
+		}
+	}
 }
 
 func inscrire(programme string) error {
@@ -398,7 +450,8 @@ func desinstaller() {
 	}
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAffiche).Run()
 	for _, c := range cheminsRaccourcis() {
-		os.Remove(c)
+		os.Remove(c + ".url")
+		os.Remove(c + ".lnk")
 	}
 	registry.DeleteKey(registry.LOCAL_MACHINE, cleDesinstaller)
 	fmt.Println()
