@@ -3,6 +3,7 @@
   import { api, age, dateHeure, heure } from '../lib/api.js';
   import ChoixDiagnostics from '../lib/ChoixDiagnostics.svelte';
   import RedactionOrdonnance from '../lib/RedactionOrdonnance.svelte';
+  import ResultatsExamen from '../lib/ResultatsExamen.svelte';
 
   // Une consultation, de l'ouverture à la clôture. Les textes
   // s'enregistrent tout seuls quand le médecin s'arrête d'écrire.
@@ -104,6 +105,12 @@
   const changerDiagnostics = (liste) => agir(() => api.consultations.diagnostics(id, liste));
 
   // ---------- Examens ----------
+  const etatsLabo = {
+    a_prendre: { titre: 'Envoyé', classe: 'inactif' },
+    en_cours: { titre: 'En cours au labo', classe: 'gravite-moderee' },
+    a_valider: { titre: 'En cours au labo', classe: 'gravite-moderee' },
+    valide: { titre: 'Résultat rendu', classe: 'actif' },
+  };
   let typeExamen = $state('labo');
   let filtreExamen = $state('');
   let urgent = $state(false);
@@ -325,8 +332,19 @@
                   <span class="puce {e.type === 'labo' ? 'info' : 'imagerie'}">{e.type === 'labo' ? 'Labo' : 'Imagerie'}</span>
                   <span>{e.libelle}</span>
                   {#if e.urgent}<span class="puce urgent">Urgent</span>{/if}
-                  {#if modifiable}
+                  <span class="puce {etatsLabo[e.laboratoire.etat].classe}">{etatsLabo[e.laboratoire.etat].titre}</span>
+                  {#if e.laboratoire.numero}<span class="mono petit">{e.laboratoire.numero}</span>{/if}
+                  {#if modifiable && !e.laboratoire.analyseId}
                     <button type="button" class="discret petit-bouton" onclick={() => agir(() => api.consultations.annulerExamen(id, e.id), `${e.libelle} : demande annulée.`)}>Annuler</button>
+                  {/if}
+                  {#if e.laboratoire.etat === 'valide'}
+                    <div class="rendu-labo">
+                      <ResultatsExamen rendu={e.laboratoire} type={e.type} urlImage={(im) => `/api/laboratoire/analyses/${e.laboratoire.analyseId}/images/${im.id}`} />
+                      <span class="petit">
+                        Validé par {e.laboratoire.validePar}, {dateHeure(e.laboratoire.valideLe)} ·
+                        <a href="#/imprimer/resultats/{id}/{e.type}" target="_blank" rel="noopener">Imprimer la fiche</a>
+                      </span>
+                    </div>
                   {/if}
                 </li>
               {/each}
@@ -361,7 +379,7 @@
               <input style="flex:1; min-width:12rem" aria-label="Autre examen" placeholder="Autre examen, en texte libre" bind:value={examenLibre} />
               <button type="submit" class="secondaire petit-bouton" disabled={!examenLibre.trim()}>Demander</button>
             </form>
-            <p class="petit">Les demandes de laboratoire arriveront au labo à l'étape 8.</p>
+            <p class="petit">Chaque demande part tout de suite au laboratoire ou à l'imagerie. Les résultats validés s'affichent ici et dans le dossier du patient.</p>
           {/if}
         </div>
       </details>

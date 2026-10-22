@@ -3,6 +3,7 @@
   import { api, age, date, dateHeure, taille, heure, jourLong } from '../lib/api.js';
   import FormulaireIdentite from '../lib/FormulaireIdentite.svelte';
   import Courbe from '../lib/Courbe.svelte';
+  import ResultatsExamen from '../lib/ResultatsExamen.svelte';
 
   // Dossier d'un patient. L'accueil ne voit que l'identité et la prise en
   // charge : le serveur ne lui envoie pas la partie médicale.
@@ -67,6 +68,7 @@
             ? [
                 { id: 'constantes', titre: 'Constantes' },
                 { id: 'consultations', titre: `Consultations${m?.consultations.length ? ` (${m.consultations.length})` : ''}` },
+                { id: 'examens', titre: "Résultats d'examens" },
                 { id: 'medical', titre: 'Antécédents et allergies' },
                 { id: 'documents', titre: 'Documents' },
               ]
@@ -76,6 +78,16 @@
         ]
       : [],
   );
+
+  // ---------- Résultats d'examens ----------
+  let examens = $state(null);
+  $effect(() => {
+    if (onglet === 'examens' && !examens)
+      api.patients.examens(id).then(
+        (l) => (examens = l),
+        (e) => !gerer(e) && (erreurAction = e.message),
+      );
+  });
 
   // ---------- Consultations ----------
   // Seuls les médecins ouvrent une consultation ; l'infirmier voit la liste.
@@ -445,6 +457,33 @@
         </tbody>
       </table>
     </div>
+  {/if}
+
+  <!-- ===== Résultats d'examens ===== -->
+  {#if onglet === 'examens'}
+    {#if !examens}
+      <p>Chargement…</p>
+    {:else}
+      {#each examens as e (e.analyseId)}
+        <section class="carte pile" style="gap:0.6rem">
+          <div class="entete">
+            <div class="pile">
+              <h2 style="font-size:1.1rem">
+                <span class="puce {e.type === 'labo' ? 'info' : 'imagerie'}">{e.type === 'labo' ? 'Labo' : 'Imagerie'}</span>
+                {e.libelle}
+              </h2>
+              <p class="petit" style="margin:0">
+                Rendu le {dateHeure(e.valideLe)} · demandé par {e.medecin} · <span class="mono">{e.numero}</span>
+              </p>
+            </div>
+            <a class="petit" href="#/module/consultations/{e.consultationId}">Voir la consultation</a>
+          </div>
+          <ResultatsExamen rendu={e} type={e.type} urlImage={(im) => `/api/patients/${id}/documents/${im.id}`} />
+        </section>
+      {:else}
+        <p class="carte vide">Aucun résultat d'examen pour l'instant. Ils s'affichent ici dès que le laboratoire les valide.</p>
+      {/each}
+    {/if}
   {/if}
 
   <!-- ===== Documents ===== -->

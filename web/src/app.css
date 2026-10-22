@@ -404,3 +404,53 @@ input.quantite { width: 6rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- Laboratoire et imagerie ---------- */
+.compteurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 0.75rem; }
+.compteur { display: grid; justify-items: start; gap: 0.15rem; text-align: left; min-height: 0; padding: 0.85rem 1rem; background: var(--surface); color: var(--encre); border: 1px solid var(--trait); border-radius: var(--r-md); font-weight: 400; }
+.compteur:hover { background: var(--surface-2); }
+.compteur[aria-pressed='true'] { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); background: var(--bleu-pale); }
+.compteur .chiffre { font: 600 1.9rem/1.1 var(--f-donnee); }
+.compteur .titre { font-weight: 600; }
+.compteur.etat-a_prendre .chiffre { color: var(--info); }
+.compteur.etat-en_cours .chiffre { color: var(--attention); }
+.compteur.etat-a_valider .chiffre { color: var(--turquoise); }
+.compteur.etat-valide .chiffre { color: var(--succes); }
+.numero-labo { display: grid; justify-items: end; gap: 0.1rem; }
+.numero-labo .mono { font-size: 1.5rem; font-weight: 600; color: var(--bleu); }
+.a-prendre { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; background: var(--info-pale); border: 1px solid var(--info); border-radius: var(--r-md); padding: 0.8rem 1rem; }
+.liste-examens { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.2rem; }
+.saisie-examen { display: grid; gap: 0.75rem; border-top: 1px solid var(--trait); padding-top: 1rem; }
+.saisie-examen h3 { margin: 0; font-size: 1.05rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+table.saisie td { vertical-align: middle; }
+table.saisie input.valeur { width: 7.5rem; text-align: right; }
+table.saisie input.valeur-texte { width: min(22rem, 100%); }
+table.saisie select { min-width: 9rem; }
+.ecart { font-weight: 700; color: var(--critique); white-space: nowrap; font-size: 0.85rem; }
+.ecart .invalide { color: var(--attention); font-weight: 600; }
+tr.hors-norme td:first-child { box-shadow: inset 3px 0 0 var(--critique); }
+.resultats tr.hors-norme td.nombre, .examen-imprime tr.hors-norme td:nth-child(2) { color: var(--critique); font-weight: 700; }
+.resultats .signe { margin-left: 0.25rem; }
+.vignettes { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.vignette { display: grid; gap: 0.25rem; justify-items: start; width: 150px; text-decoration: none; color: var(--encre); }
+.vignette img, .vignette a > span:first-child, .vignette > span:first-child { width: 150px; height: 110px; object-fit: cover; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--surface-2); display: grid; place-items: center; font-weight: 700; color: var(--encre-2); }
+.vignette .petit { overflow-wrap: anywhere; }
+.ligne-parametre { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 0.5rem 0.75rem; align-items: end; padding: 0.75rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--surface-2); }
+.ligne-parametre .actions-parametre { justify-content: flex-end; }
+.demandes .rendu-labo { flex-basis: 100%; display: grid; gap: 0.5rem; padding: 0.25rem 0 0.5rem; }
+
+/* Impression des résultats et des étiquettes */
+.fiche-patient { border: 1px solid var(--trait); border-radius: var(--r-md); padding: 0.6rem 0.8rem; }
+.examen-imprime { display: grid; gap: 0.4rem; break-inside: avoid; }
+.examen-imprime h2 { font-size: 1.05rem; margin: 0; border-bottom: 1px solid var(--trait); padding-bottom: 0.25rem; }
+.examen-imprime table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.examen-imprime th { text-align: left; font-size: 0.8rem; color: var(--encre-2); font-weight: 600; padding: 0.2rem 0.4rem; }
+.examen-imprime td { padding: 0.25rem 0.4rem; border-top: 1px solid var(--trait); }
+.planche-etiquettes { display: grid; grid-template-columns: repeat(3, 63mm); gap: 4mm; justify-content: center; padding: 1rem; }
+.etiquette-tube { width: 63mm; height: 34mm; box-sizing: border-box; border: 1px dashed #999; border-radius: 2mm; padding: 2.5mm 3mm; display: grid; align-content: space-between; font-size: 8.5pt; color: #111; background: #fff; overflow: hidden; }
+.etiquette-tube .nom { font-size: 10pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.etiquette-tube .numero-tube { font-size: 17pt; font-weight: 700; letter-spacing: 0.04em; }
+@media print {
+  .planche-etiquettes { padding: 0; }
+  .etiquette-tube { break-inside: avoid; }
+}
