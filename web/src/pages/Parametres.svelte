@@ -3,6 +3,7 @@
   import { api, dateHeure, lireImage, montant, monnaieCourte } from '../lib/api.js';
   import ListeParametres from '../lib/ListeParametres.svelte';
   import Personnel from './Personnel.svelte';
+  import VerificationMiseAJour from '../lib/VerificationMiseAJour.svelte';
 
   let { moi, onSessionPerdue } = $props();
 
@@ -12,6 +13,7 @@
     { id: 'tarifs', titre: 'Consultations et tarifs' },
     { id: 'conventions', titre: 'Organismes conventionnés' },
     { id: 'personnel', titre: 'Personnel' },
+    { id: 'maj', titre: 'Mise à jour' },
   ];
   let onglet = $state('clinique');
   let donnees = $state(null);
@@ -246,5 +248,7 @@
     />
   {:else if onglet === 'personnel'}
     <Personnel comptes={donnees.personnel} roles={donnees.roles} moiId={moi.utilisateur.id} codeClinique={p.clinique.code} onModifie={charger} onErreur={gerer} />
+  {:else if onglet === 'maj'}
+    <VerificationMiseAJour charger={api.miseAJour} />
   {/if}
 {/if}

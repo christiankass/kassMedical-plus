@@ -4,6 +4,7 @@
   import Marque from '../lib/Marque.svelte';
   import Journal from './Journal.svelte';
   import MiseAJour from '../lib/MiseAJour.svelte';
+  import VerificationMiseAJour from '../lib/VerificationMiseAJour.svelte';
   import Liaison from '../lib/Liaison.svelte';
   import Abonnements from './Abonnements.svelte';
 
@@ -157,6 +158,7 @@
       <p class="clinique">{enLigne ? 'Serveur en ligne' : 'Administration'}</p>
       <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}>{enLigne ? 'Cliniques abonnées' : 'Cliniques clientes'}</a>
       <a class="lien" href="#/admin" class:actif={vue === 'journal'} onclick={() => (vue = 'journal')}>Journal</a>
+      <a class="lien" href="#/admin" class:actif={vue === 'maj'} onclick={() => (vue = 'maj')}>Mise à jour</a>
     </nav>
     <div class="principal">
       <header class="barre">
@@ -168,7 +170,13 @@
       </header>
       <main>
         <MiseAJour charger={api.admin.miseAJour} installer={api.admin.installerMiseAJour} />
-        {#if vue === 'journal'}
+        {#if vue === 'maj'}
+          <div class="pile">
+            <h1>Mise à jour</h1>
+            <p class="sous-titre">kassMedical+ cherche les nouvelles versions tout seul ; vous pouvez aussi vérifier maintenant.</p>
+          </div>
+          <VerificationMiseAJour charger={api.admin.miseAJour} />
+        {:else if vue === 'journal'}
           <div class="pile">
             <h1>Journal de la plateforme</h1>
             <p class="sous-titre">Connexions des administrateurs, cliniques, abonnements et suspensions.</p>
