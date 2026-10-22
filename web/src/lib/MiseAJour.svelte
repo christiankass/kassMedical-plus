@@ -11,6 +11,8 @@
   let confirmation = $state(false);
   let installation = $state(false);
   let erreur = $state('');
+  // Avancement du téléchargement (0 à 100), null tant qu'il n'est pas connu.
+  let pourcent = $state(null);
 
   onMount(() => {
     lire();
@@ -30,6 +32,7 @@
     erreur = '';
     confirmation = false;
     installation = true;
+    pourcent = 0;
     const cible = etat.disponible.numero;
     try {
       await installer();
@@ -48,6 +51,7 @@
           return;
         }
         const e = await charger().catch(() => null);
+        if (e?.total > 0) pourcent = Math.min(100, Math.floor((e.telecharge * 100) / e.total));
         if (e && !e.enCours && e.erreur) {
           installation = false;
           erreur = `La mise à jour a échoué : ${e.erreur}. La version actuelle continue de fonctionner.`;
@@ -59,16 +63,28 @@
         erreur = "Le serveur ne répond plus. Vérifiez la fenêtre noire de kassMedical+ sur l'ordinateur serveur.";
         return;
       }
-      setTimeout(attendre, 2000);
+      setTimeout(attendre, 1000);
     };
-    setTimeout(attendre, 2000);
+    setTimeout(attendre, 1000);
   }
 </script>
 
 {#if installation}
   <div class="bandeau-maj" role="status">
-    <strong>Installation de la nouvelle version…</strong>
-    <span>Le serveur redémarre. La page se rechargera toute seule dans quelques instants.</span>
+    <div class="pile" style="gap:0.4rem;flex:1;min-width:min(100%,260px)">
+      {#if pourcent !== null && pourcent < 100}
+        <div class="rangee" style="justify-content:space-between">
+          <strong>Téléchargement de la nouvelle version…</strong>
+          <span class="mono">{pourcent} %</span>
+        </div>
+        <div class="progression" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pourcent}>
+          <span style="width:{pourcent}%"></span>
+        </div>
+      {:else}
+        <strong>Installation de la nouvelle version…</strong>
+        <span>Le serveur redémarre. La page se rechargera toute seule dans quelques instants.</span>
+      {/if}
+    </div>
   </div>
 {:else if erreur}
   <p class="alerte" role="alert">{erreur}</p>
