@@ -94,8 +94,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 button.secondaire, .bouton.secondaire { background: var(--surface); color: var(--bleu); border-color: var(--bleu); }
 button.secondaire:hover, .bouton.secondaire:hover { background: var(--bleu-pale); }
-button.discret { background: transparent; color: var(--encre-2); }
-button.discret:hover { background: var(--surface-2); }
+button.discret, .bouton.discret { background: transparent; color: var(--encre-2); border-color: transparent; }
+button.discret:hover, .bouton.discret:hover { background: var(--surface-2); }
 button.danger { background: var(--surface); color: var(--critique); border-color: var(--critique); }
 button.danger:hover { background: var(--critique-pale); }
 button.petit-bouton, .bouton.petit-bouton { min-height: 34px; padding: 0 0.75rem; font-size: 0.875rem; }
