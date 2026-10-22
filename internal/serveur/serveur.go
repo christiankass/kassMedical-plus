@@ -55,7 +55,6 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/connexion", s.connexion)
 	mux.HandleFunc("POST /api/deconnexion", s.authentifie(s.deconnexion))
 	mux.HandleFunc("GET /api/moi", s.authentifie(s.moi))
-	mux.HandleFunc("PUT /api/mot-de-passe", s.authentifie(s.monMotDePasse))
 	mux.HandleFunc("GET /api/modules/{id}", s.authentifie(s.module))
 	mux.HandleFunc("GET /api/journal", s.authentifie(s.autorise("journal", s.journal)))
 	mux.HandleFunc("GET /api/pays", s.listePays)
@@ -68,7 +67,6 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/parametres/logo", param(s.modifierLogo))
 	mux.HandleFunc("POST /api/parametres/personnel", param(s.creerCompte))
 	mux.HandleFunc("PUT /api/parametres/personnel/{id}", param(s.modifierCompte))
-	mux.HandleFunc("POST /api/parametres/personnel/{id}/mot-de-passe", param(s.nouveauMotDePasse))
 	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
 	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
 

@@ -230,36 +230,6 @@ func (s *Serveur) modifierCompte(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Serveur) nouveauMotDePasse(w http.ResponseWriter, r *http.Request) {
-	id, ok := idChemin(w, r)
-	if !ok || id == 0 {
-		return
-	}
-	var req struct {
-		MotDePasse string `json:"motDePasse"`
-	}
-	if !lireJSON(w, r, &req) {
-		return
-	}
-	se := sessionDe(r)
-	err := auth.ChangerMotDePasse(se.clinique.DB, id, req.MotDePasse)
-	if errors.Is(err, sql.ErrNoRows) {
-		erreur(w, http.StatusNotFound, "Ce compte n'existe pas.")
-		return
-	}
-	if err != nil {
-		if errMdp := auth.VerifierMotDePasse(req.MotDePasse); errMdp != nil {
-			erreur(w, http.StatusBadRequest, majuscule(errMdp.Error())+".")
-			return
-		}
-		erreurInterne(w, err)
-		return
-	}
-	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID, Identifiant: se.utilisateur.Identifiant,
-		Action: audit.ChangementMotDePasse, Cible: "compte:" + itoa(id), AdresseIP: ip(r)})
-	w.WriteHeader(http.StatusNoContent)
-}
-
 // ---------- Outils ----------
 
 // resultat traduit l'erreur d'une fonction de paramétrage en réponse HTTP.

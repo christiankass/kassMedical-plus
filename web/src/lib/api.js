@@ -28,7 +28,6 @@ async function appel(methode, chemin, corps) {
 
 export const api = {
   config: () => appel('GET', '/api/config'),
-  monMotDePasse: (actuel, nouveau) => appel('PUT', '/api/mot-de-passe', { actuel, nouveau }),
   pays: () => appel('GET', '/api/pays'),
   connexion: (clinique, identifiant, motDePasse) =>
     appel('POST', '/api/connexion', { clinique, identifiant, motDePasse }),
@@ -47,7 +46,6 @@ export const api = {
       : appel('POST', `/api/parametres/${liste}`, element),
   creerCompte: (c) => appel('POST', '/api/parametres/personnel', c),
   modifierCompte: (id, c) => appel('PUT', `/api/parametres/personnel/${id}`, c),
-  motDePasse: (id, motDePasse) => appel('POST', `/api/parametres/personnel/${id}/mot-de-passe`, { motDePasse }),
 
   // Dossier patient
   patients: {

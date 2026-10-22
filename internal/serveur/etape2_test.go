@@ -251,12 +251,9 @@ func TestDirecteurParametreSaClinique(t *testing.T) {
 	if st := envoyerJSON(t, dir, "PUT", u+"/personnel/"+itoa(moi.Utilisateur.ID), map[string]any{"nomComplet": "Dr Mbuyi", "role": "directeur", "actif": false}, nil); st != http.StatusBadRequest {
 		t.Fatalf("auto-désactivation : %d", st)
 	}
-	// Nouveau mot de passe.
-	if st := envoyerJSON(t, dir, "POST", u+"/personnel/"+itoa(accueil)+"/mot-de-passe", map[string]string{"motDePasse": "court"}, nil); st != http.StatusBadRequest {
-		t.Fatalf("mot de passe trop court : %d", st)
-	}
-	if st := envoyerJSON(t, dir, "POST", u+"/personnel/"+itoa(accueil)+"/mot-de-passe", map[string]string{"motDePasse": "nouveau2026"}, nil); st != http.StatusNoContent {
-		t.Fatalf("nouveau mot de passe : %d", st)
+	// Les mots de passe se gèrent dans l'espace administrateur, pas ici.
+	if st := envoyerJSON(t, dir, "POST", u+"/personnel/"+itoa(accueil)+"/mot-de-passe", map[string]string{"motDePasse": "nouveau2026"}, nil); st == http.StatusNoContent {
+		t.Fatalf("le directeur ne doit plus changer de mot de passe : %d", st)
 	}
 
 	var tout struct {

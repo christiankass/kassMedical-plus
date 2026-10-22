@@ -9,7 +9,6 @@
   import Module from './pages/Module.svelte';
   import ImpressionOrdonnance from './pages/ImpressionOrdonnance.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
-  import MonMotDePasse from './lib/MonMotDePasse.svelte';
 
   let chargement = $state(true);
   let config = $state(null);
@@ -17,11 +16,10 @@
   let message = $state('');
   let route = $state(lireRoute());
 
-  // Adresses : #/ (tableau de bord), #/module/<id>[/<sous-page>], #/mot-de-passe et #/admin (espace administrateur).
+  // Adresses : #/ (tableau de bord), #/module/<id>[/<sous-page>] et #/admin (espace administrateur).
   function lireRoute() {
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
     if (morceaux[0] === 'admin') return { page: 'admin' };
-    if (morceaux[0] === 'mot-de-passe') return { page: 'motdepasse' };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'ordonnance') return { page: 'imprimer', id: morceaux[2] };
     if (morceaux[0] === 'module' && morceaux[1]) return { page: 'module', id: morceaux[1], sous: morceaux[2] ?? '' };
     return { page: 'accueil' };
@@ -117,10 +115,7 @@
           <span class="avatar" aria-hidden="true">{initiales(moi.utilisateur.nomComplet)}</span>
           <div><strong>{moi.utilisateur.nomComplet}</strong><span class="role">{moi.libelleRole}</span></div>
         </div>
-        <div class="rangee" style="gap:0.25rem">
-          <a class="bouton discret" href="#/mot-de-passe">Mon mot de passe</a>
-          <button class="discret" onclick={deconnecter}>Se déconnecter</button>
-        </div>
+        <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
         {#if moi.utilisateur.role === 'directeur'}
@@ -130,8 +125,6 @@
           {#key route.id}
             <Module id={route.id} sous={route.sous} {moi} onSessionPerdue={sessionPerdue} />
           {/key}
-        {:else if route.page === 'motdepasse'}
-          <MonMotDePasse changer={api.monMotDePasse} onSessionPerdue={sessionPerdue} />
         {:else}
           <Accueil {moi} />
         {/if}
