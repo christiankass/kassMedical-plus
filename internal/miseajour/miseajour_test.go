@@ -66,6 +66,10 @@ func TestMiseAJour(t *testing.T) {
 	if b, _ := os.ReadFile(exe); string(b) != "nouveau programme" {
 		t.Fatalf("programme : %q", b)
 	}
+	// L'écran voit le téléchargement terminé : 100 %.
+	if e := g.Etat(); e.Total != int64(len("nouveau programme")) || e.Telecharge != e.Total {
+		t.Fatalf("avancement : %d / %d", e.Telecharge, e.Total)
+	}
 	if _, err := os.Stat(cheminAncien(exe)); err != nil {
 		t.Fatal("l'ancien programme doit être gardé jusqu'au redémarrage")
 	}
