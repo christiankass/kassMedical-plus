@@ -28,6 +28,7 @@ async function appel(methode, chemin, corps) {
 
 export const api = {
   config: () => appel('GET', '/api/config'),
+  monMotDePasse: (actuel, nouveau) => appel('PUT', '/api/mot-de-passe', { actuel, nouveau }),
   pays: () => appel('GET', '/api/pays'),
   connexion: (clinique, identifiant, motDePasse) =>
     appel('POST', '/api/connexion', { clinique, identifiant, motDePasse }),
@@ -148,6 +149,11 @@ export const api = {
     cliniques: () => appel('GET', '/api/admin/cliniques'),
     creerClinique: (d) => appel('POST', '/api/admin/cliniques', d),
     journal: () => appel('GET', '/api/admin/journal'),
+    monMotDePasse: (actuel, nouveau) => appel('PUT', '/api/admin/mot-de-passe', { actuel, nouveau }),
+    // Comptes d'une clinique : nouveau mot de passe en cas d'oubli
+    comptes: (code) => appel('GET', `/api/admin/cliniques/${encodeURIComponent(code)}/comptes`),
+    reinitialiser: (code, id, motDePasse) =>
+      appel('POST', `/api/admin/cliniques/${encodeURIComponent(code)}/comptes/${id}/mot-de-passe`, { motDePasse }),
     miseAJour: (verifier) => appel('GET', '/api/admin/mise-a-jour' + (verifier ? '?verifier=1' : '')),
     installerMiseAJour: () => appel('POST', '/api/admin/mise-a-jour/installation', {}),
     // Liaison d'une clinique avec le serveur en ligne (serveur de la clinique)

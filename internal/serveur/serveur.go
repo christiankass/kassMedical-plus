@@ -55,6 +55,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/connexion", s.connexion)
 	mux.HandleFunc("POST /api/deconnexion", s.authentifie(s.deconnexion))
 	mux.HandleFunc("GET /api/moi", s.authentifie(s.moi))
+	mux.HandleFunc("PUT /api/mot-de-passe", s.authentifie(s.monMotDePasse))
 	mux.HandleFunc("GET /api/modules/{id}", s.authentifie(s.module))
 	mux.HandleFunc("GET /api/journal", s.authentifie(s.autorise("journal", s.journal)))
 	mux.HandleFunc("GET /api/pays", s.listePays)
@@ -156,6 +157,9 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/cliniques", s.administrateur(s.cliniquesAdmin))
 	mux.HandleFunc("POST /api/admin/cliniques", s.administrateur(s.creerClinique))
 	mux.HandleFunc("GET /api/admin/journal", s.administrateur(s.journalAdmin))
+	mux.HandleFunc("PUT /api/admin/mot-de-passe", s.administrateur(s.monMotDePasseAdmin))
+	mux.HandleFunc("GET /api/admin/cliniques/{code}/comptes", s.administrateur(s.comptesAdmin))
+	mux.HandleFunc("POST /api/admin/cliniques/{code}/comptes/{id}/mot-de-passe", s.administrateur(s.reinitialiserAdmin))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusNotFound, "Adresse inconnue.")
 	})

@@ -6,6 +6,8 @@
   import MiseAJour from '../lib/MiseAJour.svelte';
   import VerificationMiseAJour from '../lib/VerificationMiseAJour.svelte';
   import Liaison from '../lib/Liaison.svelte';
+  import ComptesClinique from '../lib/ComptesClinique.svelte';
+  import MonMotDePasse from '../lib/MonMotDePasse.svelte';
   import Abonnements from './Abonnements.svelte';
 
   // Sur le serveur en ligne, on gère les abonnements au lieu des cliniques.
@@ -30,6 +32,7 @@
   let envoi = $state(false);
   let codeModifie = false;
   let reglee = $state(null); // clinique dont on règle la liaison
+  let comptesDe = $state(null); // clinique dont on gère les comptes
 
   onMount(async () => {
     try {
@@ -80,6 +83,7 @@
   function nouvelle() {
     creee = null;
     reglee = null;
+    comptesDe = null;
     erreur = '';
     codeModifie = false;
     formulaire = { nom: '', code: '', pays: 'CD', logo: '', directeur: { nomComplet: '', identifiant: 'directeur', motDePasse: '' } };
@@ -166,11 +170,16 @@
           <span class="avatar" aria-hidden="true">{initiales(moi.utilisateur.nomComplet)}</span>
           <div><strong>{moi.utilisateur.nomComplet}</strong><span class="role">Administrateur kassMedical+</span></div>
         </div>
-        <button class="discret" onclick={deconnecter}>Se déconnecter</button>
+        <div class="rangee" style="gap:0.25rem">
+          <button class="discret" onclick={() => (vue = 'mdp')}>Mon mot de passe</button>
+          <button class="discret" onclick={deconnecter}>Se déconnecter</button>
+        </div>
       </header>
       <main>
         <MiseAJour charger={api.admin.miseAJour} installer={api.admin.installerMiseAJour} />
-        {#if vue === 'maj'}
+        {#if vue === 'mdp'}
+          <MonMotDePasse changer={api.admin.monMotDePasse} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
+        {:else if vue === 'maj'}
           <div class="pile">
             <h1>Mise à jour</h1>
             <p class="sous-titre">kassMedical+ cherche les nouvelles versions tout seul ; vous pouvez aussi vérifier maintenant.</p>
@@ -248,6 +257,12 @@
             </form>
           {/if}
 
+          {#if comptesDe}
+            {#key comptesDe.code}
+              <ComptesClinique clinique={comptesDe} onFermer={() => (comptesDe = null)} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
+            {/key}
+          {/if}
+
           {#if reglee}
             {#key reglee.code}
               <Liaison clinique={reglee} onFermer={() => (reglee = null)} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
@@ -257,7 +272,7 @@
           <div class="tableau">
             <table>
               <thead>
-                <tr><th>Clinique</th><th>Code</th><th>Pays</th><th>Monnaie</th><th class="nombre">Comptes actifs</th><th>Serveur en ligne</th></tr>
+                <tr><th>Clinique</th><th>Code</th><th>Pays</th><th>Monnaie</th><th class="nombre">Comptes actifs</th><th></th></tr>
               </thead>
               <tbody>
                 {#each cliniques as c (c.code)}
@@ -267,9 +282,12 @@
                     <td>{c.nomPays || '—'}</td>
                     <td>{monnaieCourte(c.monnaie)}{c.monnaieSecondaire ? ` + ${monnaieCourte(c.monnaieSecondaire)}` : ''}</td>
                     <td class="nombre">{c.comptes}</td>
-                    <td>
-                      <button class="petit-bouton discret" aria-expanded={reglee?.code === c.code} onclick={() => { formulaire = null; reglee = c; }}>
-                        Liaison
+                    <td class="actions">
+                      <button class="petit-bouton discret" aria-expanded={comptesDe?.code === c.code} onclick={() => { formulaire = null; reglee = null; comptesDe = c; }}>
+                        Comptes
+                      </button>
+                      <button class="petit-bouton discret" aria-expanded={reglee?.code === c.code} onclick={() => { formulaire = null; comptesDe = null; reglee = c; }}>
+                        Serveur en ligne
                       </button>
                     </td>
                   </tr>

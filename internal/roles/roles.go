@@ -82,7 +82,7 @@ var Modules = []Module{
 		roles: []Role{Caissier}},
 	{ID: "hospitalisation", Titre: "Hospitalisation", Description: "Carte des lits, admissions, transferts et sorties.", Etape: 12,
 		roles: []Role{Medecin, Infirmier}},
-	{ID: "statistiques", Titre: "Tableau de bord", Description: "Chiffres clés de la clinique.", Etape: 15,
+	{ID: "statistiques", Titre: "Statistiques", Description: "Chiffres clés de la clinique.", Etape: 15,
 		roles: []Role{Directeur}},
 	{ID: "parametres", Titre: "Paramètres de la clinique", Description: "Coordonnées, logo, services, salles, tarifs, organismes conventionnés et comptes du personnel.", Etape: 2,
 		roles: []Role{Directeur}},
