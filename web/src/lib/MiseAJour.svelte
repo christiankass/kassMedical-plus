@@ -1,13 +1,13 @@
 <script>
   import { onMount } from 'svelte';
   import { api } from './api.js';
+  import { maj, lireMiseAJour } from './miseajour.svelte.js';
 
   // Bandeau « Nouvelle version disponible » pour le directeur et
   // l'administrateur kassMedical+. L'installation redémarre le serveur :
   // la page attend qu'il revienne, puis se recharge toute seule.
   let { charger, installer } = $props();
 
-  let etat = $state(null);
   let confirmation = $state(false);
   let installation = $state(false);
   let erreur = $state('');
@@ -20,20 +20,14 @@
     return () => clearInterval(t);
   });
 
-  async function lire() {
-    try {
-      etat = await charger();
-    } catch {
-      etat = null;
-    }
-  }
+  const lire = () => lireMiseAJour(charger);
 
   async function installerMaintenant() {
     erreur = '';
     confirmation = false;
     installation = true;
     pourcent = 0;
-    const cible = etat.disponible.numero;
+    const cible = maj.etat.disponible.numero;
     try {
       await installer();
     } catch (e) {
@@ -88,11 +82,11 @@
   </div>
 {:else if erreur}
   <p class="alerte" role="alert">{erreur}</p>
-{:else if etat?.disponible}
+{:else if maj.etat?.disponible}
   <div class="bandeau-maj">
     <div class="pile" style="gap:0.15rem">
-      <strong>Nouvelle version de kassMedical+ disponible (n° {etat.disponible.numero})</strong>
-      {#if etat.disponible.notes}<span class="petit">{etat.disponible.notes}</span>{/if}
+      <strong>Nouvelle version de kassMedical+ disponible (n° {maj.etat.disponible.numero})</strong>
+      {#if maj.etat.disponible.notes}<span class="petit">{maj.etat.disponible.notes}</span>{/if}
     </div>
     {#if confirmation}
       <div class="rangee">
