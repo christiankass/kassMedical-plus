@@ -56,6 +56,9 @@ type Etat struct {
 	VerifieLe  string `json:"verifieLe"`
 	Erreur     string `json:"erreur"`
 	EnCours    bool   `json:"enCours"` // téléchargement ou installation
+	// Avancement du téléchargement, en octets, pour la barre de l'écran.
+	Telecharge int64 `json:"telecharge"`
+	Total      int64 `json:"total"`
 }
 
 // Gestionnaire vérifie et installe les mises à jour.
@@ -186,7 +189,8 @@ func (g *Gestionnaire) Telecharger(ctx context.Context, f *Fiche, dossier string
 		return "", err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(fichier, h), io.LimitReader(rep.Body, f.Taille+1))
+	g.avancer(0, f.Taille)
+	n, err := io.Copy(io.MultiWriter(fichier, h, &compteur{g: g, total: f.Taille}), io.LimitReader(rep.Body, f.Taille+1))
 	if e := fichier.Close(); err == nil {
 		err = e
 	}
@@ -198,6 +202,25 @@ func (g *Gestionnaire) Telecharger(ctx context.Context, f *Fiche, dossier string
 		return "", err
 	}
 	return chemin, nil
+}
+
+// compteur note l'avancement du téléchargement au fil de l'écriture.
+type compteur struct {
+	g     *Gestionnaire
+	n     int64
+	total int64
+}
+
+func (c *compteur) Write(p []byte) (int, error) {
+	c.n += int64(len(p))
+	c.g.avancer(c.n, c.total)
+	return len(p), nil
+}
+
+func (g *Gestionnaire) avancer(n, total int64) {
+	g.mu.Lock()
+	g.etat.Telecharge, g.etat.Total = n, total
+	g.mu.Unlock()
 }
 
 // Remplacer met le nouveau programme à la place de l'actuel. Windows
