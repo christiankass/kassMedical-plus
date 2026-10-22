@@ -459,4 +459,74 @@ CREATE TABLE mouvements_stock (
 );
 CREATE INDEX mouvements_stock_produit ON mouvements_stock(produit_id, le);
 `,
+
+	// 8 : laboratoire et imagerie (étape 8)
+	migrationLaboratoire + catalogueExamensDeDepart(),
 }
+
+const migrationLaboratoire = `
+-- Catalogue des examens de la clinique, que le laboratoire tient à jour.
+CREATE TABLE examens (
+	id      INTEGER PRIMARY KEY,
+	type    TEXT NOT NULL CHECK (type IN ('labo', 'imagerie')),
+	code    TEXT NOT NULL,
+	libelle TEXT NOT NULL,
+	famille TEXT NOT NULL DEFAULT '',
+	prix    INTEGER NOT NULL DEFAULT 0,
+	actif   INTEGER NOT NULL DEFAULT 1,
+	UNIQUE (type, code)
+);
+
+-- Ce que l'on mesure pour un examen (« Hémoglobine », en g/dL, normale
+-- entre 12 et 16), ou les réponses possibles (« Négatif|Positif »).
+CREATE TABLE parametres_examen (
+	id        INTEGER PRIMARY KEY,
+	examen_id INTEGER NOT NULL REFERENCES examens(id),
+	nom       TEXT NOT NULL,
+	unite     TEXT NOT NULL DEFAULT '',
+	min       REAL,                       -- valeurs normales ; vide : pas de borne
+	max       REAL,
+	choix     TEXT NOT NULL DEFAULT '',   -- réponses séparées par « | » ; vide : saisie libre
+	normal    TEXT NOT NULL DEFAULT '',   -- la réponse normale parmi les choix
+	ordre     INTEGER NOT NULL
+);
+CREATE INDEX parametres_examen_examen ON parametres_examen(examen_id, ordre);
+
+-- Prise en charge d'un examen demandé. Les examens d'une même
+-- consultation partagent un numéro (« L26-0042 ») : un seul prélèvement.
+CREATE TABLE analyses (
+	id          INTEGER PRIMARY KEY,
+	demande_id  INTEGER NOT NULL UNIQUE REFERENCES demandes_examens(id),
+	examen_id   INTEGER REFERENCES examens(id),
+	numero      TEXT NOT NULL,
+	prix        INTEGER NOT NULL DEFAULT 0, -- figé à la prise en charge, pour la caisse
+	etat        TEXT NOT NULL DEFAULT 'en_cours' CHECK (etat IN ('en_cours', 'a_valider', 'valide')),
+	pris_le     TEXT NOT NULL,
+	pris_par    TEXT NOT NULL,
+	saisi_le    TEXT,
+	saisi_par   TEXT NOT NULL DEFAULT '',
+	valide_le   TEXT,
+	valide_par  TEXT NOT NULL DEFAULT '',
+	commentaire TEXT NOT NULL DEFAULT '' -- conclusion, ou compte rendu d'imagerie
+);
+CREATE INDEX analyses_numero ON analyses(numero);
+CREATE INDEX analyses_etat ON analyses(etat, valide_le);
+
+-- Résultats d'une analyse, recopiés avec leur unité et leurs valeurs
+-- normales : changer le catalogue ne change pas un résultat rendu.
+CREATE TABLE resultats (
+	id         INTEGER PRIMARY KEY,
+	analyse_id INTEGER NOT NULL REFERENCES analyses(id),
+	parametre  TEXT NOT NULL,
+	valeur     TEXT NOT NULL,
+	unite      TEXT NOT NULL DEFAULT '',
+	normale    TEXT NOT NULL DEFAULT '',  -- « 12 – 16 », « Négatif »
+	anormal    TEXT NOT NULL DEFAULT '' CHECK (anormal IN ('', 'bas', 'haut', 'anormal')),
+	ordre      INTEGER NOT NULL
+);
+CREATE INDEX resultats_analyse ON resultats(analyse_id, ordre);
+
+-- Images d'un examen d'imagerie : ce sont des documents du dossier.
+ALTER TABLE documents ADD COLUMN analyse_id INTEGER REFERENCES analyses(id);
+CREATE INDEX documents_analyse ON documents(analyse_id);
+`

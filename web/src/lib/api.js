@@ -26,6 +26,24 @@ async function appel(methode, chemin, corps) {
   return donnees;
 }
 
+// envoyerFichier envoie un fichier tel quel, avec son type : jamais comme
+// un formulaire.
+async function envoyerFichier(chemin, fichier) {
+  let rep;
+  try {
+    rep = await fetch(chemin, {
+      method: 'POST',
+      headers: { 'Content-Type': fichier.type || 'application/octet-stream' },
+      body: fichier,
+    });
+  } catch {
+    throw new ErreurAPI(0, "Le serveur kassMedical+ ne répond pas. Vérifiez qu'il est bien démarré.");
+  }
+  const donnees = await rep.json().catch(() => ({}));
+  if (!rep.ok) throw new ErreurAPI(rep.status, donnees.erreur || 'Erreur inattendue.');
+  return donnees;
+}
+
 export const api = {
   config: () => appel('GET', '/api/config'),
   pays: () => appel('GET', '/api/pays'),
@@ -62,23 +80,9 @@ export const api = {
     activerAllergie: (id, aid, actif) => appel('PUT', `/api/patients/${id}/allergies/${aid}`, { actif }),
     constantes: (id, c) => appel('POST', `/api/patients/${id}/constantes`, c),
     activerDocument: (id, did, actif) => appel('PUT', `/api/patients/${id}/documents/${did}`, { actif }),
-    // Le fichier part tel quel, avec son type : jamais comme un formulaire.
-    ajouterDocument: async (id, fichier, description) => {
-      const q = new URLSearchParams({ nom: fichier.name, description });
-      let rep;
-      try {
-        rep = await fetch(`/api/patients/${id}/documents?${q}`, {
-          method: 'POST',
-          headers: { 'Content-Type': fichier.type || 'application/octet-stream' },
-          body: fichier,
-        });
-      } catch {
-        throw new ErreurAPI(0, "Le serveur kassMedical+ ne répond pas. Vérifiez qu'il est bien démarré.");
-      }
-      const donnees = await rep.json().catch(() => ({}));
-      if (!rep.ok) throw new ErreurAPI(rep.status, donnees.erreur || 'Erreur inattendue.');
-      return donnees;
-    },
+    ajouterDocument: (id, fichier, description) =>
+      envoyerFichier(`/api/patients/${id}/documents?${new URLSearchParams({ nom: fichier.name, description })}`, fichier),
+    examens: (id) => appel('GET', `/api/patients/${id}/examens`),
   },
 
   // Rendez-vous et file d'attente
@@ -131,6 +135,20 @@ export const api = {
     livrer: (l) => appel('POST', '/api/pharmacie/livraisons', l),
     delivrer: (id, lignes) => appel('POST', `/api/pharmacie/ordonnances/${id}/delivrance`, lignes),
     vendre: (v) => appel('POST', '/api/pharmacie/ventes', v),
+  },
+
+  // Laboratoire et imagerie (étape 8)
+  laboratoire: {
+    tableau: (type) => appel('GET', `/api/laboratoire?type=${type}`),
+    bon: (consultation, type) => appel('GET', `/api/laboratoire/bons/${consultation}/${type}`),
+    prendre: (consultation, type) => appel('POST', `/api/laboratoire/bons/${consultation}/${type}/prise-en-charge`, {}),
+    resultats: (consultation, type, saisies, valider) =>
+      appel('PUT', `/api/laboratoire/bons/${consultation}/${type}/resultats`, { saisies, valider }),
+    ajouterImage: (analyse, fichier) =>
+      envoyerFichier(`/api/laboratoire/analyses/${analyse}/images?${new URLSearchParams({ nom: fichier.name })}`, fichier),
+    retirerImage: (analyse, image) => appel('DELETE', `/api/laboratoire/analyses/${analyse}/images/${image}`),
+    catalogue: () => appel('GET', '/api/laboratoire/catalogue'),
+    enregistrerExamen: (e) => (e.id ? appel('PUT', `/api/laboratoire/catalogue/${e.id}`, e) : appel('POST', '/api/laboratoire/catalogue', e)),
   },
 
   // Mise à jour du programme (directeur)

@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/christiankass/kassmedical-plus/internal/laboratoire"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
@@ -88,6 +89,9 @@ type DemandeExamen struct {
 	Statut     string `json:"statut"` // demande, annule
 	DemandeLe  string `json:"demandeLe"`
 	DemandePar string `json:"demandePar"`
+	// Ce qu'en a fait le laboratoire ; les résultats n'y sont qu'une fois
+	// validés.
+	Laboratoire laboratoire.Rendu `json:"laboratoire"`
 }
 
 // Avis est l'avis demandé à un confrère.
@@ -293,9 +297,23 @@ func examens(db *sql.DB, id int64) ([]DemandeExamen, error) {
 			&e.DemandeLe, &e.DemandePar); err != nil {
 			return nil, err
 		}
+		e.Laboratoire = laboratoire.Rendu{Etat: "a_prendre", Resultats: []laboratoire.Resultat{}, Images: []laboratoire.Image{}}
 		res = append(res, e)
 	}
-	return res, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	rendus, err := laboratoire.RendusConsultation(db, id)
+	if err != nil {
+		return nil, err
+	}
+	for i := range res {
+		if r, ok := rendus[res[i].ID]; ok {
+			res[i].Laboratoire = r
+		}
+	}
+	return res, nil
 }
 
 // ouverteDe vérifie que la consultation existe, est ouverte et appartient
@@ -425,9 +443,11 @@ func DemanderExamen(db *sql.DB, id, medecinID int64, d NouvelleDemande, auteur s
 	}
 	e := DemandeExamen{Type: d.Type, Urgent: d.Urgent, Statut: "demande", DemandeLe: horodatage(), DemandePar: auteur}
 	if d.Code != "" {
-		ex, ok := trouverExamen(d.Type, d.Code)
-		if !ok {
+		ex, err := laboratoire.TrouverExamen(db, d.Type, d.Code)
+		if errors.Is(err, laboratoire.ErrIntrouvable) {
 			return nil, ErreurSaisie("Cet examen n'est pas dans la liste.")
+		} else if err != nil {
+			return nil, err
 		}
 		e.Code, e.Libelle, e.Famille = ex.Code, ex.Libelle, ex.Famille
 	} else {
@@ -476,6 +496,9 @@ func AnnulerExamen(db *sql.DB, id, medecinID, examenID int64) (*DemandeExamen, e
 		}
 		if e.Statut != "demande" {
 			return nil, ErreurSaisie("Cet examen est déjà annulé.")
+		}
+		if e.Laboratoire.AnalyseID != 0 {
+			return nil, ErreurSaisie("Le laboratoire a déjà pris cet examen en charge : il ne s'annule plus.")
 		}
 		_, err := db.Exec(`UPDATE demandes_examens SET statut = 'annule' WHERE id = ?`, examenID)
 		e.Statut = "annule"
