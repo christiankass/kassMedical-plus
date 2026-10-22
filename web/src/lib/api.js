@@ -135,7 +135,7 @@ export const api = {
   },
 
   // Mise à jour du programme (directeur)
-  miseAJour: () => appel('GET', '/api/mise-a-jour'),
+  miseAJour: (verifier) => appel('GET', '/api/mise-a-jour' + (verifier ? '?verifier=1' : '')),
   installerMiseAJour: () => appel('POST', '/api/mise-a-jour/installation', {}),
   synchro: () => appel('GET', '/api/synchro'),
 
@@ -148,7 +148,7 @@ export const api = {
     cliniques: () => appel('GET', '/api/admin/cliniques'),
     creerClinique: (d) => appel('POST', '/api/admin/cliniques', d),
     journal: () => appel('GET', '/api/admin/journal'),
-    miseAJour: () => appel('GET', '/api/admin/mise-a-jour'),
+    miseAJour: (verifier) => appel('GET', '/api/admin/mise-a-jour' + (verifier ? '?verifier=1' : '')),
     installerMiseAJour: () => appel('POST', '/api/admin/mise-a-jour/installation', {}),
     // Liaison d'une clinique avec le serveur en ligne (serveur de la clinique)
     liaison: (code) => appel('GET', `/api/admin/cliniques/${encodeURIComponent(code)}/liaison`),
