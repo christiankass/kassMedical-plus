@@ -85,7 +85,8 @@ jobs:
           if ((Get-Content "$env:ProgramData\kassMedical+\port.txt") -ne '8080') { throw "port" }
           $r = Invoke-RestMethod http://localhost:8080/api/config
           if (-not $r.service -or $r.codeRequis) { throw "config : $($r | ConvertTo-Json)" }
-          if (-not (Test-Path "$env:PUBLIC\Desktop\kassMedical+.url")) { throw "raccourci absent" }
+          $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+.lnk")
+          if ($l.TargetPath -notlike '*msedge.exe' -or $l.Arguments -ne '--app=http://localhost:8080') { throw "raccourci : $($l.TargetPath) $($l.Arguments)" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
 
       - name: Réparer quand un autre programme prend localhost:8080
