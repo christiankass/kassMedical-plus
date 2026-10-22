@@ -1,6 +1,6 @@
 # Design System — kassMedical+
 
-Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, palette, écran ordinateur, écrans mobile).
+Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans ; ses couleurs datent d'avant la palette bleue du 22/10/2026).
 
 ## Product Context
 - **Quoi** : logiciel de gestion de clinique (SIH / dossier patient informatisé) vendu par abonnement, installé sur un serveur local dans chaque clinique, avec synchronisation vers le cloud.
@@ -24,17 +24,19 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, palette,
 - **Scale** : 12 / 14 / 16 / 20 / 24 / 32 / 44 px. Texte courant 16 px minimum.
 
 ## Color
-- **Approche** : balanced (une couleur de marque + un accent chaud + des couleurs d'état réservées).
-- **Primary — vert soin** : `#0C8571` — marque, bouton principal, page active du menu. Foncé (survol) `#0A6F5E`, pâle `#E2F4EF`.
-- **Secondary — ocre** : `#A8661F` — montants, jauges (lits occupés, stock). Pâle `#F6E9D8`.
-- **Neutrals** : `#FFFFFF` (surface) → `#F8FBFA` (fond) → `#EEF4F2` → `#DCE6E3` (traits) → `#56696C` (texte secondaire) → `#1A3135` (texte).
+- **Approche** : balanced (deux bleus + un accent turquoise + des couleurs d'état réservées).
+- **Palette (choisie par christian le 22/10/2026)** : bleu, bleu médical, turquoise et gris.
+- **Bleu** : `#17549A` — marque, bouton principal, page active du menu, liens. Foncé (survol) `#11427A`, pâle `#E6EEF8`.
+- **Bleu médical** : `#2D8BD0` — case active (contour), focus clavier. Version texte pour « information / laboratoire » : `#1B67A3` (pâle `#E2EFFA`).
+- **Turquoise** : `#12A4A8` — le « + » de la marque, barre du bandeau patient, 2e courbe. Version texte `#097277` (pâle `#DFF5F5`) pour l'imagerie, les questions d'avis, l'encadré « mode démonstration ».
+- **Gris (neutres)** : `#FFFFFF` (surface) → `#F5F7FA` (fond) → `#EDF1F5` → `#D7DEE6` (traits) → `#586678` (texte secondaire) → `#1A2633` (texte).
 - **Semantic** (même sens dans tous les modules, jamais utilisées comme décoration) :
   - urgence / erreur `#B42318` (pâle `#FBE4E1`)
   - attente / avertissement `#9A5B00` (pâle `#FBEFD9`)
   - laboratoire / information `#2563A6` (pâle `#E1ECF8`)
   - succès `#1E7F3E` (pâle `#E0F2E6`)
   - terminé : gris neutre
-- **États du patient** : En attente (orange), En consultation (vert soin), Au labo (bleu), Terminé (gris), Urgence (rouge + barre rouge à gauche de la ligne).
+- **États du patient** : En attente (orange), En consultation (bleu), Au labo (bleu médical), Terminé (gris), Urgence (rouge + barre rouge à gauche de la ligne).
 - **Dark mode** : mis de côté. Le produit est clair par défaut. Un mode sombre pour les gardes de nuit pourra être ajouté plus tard, en gardant les mêmes rôles de couleur.
 
 ## Spacing
@@ -62,3 +64,4 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, palette,
 | 20/10/2026 | Passage en version claire (v2) | christian a trouvé la v1 trop sombre : vert éclairci, menu blanc, mode sombre mis de côté |
 | 20/10/2026 | Polices auto-hébergées | Les cliniques doivent fonctionner sans internet |
 | 21/10/2026 | Formulaires : cases alignées en haut, colonnes identiques sur toutes les lignes, largeur de travail limitée à 1240 px | Retour de christian : les champs d'une même ligne n'avaient pas la même hauteur |
+| 22/10/2026 | Palette bleue : bleu, bleu médical, turquoise, gris (remplace le vert soin et l'ocre) | Choix de christian |
