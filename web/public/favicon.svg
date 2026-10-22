@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="550 110 940 940">
+<rect x="550" y="110" width="940" height="940" rx="190" fill="#fff"/>
+<g fill="none">
+<path d="M955 312 L1008 205 C1030 168 1070 170 1095 202" stroke="#2684C4" stroke-width="32"/>
+<path d="M1110 438 L1190 360 C1222 328 1215 290 1180 268" stroke="#2684C4" stroke-width="32"/>
+<path d="M770 622 C885 632 932 707 972 792 C1018 888 1090 938 1205 914" stroke="#2684C4" stroke-width="52"/>
+<path d="M770 605 C850 576 905 528 955 455" stroke="#2CB3B7" stroke-width="52"/>
+<path d="M952 300 C910 362 915 428 955 461 C1004 503 1076 488 1120 442" stroke="#2CB3B7" stroke-width="50"/>
+</g>
+<rect x="668" y="271" width="102" height="640" fill="#0A2A50"/>
+<circle cx="1095" cy="202" r="30" fill="#2CB3B7"/>
+<circle cx="1180" cy="268" r="30" fill="#2CB3B7"/>
+<circle cx="1281" cy="887" r="83" fill="#2684C4"/>
+<circle cx="1281" cy="887" r="52" fill="#fff"/>
+<circle cx="1281" cy="887" r="38" fill="#2CB3B7"/>
+<rect x="1172" y="457" width="96" height="313" fill="#2CB3B7"/>
+<rect x="1075" y="561" width="290" height="104" fill="#2CB3B7"/>
+</svg>
