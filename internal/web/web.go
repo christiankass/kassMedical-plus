@@ -5,7 +5,12 @@ package web
 import (
 	"embed"
 	"io/fs"
+	"mime"
 )
+
+// Windows ne connaît pas toujours ce type : sans lui, le navigateur ne
+// propose pas d'installer kassMedical+ comme une application.
+func init() { mime.AddExtensionType(".webmanifest", "application/manifest+json") }
 
 //go:embed all:dist
 var dist embed.FS
