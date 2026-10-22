@@ -39,6 +39,7 @@ type options struct {
 	installer    bool
 	desinstaller bool
 	motDePasse   bool
+	fenetre      bool
 	nombre       int // nombre d'options données
 }
 
@@ -55,6 +56,7 @@ func main() {
 	flag.BoolVar(&o.installer, "installer", false, "installer kassMedical+ comme service Windows")
 	flag.BoolVar(&o.desinstaller, "desinstaller", false, "retirer le service Windows (les données sont gardées)")
 	flag.BoolVar(&o.motDePasse, "mot-de-passe-admin", false, "choisir un nouveau mot de passe administrateur kassMedical+ (accès perdu)")
+	flag.BoolVar(&o.fenetre, "fenetre", false, "ouvrir kassMedical+ dans sa propre fenêtre (raccourci du bureau)")
 	flag.Parse()
 	o.nombre = flag.NFlag()
 	if lancerWindows(o) {

@@ -86,7 +86,13 @@ jobs:
           $r = Invoke-RestMethod http://localhost:8080/api/config
           if (-not $r.service -or $r.codeRequis) { throw "config : $($r | ConvertTo-Json)" }
           $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+.lnk")
-          if ($l.TargetPath -notlike '*msedge.exe' -or $l.Arguments -ne '--app=http://localhost:8080') { throw "raccourci : $($l.TargetPath) $($l.Arguments)" }
+          if ($l.TargetPath -notlike '*kassmedical.exe' -or $l.Arguments -ne '-fenetre') { throw "raccourci : $($l.TargetPath) $($l.Arguments)" }
+          # La fenêtre kassMedical+ s'ouvre et reste ouverte.
+          Start-Process $l.TargetPath -ArgumentList '-fenetre'
+          Start-Sleep -Seconds 8
+          $f = Get-Process kassmedical -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'kassMedical+' }
+          if (-not $f) { Get-Process kassmedical | Format-Table Id, MainWindowTitle; throw "fenêtre kassMedical+ absente" }
+          $f | Stop-Process -Force
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
 
       - name: Réparer quand un autre programme prend localhost:8080
@@ -104,7 +110,7 @@ jobs:
           if ($port -ne '8580') { throw "port choisi : $port" }
           $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service) { throw "config : $($r | ConvertTo-Json)" }
-          if ((New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+.lnk").Arguments -ne '--app=http://localhost:8580') { throw "raccourci" }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+.lnk").Arguments -ne '-fenetre') { throw "raccourci" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données perdues" }
           $autre.Stop()
 
