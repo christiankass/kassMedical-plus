@@ -6,7 +6,7 @@ import (
 )
 
 // Un directeur qui a oublié son mot de passe : l'administrateur
-// kassMedical+ lui en donne un nouveau, puis le directeur le change.
+// kassMedical+ lui en donne un nouveau. Rien ne se change côté clinique.
 func TestMotDePasseOublie(t *testing.T) {
 	srv, _, code := plateformeDeTest(t)
 	admin := installer(t, srv, code)
@@ -45,19 +45,9 @@ func TestMotDePasseOublie(t *testing.T) {
 		t.Fatalf("nouveau mot de passe : %d", rep.StatusCode)
 	}
 
-	// Le directeur choisit ensuite son propre mot de passe.
-	if st := envoyerJSON(t, dir, "PUT", srv.URL+"/api/mot-de-passe", map[string]string{"actuel": "faux", "nouveau": "secret2026"}, nil); st != http.StatusBadRequest {
-		t.Fatalf("actuel faux : statut %d", st)
-	}
-	if st := envoyerJSON(t, dir, "PUT", srv.URL+"/api/mot-de-passe", map[string]string{"actuel": "nouveau2026", "nouveau": "secret2026"}, nil); st != http.StatusNoContent {
-		t.Fatalf("changement : statut %d", st)
-	}
-	// Il reste connecté sur ce poste.
-	if s := statut(t, dir, srv.URL+"/api/moi"); s != http.StatusOK {
-		t.Fatalf("session après changement : %d", s)
-	}
-	if rep := connecter(t, nouveauClient(), srv.URL, "sainte-grace", "directeur", "secret2026"); rep.StatusCode != http.StatusOK {
-		t.Fatalf("mot de passe choisi : %d", rep.StatusCode)
+	// La clinique ne change aucun mot de passe elle-même.
+	if st := envoyerJSON(t, dir, "PUT", srv.URL+"/api/mot-de-passe", map[string]string{"actuel": "nouveau2026", "nouveau": "secret2026"}, nil); st == http.StatusNoContent {
+		t.Fatalf("changement depuis la clinique : statut %d", st)
 	}
 
 	// L'administrateur change aussi le sien.

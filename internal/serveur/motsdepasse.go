@@ -11,11 +11,11 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
 
-// Mots de passe :
-//   - chacun peut changer le sien en donnant l'actuel ;
-//   - en cas d'oubli, l'administrateur kassMedical+ en donne un nouveau
-//     à n'importe quel compte d'une clinique (le directeur le fait déjà
-//     pour son personnel dans les paramètres).
+// Mots de passe : tout se gère dans l'espace administrateur (choix de
+// christian, 22/10/2026). La clinique ne change aucun mot de passe :
+//   - l'administrateur kassMedical+ change le sien en donnant l'actuel ;
+//   - il donne un nouveau mot de passe à n'importe quel compte d'une
+//     clinique (oubli, ou demande de la personne).
 
 type demandeChangement struct {
 	Actuel  string `json:"actuel"`
@@ -45,29 +45,6 @@ func changerSonMotDePasse(w http.ResponseWriter, db *sql.DB, u *auth.Utilisateur
 		return false
 	}
 	return true
-}
-
-// monMotDePasse : un membre du personnel change son propre mot de passe.
-// Ses autres sessions sont fermées ; celle-ci est rouverte aussitôt.
-func (s *Serveur) monMotDePasse(w http.ResponseWriter, r *http.Request) {
-	var req demandeChangement
-	if !lireJSON(w, r, &req) {
-		return
-	}
-	se := sessionDe(r)
-	if !changerSonMotDePasse(w, se.clinique.DB, se.utilisateur, req) {
-		return
-	}
-	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID, Identifiant: se.utilisateur.Identifiant,
-		Action: audit.ChangementMotDePasse, Cible: "compte:" + itoa(se.utilisateur.ID), AdresseIP: ip(r)})
-	jeton, err := auth.OuvrirSession(se.clinique.DB, se.utilisateur.ID)
-	if err != nil {
-		erreurInterne(w, err)
-		return
-	}
-	http.SetCookie(w, &http.Cookie{Name: NomCookie, Value: se.clinique.Code + "." + jeton, Path: "/",
-		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
-	w.WriteHeader(http.StatusNoContent)
 }
 
 // monMotDePasseAdmin : l'administrateur kassMedical+ change le sien.

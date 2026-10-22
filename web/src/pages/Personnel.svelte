@@ -4,7 +4,6 @@
   let { comptes, roles, moiId, codeClinique, onModifie, onErreur } = $props();
 
   let formulaire = $state(null); // nouveau compte ou modification
-  let mdp = $state(null); // { id, nom, motDePasse }
   let erreur = $state('');
   let message = $state('');
   let envoi = $state(false);
@@ -14,7 +13,6 @@
 
   function ouvrir(c) {
     erreur = message = '';
-    mdp = null;
     formulaire = c
       ? { id: c.id, identifiant: c.identifiant, nomComplet: c.nomComplet, role: c.role, actif: c.actif }
       : { id: 0, identifiant: '', nomComplet: '', role: 'accueil', motDePasse: '', actif: true };
@@ -51,31 +49,19 @@
       if (!onErreur(e)) erreur = e.message;
     }
   }
-
-  async function changerMdp(ev) {
-    ev.preventDefault();
-    erreur = '';
-    try {
-      await api.motDePasse(mdp.id, mdp.motDePasse);
-      message = `Nouveau mot de passe enregistré pour ${mdp.nom}. Ses sessions ouvertes ont été fermées.`;
-      mdp = null;
-    } catch (e) {
-      if (!onErreur(e)) erreur = e.message;
-    }
-  }
 </script>
 
 <section class="pile">
   <div class="entete">
     <div class="pile">
       <h2>Comptes du personnel</h2>
-      <p class="petit">Un compte par personne. Un compte désactivé ne peut plus se connecter, mais son historique est gardé.</p>
+      <p class="petit">Un compte par personne. Un compte désactivé ne peut plus se connecter, mais son historique est gardé. En cas de mot de passe oublié, l'administrateur kassMedical+ en donne un nouveau.</p>
     </div>
     {#if !formulaire}<button class="secondaire" onclick={() => ouvrir(null)}>Ajouter un compte</button>{/if}
   </div>
 
   {#if message}<p class="succes" role="status">{message}</p>{/if}
-  {#if erreur && !formulaire && !mdp}<p class="alerte" role="alert">{erreur}</p>{/if}
+  {#if erreur && !formulaire}<p class="alerte" role="alert">{erreur}</p>{/if}
 
   {#if formulaire}
     <form class="panneau" onsubmit={enregistrer}>
@@ -111,22 +97,6 @@
     </form>
   {/if}
 
-  {#if mdp}
-    <form class="panneau" onsubmit={changerMdp}>
-      <h3>Nouveau mot de passe pour {mdp.nom}</h3>
-      {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
-      <label class="champ">
-        Nouveau mot de passe
-        <input id="pe-nouveau-mdp" bind:value={mdp.motDePasse} autocomplete="off" required />
-        <span class="aide">8 caractères au moins, dont un chiffre. Donnez-le à la personne de vive voix.</span>
-      </label>
-      <div class="rangee">
-        <button type="submit">Enregistrer</button>
-        <button type="button" class="discret" onclick={() => (mdp = null)}>Annuler</button>
-      </div>
-    </form>
-  {/if}
-
   <div class="tableau">
     <table>
       <thead>
@@ -142,7 +112,6 @@
             <td><span class="puce {c.actif ? 'actif' : 'inactif'}">{c.actif ? 'Actif' : 'Désactivé'}</span></td>
             <td class="actions">
               <button class="discret petit-bouton" onclick={() => ouvrir(c)}>Modifier</button>
-              <button class="discret petit-bouton" onclick={() => { formulaire = null; erreur = ''; mdp = { id: c.id, nom: c.nomComplet, motDePasse: '' }; }}>Mot de passe</button>
               {#if c.id !== moiId}
                 <button class="discret petit-bouton" onclick={() => basculer(c)}>{c.actif ? 'Désactiver' : 'Réactiver'}</button>
               {/if}
