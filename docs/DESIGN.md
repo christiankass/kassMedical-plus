@@ -65,3 +65,4 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans 
 | 20/10/2026 | Polices auto-hébergées | Les cliniques doivent fonctionner sans internet |
 | 21/10/2026 | Formulaires : cases alignées en haut, colonnes identiques sur toutes les lignes, largeur de travail limitée à 1240 px | Retour de christian : les champs d'une même ligne n'avaient pas la même hauteur |
 | 22/10/2026 | Palette bleue : bleu, bleu médical, turquoise, gris (remplace le vert soin et l'ocre) | Choix de christian |
+| 22/10/2026 | Logo « K+ stéthoscope » (barre bleu nuit #0A2A50, tubes bleu #2684C4 et turquoise #2CB3B7, croix turquoise) : en-tête, onglet du navigateur et icône du programme Windows | Logo fourni par christian, redessiné en SVG pour rester net à toutes les tailles |
