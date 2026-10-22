@@ -63,8 +63,7 @@ code, .mono { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; 
 /* Marque */
 .marque { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--encre); font-weight: 700; font-size: 1.1rem; }
 .marque .plus { color: var(--turquoise-vif); }
-.croix { width: 32px; height: 32px; border-radius: var(--r-md); background: var(--bleu); display: grid; place-items: center; flex: none; }
-.croix svg { width: 18px; height: 18px; }
+.marque .logo { width: 34px; height: 35px; flex: none; }
 
 /* Surfaces */
 .carte { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); padding: 1.25rem; }
@@ -150,8 +149,7 @@ input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin:
 .boite { width: 100%; max-width: 420px; display: grid; gap: 1rem; }
 .boite.large { max-width: 560px; }
 .boite .marque { justify-content: center; font-size: 1.4rem; }
-.boite .croix { width: 40px; height: 40px; }
-.boite .croix svg { width: 22px; height: 22px; }
+.boite .marque .logo { width: 46px; height: 47px; }
 .boite h1 { text-align: center; }
 .boite .sous-titre { text-align: center; }
 .logo-clinique { max-height: 64px; max-width: 200px; object-fit: contain; justify-self: center; }
