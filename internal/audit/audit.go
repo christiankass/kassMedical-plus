@@ -63,6 +63,13 @@ const (
 	LivraisonPharmacie   = "livraison_pharmacie"
 	AjustementStock      = "ajustement_stock"
 	ModificationProduit  = "modification_produit"
+
+	// Étape 8
+	PriseEnChargeExamen   = "prise_en_charge_examen"
+	SaisieResultats       = "saisie_resultats"
+	ValidationResultats   = "validation_resultats"
+	ConsultationResultats = "consultation_resultats"
+	ModificationExamen    = "modification_examen"
 )
 
 // Entree est une ligne du journal.

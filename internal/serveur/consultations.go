@@ -61,7 +61,12 @@ func (s *Serveur) referencesConsultation(w http.ResponseWriter, r *http.Request)
 			confreres = append(confreres, m)
 		}
 	}
-	envoyer(w, map[string]any{"examens": consultations.CatalogueExamens(), "confreres": confreres, "moiId": se.utilisateur.ID})
+	examens, err := consultations.CatalogueExamens(se.clinique.DB)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"examens": examens, "confreres": confreres, "moiId": se.utilisateur.ID})
 }
 
 func (s *Serveur) chercherCIM10(w http.ResponseWriter, r *http.Request) {

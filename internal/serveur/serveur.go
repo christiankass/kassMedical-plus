@@ -129,6 +129,20 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/pharmacie/ordonnances/{id}/delivrance", pha(s.delivrerOrdonnance))
 	mux.HandleFunc("POST /api/pharmacie/ventes", pha(s.vendre))
 
+	// Laboratoire et imagerie (étape 8)
+	lab := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("laboratoire", h)) }
+	mux.HandleFunc("GET /api/laboratoire", lab(s.tableauLaboratoire))
+	mux.HandleFunc("GET /api/laboratoire/catalogue", lab(s.catalogueLaboratoire))
+	mux.HandleFunc("POST /api/laboratoire/catalogue", lab(s.enregistrerExamen))
+	mux.HandleFunc("PUT /api/laboratoire/catalogue/{id}", lab(s.enregistrerExamen))
+	mux.HandleFunc("GET /api/laboratoire/bons/{id}/{type}", lab(s.lireBon))
+	mux.HandleFunc("POST /api/laboratoire/bons/{id}/{type}/prise-en-charge", lab(s.prendreBon))
+	mux.HandleFunc("PUT /api/laboratoire/bons/{id}/{type}/resultats", lab(s.enregistrerResultats))
+	mux.HandleFunc("POST /api/laboratoire/analyses/{id}/images", lab(s.ajouterImage))
+	mux.HandleFunc("GET /api/laboratoire/analyses/{id}/images/{did}", lab(s.lireImage))
+	mux.HandleFunc("DELETE /api/laboratoire/analyses/{id}/images/{did}", lab(s.retirerImage))
+	mux.HandleFunc("GET /api/patients/{id}/examens", pat(s.resultatsPatient))
+
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))
 	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("parametres", s.installerMiseAJour)))

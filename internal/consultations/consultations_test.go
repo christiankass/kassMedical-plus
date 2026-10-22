@@ -76,14 +76,6 @@ func TestCIM10(t *testing.T) {
 		}
 		vus[c.Code] = true
 	}
-	for _, l := range [][]Examen{catalogue.Labo, catalogue.Imagerie} {
-		for _, e := range l {
-			if vus["ex:"+e.Code] {
-				t.Errorf("examen en double : %s", e.Code)
-			}
-			vus["ex:"+e.Code] = true
-		}
-	}
 }
 
 func TestConsultationComplete(t *testing.T) {

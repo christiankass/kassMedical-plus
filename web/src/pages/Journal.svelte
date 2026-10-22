@@ -50,6 +50,11 @@
     livraison_pharmacie: 'Livraison reçue',
     ajustement_stock: 'Stock corrigé',
     modification_produit: 'Produit modifié',
+    prise_en_charge_examen: 'Examens pris en charge',
+    saisie_resultats: 'Résultats saisis',
+    validation_resultats: 'Résultats validés',
+    consultation_resultats: 'Résultats consultés',
+    modification_examen: 'Catalogue des examens modifié',
   };
   const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque', 'suspension_clinique'];
 
