@@ -104,7 +104,7 @@ jobs:
           if ($port -ne '8580') { throw "port choisi : $port" }
           $r = Invoke-RestMethod http://localhost:8580/api/config
           if (-not $r.service) { throw "config : $($r | ConvertTo-Json)" }
-          if (-not (Select-String -Path "$env:PUBLIC\Desktop\kassMedical+.url" -Pattern '8580' -Quiet)) { throw "raccourci" }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+.lnk").Arguments -ne '--app=http://localhost:8580') { throw "raccourci" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données perdues" }
           $autre.Stop()
 
