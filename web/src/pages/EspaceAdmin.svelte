@@ -9,6 +9,7 @@
   import ComptesClinique from '../lib/ComptesClinique.svelte';
   import MonMotDePasse from '../lib/MonMotDePasse.svelte';
   import Abonnements from './Abonnements.svelte';
+  import Icone from '../lib/Icone.svelte';
 
   // Sur le serveur en ligne, on gère les abonnements au lieu des cliniques.
   let { enLigne = false } = $props();
@@ -163,9 +164,9 @@
     <nav class="menu" aria-label="Menu administrateur">
       <Marque href="#/admin" />
       <p class="clinique">{enLigne ? 'Serveur en ligne' : 'Administration'}</p>
-      <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}>{enLigne ? 'Cliniques abonnées' : 'Cliniques clientes'}</a>
-      <a class="lien" href="#/admin" class:actif={vue === 'journal'} onclick={() => (vue = 'journal')}>Journal</a>
-      <a class="lien" href="#/admin" class:actif={vue === 'maj'} onclick={() => (vue = 'maj')}>Mise à jour</a>
+      <a class="lien" href="#/admin" class:actif={vue === 'cliniques'} onclick={() => (vue = 'cliniques')}><Icone nom={enLigne ? 'en-ligne' : 'cliniques'} />{enLigne ? 'Cliniques abonnées' : 'Cliniques clientes'}</a>
+      <a class="lien" href="#/admin" class:actif={vue === 'journal'} onclick={() => (vue = 'journal')}><Icone nom="journal" />Journal</a>
+      <a class="lien" href="#/admin" class:actif={vue === 'maj'} onclick={() => (vue = 'maj')}><Icone nom="mise-a-jour" />Mise à jour</a>
     </nav>
     <div class="principal">
       <header class="barre">
