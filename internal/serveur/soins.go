@@ -16,6 +16,9 @@ import (
 // opératoire ; médecins et infirmiers notent les prises et tiennent le
 // dossier de soins.
 
+// Les noms des soignants (prescrit par, donné par…) sont leurs noms complets,
+// lisibles par les collègues ; le journal garde l'identifiant.
+
 // medecinSeul refuse l'action à qui n'est pas médecin.
 func medecinSeul(w http.ResponseWriter, r *http.Request, message string) bool {
 	if sessionDe(r).utilisateur.Role != roles.Medecin {
@@ -96,7 +99,7 @@ func (s *Serveur) prescrire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	p, err := hospitalisation.Prescrire(se.clinique.DB, id, req, se.utilisateur.Identifiant)
+	p, err := hospitalisation.Prescrire(se.clinique.DB, id, req, se.utilisateur.NomComplet)
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}
@@ -114,7 +117,7 @@ func (s *Serveur) arreterTraitement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	p, err := hospitalisation.Arreter(se.clinique.DB, id, se.utilisateur.Identifiant)
+	p, err := hospitalisation.Arreter(se.clinique.DB, id, se.utilisateur.NomComplet)
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}
@@ -138,7 +141,7 @@ func (s *Serveur) noterPrise(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	p, err := hospitalisation.NoterPrise(se.clinique.DB, id, req.Jour, req.Heure, req.Statut, req.Note, se.utilisateur.Identifiant)
+	p, err := hospitalisation.NoterPrise(se.clinique.DB, id, req.Jour, req.Heure, req.Statut, req.Note, se.utilisateur.NomComplet)
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}
@@ -162,7 +165,7 @@ func (s *Serveur) observer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	o, err := hospitalisation.Observer(se.clinique.DB, id, req, se.utilisateur.Identifiant, string(se.utilisateur.Role))
+	o, err := hospitalisation.Observer(se.clinique.DB, id, req, se.utilisateur.NomComplet, string(se.utilisateur.Role))
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}
@@ -200,7 +203,7 @@ func (s *Serveur) enregistrerCompteRendu(w http.ResponseWriter, r *http.Request)
 		sejourID, crID = 0, id
 	}
 	se := sessionDe(r)
-	c, err := hospitalisation.EnregistrerCompteRendu(se.clinique.DB, sejourID, crID, req, se.utilisateur.Identifiant)
+	c, err := hospitalisation.EnregistrerCompteRendu(se.clinique.DB, sejourID, crID, req, se.utilisateur.NomComplet)
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}
@@ -226,7 +229,7 @@ func (s *Serveur) enregistrerModeleOperatoire(w http.ResponseWriter, r *http.Req
 		return
 	}
 	se := sessionDe(r)
-	m, err := hospitalisation.EnregistrerModele(se.clinique.DB, req, se.utilisateur.Identifiant)
+	m, err := hospitalisation.EnregistrerModele(se.clinique.DB, req, se.utilisateur.NomComplet)
 	if !s.resultatHospitalisation(w, err) {
 		return
 	}

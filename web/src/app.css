@@ -594,7 +594,7 @@ a.compteur { text-decoration: none; }
 .ligne-traitement h3 { font-size: 1.05rem; }
 .ligne-traitement .dose { font-weight: 400; color: var(--encre-2); }
 .prises { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.prise { display: grid; justify-content: start; justify-items: start; gap: 0.05rem; min-width: 7.5rem; max-width: 14rem; min-height: 0; padding: 0.45rem 0.7rem; text-align: left; font-weight: 400; color: var(--encre); background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); }
+.prise { display: grid; justify-content: center; justify-items: center; gap: 0.05rem; min-width: 7.5rem; max-width: 14rem; min-height: 0; padding: 0.45rem 0.7rem; text-align: center; font-weight: 400; color: var(--encre); background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); }
 .prise:hover:not(:disabled) { background: var(--surface); border-color: var(--bleu-medical); }
 .prise:disabled { cursor: default; opacity: 1; }
 .prise[aria-pressed='true'] { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); }
@@ -625,12 +625,16 @@ a.compteur { text-decoration: none; }
 
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .texte-long { min-height: 12rem; line-height: 1.55; }
-.enregistrer-modele input { min-width: 15rem; }
+.enregistrer-modele { flex: 1 1 30rem; justify-content: flex-end; flex-wrap: nowrap; }
+.enregistrer-modele label { white-space: nowrap; }
+.enregistrer-modele input { flex: 1 1 12rem; width: auto; min-width: 0; }
+.enregistrer-modele button { white-space: nowrap; }
 .detail-cr { display: grid; gap: 0.8rem; margin: 0; }
 .detail-cr dd { margin: 0.2rem 0 0; }
 @media (max-width: 640px) {
   .navigation-jour strong { min-width: 0; }
-  .enregistrer-modele, .enregistrer-modele input { width: 100%; min-width: 0; }
+  .enregistrer-modele { flex-wrap: wrap; justify-content: flex-start; }
+  .enregistrer-modele input { width: 100%; }
   .prise { min-width: calc(50% - 0.25rem); }
 }
 

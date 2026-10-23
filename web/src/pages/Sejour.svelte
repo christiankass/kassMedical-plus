@@ -250,7 +250,7 @@
       <div class="rangee">
         <h1>{s.patient.nomComplet}</h1>
         {#if ouvert}
-          <span class="puce lit-occupe">Hospitalisé</span>
+          <span class="puce lit-occupe">Hospitalisé{s.patient.sexe === 'F' ? 'e' : ''}</span>
         {:else}
           <span class="puce sortie-{s.modeSortie}">Sorti · {libellesSortie[s.modeSortie]}</span>
         {/if}
@@ -271,7 +271,7 @@
   <div class="onglets" role="tablist">
     {#each onglets as o (o.id)}
       <button role="tab" aria-selected={onglet === o.id} class:actif={onglet === o.id} onclick={() => { onglet = o.id; erreurAction = message = ''; }}>
-        {o.titre}{#if o.id === 'traitement' && enRetard.length && jour === d.aujourdhui}<span class="pastille-retard">{enRetard.length}</span>{/if}
+        {o.titre}{#if o.id === 'traitement' && ouvert && enRetard.length && jour === d.aujourdhui}<span class="pastille-retard">{enRetard.length}</span>{/if}
       </button>
     {/each}
   </div>
@@ -293,7 +293,7 @@
         {/if}
       </div>
 
-      {#if jour === d.aujourdhui && actives.length}
+      {#if ouvert && jour === d.aujourdhui && actives.length}
         <p class="petit">
           {#if aFaire.length === 0}
             Toutes les prises du jour sont notées.
@@ -328,7 +328,7 @@
               <input id="presc-horaires" bind:value={nouvellePrescription.horaires} required placeholder="8h, 14h, 20h" />
               <div class="rangee">
                 {#each frequences as f (f.titre)}
-                  <button type="button" class="discret petit-bouton" aria-pressed={nouvellePrescription.horaires === f.horaires} onclick={() => (nouvellePrescription.horaires = f.horaires)}>{f.titre}</button>
+                  <button type="button" class="pastille" class:choisie={nouvellePrescription.horaires === f.horaires} aria-pressed={nouvellePrescription.horaires === f.horaires} onclick={() => (nouvellePrescription.horaires = f.horaires)}>{f.titre}</button>
                 {/each}
               </div>
             </div>
@@ -379,8 +379,9 @@
             {#if p.consignes}<p class="petit"><em>{p.consignes}</em></p>{/if}
           </div>
           <div class="prises" role="group" aria-label="Prises de {p.medicament}">
+            {#if p.prises.length === 0}<span class="petit">Pas de prise ce jour{p.debut === jour ? ' : les premières heures étaient passées à la prescription' : ''}.</span>{/if}
             {#each p.prises as x (x.heure)}
-              {@const retard = x.passee && (!x.statut || x.statut === 'reporte') && jour <= d.aujourdhui}
+              {@const retard = ouvert && x.passee && (!x.statut || x.statut === 'reporte')}
               <button type="button" class="prise prise-{x.statut || 'a-faire'}" class:retard
                 aria-pressed={prise?.prescription.id === p.id && prise.heure === x.heure}
                 disabled={!notable(x)} onclick={() => ouvrirPrise(p, x)}
@@ -523,7 +524,7 @@
             <legend class="etiquette">Compte rendu</legend>
             <div class="grille-champs">
               <label class="champ large">Indication <textarea id="cr-indication" bind:value={compteRendu.indication} rows="2" maxlength="1000" required placeholder="Pourquoi opérer ?"></textarea></label>
-              <label class="champ">Acte réalisé <input id="cr-acte" bind:value={compteRendu.acte} maxlength="300" required placeholder="Césarienne segmentaire…" /></label>
+              <label class="champ large">Acte réalisé <input id="cr-acte" bind:value={compteRendu.acte} maxlength="300" required placeholder="Césarienne segmentaire…" /></label>
               <label class="champ">Anesthésie
                 <input id="cr-anesthesie" bind:value={compteRendu.anesthesie} list="anesthesies" maxlength="80" required />
                 <datalist id="anesthesies">{#each d.anesthesies as a (a)}<option value={a}></option>{/each}</datalist>
@@ -542,6 +543,7 @@
               <button type="button" class="discret" onclick={() => (compteRendu = null)}>Annuler</button>
             </div>
             <div class="rangee enregistrer-modele">
+              <label for="cr-nom-modele" class="petit">Garder comme modèle :</label>
               <input id="cr-nom-modele" bind:value={nomModele} maxlength="80" placeholder="Nom du modèle (ex. Césarienne)" aria-label="Nom du modèle" />
               <button type="button" class="secondaire" disabled={envoi || !nomModele.trim() || !compteRendu.deroulement.trim()} onclick={enregistrerModele}>Enregistrer comme modèle</button>
             </div>
@@ -620,9 +622,9 @@
       </div>
       <p class="petit">
         {#if ouvert}
-          Le jour d'entrée compte pour une journée, puis chaque jour passé en ajoute une. Ces frais arrivent à la caisse à la sortie du patient, au prix du lit au moment où il y est entré.
+          Chaque journée compte dans le lit où le patient se trouve le soir ; le jour de sortie compte aussi. Ces frais arrivent à la caisse à la sortie du patient, au prix du lit au moment où il y est entré.
         {:else}
-          Ces frais sont à la caisse, sous « Hospitalisation {s.numero} ». Les médicaments et examens sont facturés à part.
+          Chaque journée compte dans le lit où le patient se trouve le soir ; le jour de sortie compte aussi. Ces frais sont à la caisse, sous « Hospitalisation {s.numero} ». Les médicaments et examens sont facturés à part.
         {/if}
       </p>
     </section>
