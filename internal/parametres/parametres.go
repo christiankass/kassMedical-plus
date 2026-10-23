@@ -174,6 +174,18 @@ type Acte struct {
 	Actif bool   `json:"actif"`
 }
 
+// Lit est un lit d'hospitalisation. La carte des lits les regroupe par
+// service, puis par chambre.
+type Lit struct {
+	ID        int64  `json:"id"`
+	Nom       string `json:"nom"`
+	Chambre   string `json:"chambre"`
+	ServiceID *int64 `json:"serviceId"`
+	// PrixJour est le prix d'une journée d'hospitalisation dans ce lit.
+	PrixJour int64 `json:"prixJour"`
+	Actif    bool  `json:"actif"`
+}
+
 // TypesOrganisme sont les types d'organisme acceptés.
 var TypesOrganisme = []string{"entreprise", "mutuelle", "autre"}
 
@@ -188,13 +200,14 @@ type Tout struct {
 	TypesConsultation []TypeConsultation `json:"typesConsultation"`
 	Organismes        []Organisme        `json:"organismes"`
 	Actes             []Acte             `json:"actes"`
+	Lits              []Lit              `json:"lits"`
 	TypesOrganisme    []string           `json:"typesOrganisme"`
 }
 
 // Lire renvoie tout le paramétrage de la clinique.
 func Lire(db *sql.DB) (Tout, error) {
 	t := Tout{TypesOrganisme: TypesOrganisme,
-		Services: []Service{}, Salles: []Salle{}, TypesConsultation: []TypeConsultation{}, Organismes: []Organisme{}, Actes: []Acte{}}
+		Services: []Service{}, Salles: []Salle{}, TypesConsultation: []TypeConsultation{}, Organismes: []Organisme{}, Actes: []Acte{}, Lits: []Lit{}}
 	var err error
 	if t.Clinique, err = LireCoordonnees(db); err != nil {
 		return t, err
@@ -245,6 +258,17 @@ func Lire(db *sql.DB) (Tout, error) {
 			var a Acte
 			err := r.Scan(&a.ID, &a.Code, &a.Nom, &a.Prix, &a.Actif)
 			t.Actes = append(t.Actes, a)
+			return err
+		})
+	if err != nil {
+		return t, err
+	}
+	err = lister(db, `SELECT id, nom, chambre, service_id, prix_jour, actif FROM lits
+		ORDER BY actif DESC, chambre COLLATE NOCASE, nom COLLATE NOCASE`,
+		func(r *sql.Rows) error {
+			var l Lit
+			err := r.Scan(&l.ID, &l.Nom, &l.Chambre, &l.ServiceID, &l.PrixJour, &l.Actif)
+			t.Lits = append(t.Lits, l)
 			return err
 		})
 	return t, err
@@ -352,6 +376,49 @@ func EnregistrerActe(db *sql.DB, a Acte) (int64, error) {
 }
 
 // ---------- Outils ----------
+
+// EnregistrerLit crée le lit (ID 0) ou le modifie. Un lit occupé ne peut
+// être ni désactivé ni changé de service : il faut d'abord transférer ou
+// faire sortir le patient.
+func EnregistrerLit(db *sql.DB, l Lit) (int64, error) {
+	nom, err := texte("Le nom du lit", l.Nom, 1, 40)
+	if err != nil {
+		return 0, err
+	}
+	chambre, err := texte("La chambre", l.Chambre, 0, 60)
+	if err != nil {
+		return 0, err
+	}
+	if l.ServiceID == nil {
+		return 0, ErreurSaisie("Choisissez le service du lit.")
+	}
+	if err := verifierService(db, l.ServiceID); err != nil {
+		return 0, err
+	}
+	if l.PrixJour < 0 || l.PrixJour > PrixMax {
+		return 0, ErreurSaisie("Le prix doit être un nombre positif.")
+	}
+	if l.ID != 0 {
+		var service int64
+		var statut string
+		err := db.QueryRow(`SELECT service_id, statut FROM lits WHERE id = ?`, l.ID).Scan(&service, &statut)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrIntrouvable
+		}
+		if err != nil {
+			return 0, err
+		}
+		if statut == "occupe" && (!l.Actif || service != *l.ServiceID) {
+			return 0, ErreurSaisie("Ce lit est occupé : transférez ou faites sortir le patient avant de le désactiver ou de changer son service.")
+		}
+	}
+	return enregistrer(db, "lits", nom, l.ID,
+		`INSERT INTO lits (nom, chambre, service_id, prix_jour, actif, statut_le, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		[]any{nom, chambre, l.ServiceID, l.PrixJour, l.Actif, maintenant()},
+		`UPDATE lits SET nom = ?, chambre = ?, service_id = ?, prix_jour = ?, actif = ? WHERE id = ?`,
+		[]any{nom, chambre, l.ServiceID, l.PrixJour, l.Actif},
+		"Un lit porte déjà ce nom.")
+}
 
 // nomPris indique si une autre ligne de la table porte déjà ce nom, sans
 // tenir compte des majuscules ni des accents (« Medecine » = « Médecine »).
