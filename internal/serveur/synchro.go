@@ -343,7 +343,16 @@ func (s *Serveur) creerAbonnement(w http.ResponseWriter, r *http.Request) {
 	audit.Enregistrer(s.Plateforme.DB, audit.Entree{UtilisateurID: &u.ID, Identifiant: u.Identifiant,
 		Action: audit.CreationAbonnement, Cible: req.Code, Details: req.Nom, AdresseIP: ip(r)})
 	w.WriteHeader(http.StatusCreated)
-	envoyer(w, map[string]string{"cle": cle})
+	envoyer(w, map[string]string{"cle": s.avecEmpreinte(cle)})
+}
+
+// avecEmpreinte ajoute à la clé de liaison l'empreinte du certificat
+// fabriqué par le serveur en ligne.
+func (s *Serveur) avecEmpreinte(cle string) string {
+	if s.EmpreinteCertificat == "" {
+		return cle
+	}
+	return cle + "." + s.EmpreinteCertificat
 }
 
 func (s *Serveur) nouvelleCle(w http.ResponseWriter, r *http.Request) {
@@ -363,7 +372,7 @@ func (s *Serveur) nouvelleCle(w http.ResponseWriter, r *http.Request) {
 	u := adminDe(r)
 	audit.Enregistrer(s.Plateforme.DB, audit.Entree{UtilisateurID: &u.ID, Identifiant: u.Identifiant,
 		Action: audit.NouvelleCleLiaison, Cible: code, AdresseIP: ip(r)})
-	envoyer(w, map[string]string{"cle": cle})
+	envoyer(w, map[string]string{"cle": s.avecEmpreinte(cle)})
 }
 
 func (s *Serveur) suspendre(w http.ResponseWriter, r *http.Request) {

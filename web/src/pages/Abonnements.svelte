@@ -17,6 +17,10 @@
   let action = $state(null);
 
   const adresse = location.origin;
+  // Ouvert sur le serveur lui-même : la clinique, elle, doit utiliser
+  // l'adresse IP publique du serveur (ou son nom de domaine).
+  const surLeServeur = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+  const adresseClinique = surLeServeur ? `${location.protocol}//<adresse IP du serveur>${location.port ? ':' + location.port : ''}` : adresse;
   const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
   onMount(charger);
@@ -128,7 +132,8 @@
     </div>
     <p class="petit" style="margin:0">
       Sur le serveur de la clinique, ouvrez l'espace administrateur, cliquez sur « Liaison » à côté de la clinique, puis
-      collez l'adresse <code>{adresse}</code> et cette clé.
+      collez l'adresse <code>{adresseClinique}</code> et cette clé.
+      {#if surLeServeur}Remplacez <code>&lt;adresse IP du serveur&gt;</code> par son adresse publique (celle du VPS).{/if}
     </p>
   </div>
 {/if}

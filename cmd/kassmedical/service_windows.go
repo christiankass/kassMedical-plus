@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,6 +70,39 @@ func lancerWindows(o *options) bool {
 		windows.NewLazySystemDLL("kernel32.dll").NewProc("FreeConsole").Call()
 		ouvrirFenetre(adresseLocale())
 		return true
+	case o.installerEL:
+		preparerConsole()
+		port := portEnLigne
+		if o.portDonne {
+			port = o.port
+		}
+		commeAdministrateur(fmt.Sprintf("-installer-en-ligne -port %d", port), func() { installerEnLigne(port) })
+		return true
+	case o.desinstalEL:
+		preparerConsole()
+		commeAdministrateur("-desinstaller-en-ligne", desinstallerEnLigne)
+		return true
+	case o.restaurer != "" && o.donnees == "" && (o.enLigne || serviceInstalle()):
+		// Les données du service : on l'arrête, on restaure, on le relance.
+		preparerConsole()
+		option := "-restaurer " + o.restaurer
+		nom, donnees := nomService, donneesInstallees()
+		if o.enLigne {
+			option += " -en-ligne"
+			nom, donnees = nomServiceEnLigne, filepath.Join(dossierEnLigne(), "donnees")
+		}
+		commeAdministrateur(option, func() { restaurerService(nom, donnees, o.restaurer) })
+		return true
+	case o.motDePasse && o.donnees == "" && o.enLigne:
+		preparerConsole()
+		commeAdministrateur("-mot-de-passe-admin -en-ligne", func() {
+			if err := changerMotDePasseAdmin(filepath.Join(dossierEnLigne(), "donnees"), os.Stdin, os.Stdout); err != nil {
+				patienter("Erreur : " + err.Error())
+				return
+			}
+			patienter("")
+		})
+		return true
 	case o.desinstaller:
 		preparerConsole()
 		commeAdministrateur("-desinstaller", desinstaller)
@@ -117,18 +151,24 @@ type serviceKM struct{ o *options }
 func executerService(o *options) {
 	enService = true
 	o.navigateur = false
+	dossier, nom := dossierCommun(), nomService
+	if o.enLigne {
+		dossier, nom = dossierEnLigne(), nomServiceEnLigne
+	}
 	if o.donnees == "" {
-		o.donnees = donneesInstallees()
+		o.donnees = filepath.Join(dossier, "donnees")
 	}
 	os.MkdirAll(o.donnees, 0o755)
 	// Ce que le serveur écrit va dans un fichier, faute de fenêtre.
-	if f, err := os.OpenFile(filepath.Join(dossierCommun(), "journal-serveur.txt"),
+	if f, err := os.OpenFile(filepath.Join(dossier, "journal-serveur.txt"),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 		os.Stdout, os.Stderr = f, f
 		fmt.Printf("\n----- %s -----\n", time.Now().Format("02/01/2006 15:04:05"))
 	}
-	go raccourcisAJour()
-	if err := svc.Run(nomService, &serviceKM{o}); err != nil {
+	if !o.enLigne {
+		go raccourcisAJour()
+	}
+	if err := svc.Run(nom, &serviceKM{o}); err != nil {
 		fmt.Println("Erreur du service : " + err.Error())
 		os.Exit(1)
 	}
@@ -322,16 +362,20 @@ func copierFichier(de, vers string) error {
 }
 
 func creerService(programme string, port int) error {
+	return creerServiceNomme(nomService, mgr.Config{
+		DisplayName: nomAffiche,
+		Description: "Serveur kassMedical+ de la clinique. Il fonctionne sans internet et envoie une copie des données au serveur en ligne.",
+		StartType:   mgr.StartAutomatic,
+	}, programme, "-port", strconv.Itoa(port))
+}
+
+func creerServiceNomme(nom string, config mgr.Config, programme string, args ...string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.CreateService(nomService, programme, mgr.Config{
-		DisplayName: nomAffiche,
-		Description: "Serveur kassMedical+ de la clinique. Il fonctionne sans internet et envoie une copie des données au serveur en ligne.",
-		StartType:   mgr.StartAutomatic,
-	}, "-port", strconv.Itoa(port))
+	s, err := m.CreateService(nom, programme, config, args...)
 	if err != nil {
 		return err
 	}
@@ -477,13 +521,15 @@ func desinstaller() {
 
 // retirerService arrête et supprime le service, et attend que Windows
 // l'ait vraiment effacé (sinon on ne peut pas le recréer).
-func retirerService() error {
+func retirerService() error { return retirerServiceNomme(nomService) }
+
+func retirerServiceNomme(nom string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(nomService)
+	s, err := m.OpenService(nom)
 	if err != nil {
 		return nil
 	}
@@ -495,7 +541,7 @@ func retirerService() error {
 		return err
 	}
 	for i := 0; i < 40; i++ {
-		if !serviceInstalle() {
+		if !serviceExiste(nom) {
 			return nil
 		}
 		time.Sleep(500 * time.Millisecond)
@@ -513,13 +559,15 @@ func existe(chemin string) bool {
 // serviceInstalle dit si le service existe. Il demande le moins de droits
 // possible : mgr.Connect exige d'être administrateur et échouerait sur un
 // simple double-clic.
-func serviceInstalle() bool {
+func serviceInstalle() bool { return serviceExiste(nomService) }
+
+func serviceExiste(nom string) bool {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return false
 	}
 	defer windows.CloseServiceHandle(m)
-	s, err := windows.OpenService(m, windows.StringToUTF16Ptr(nomService), windows.SERVICE_QUERY_STATUS)
+	s, err := windows.OpenService(m, windows.StringToUTF16Ptr(nom), windows.SERVICE_QUERY_STATUS)
 	if err != nil {
 		return false
 	}
@@ -529,13 +577,15 @@ func serviceInstalle() bool {
 
 // demarrerSiArrete démarre le service s'il ne tourne pas. Sans droits
 // d'administrateur, ce n'est pas grave : il démarre avec l'ordinateur.
-func demarrerSiArrete() error {
+func demarrerSiArrete() error { return demarrerService(nomService) }
+
+func demarrerService(nom string) error {
 	m, err := mgr.Connect()
 	if err != nil {
 		return err
 	}
 	defer m.Disconnect()
-	s, err := m.OpenService(nomService)
+	s, err := m.OpenService(nom)
 	if err != nil {
 		return err
 	}
@@ -594,26 +644,44 @@ func etatPort(port int) etat {
 // programme peut en tenir un seul. ok est vrai si c'est bien kassMedical+
 // qui répond partout ; service dit s'il tourne comme service.
 func lireConfig(port int) (service bool, ok bool) {
-	client := &http.Client{Timeout: 2 * time.Second}
 	for _, hote := range []string{"127.0.0.1", "[::1]"} {
 		c, err := net.DialTimeout("tcp", fmt.Sprintf("%s:%d", hote, port), time.Second)
 		if err != nil {
 			continue // personne n'écoute à cette adresse
 		}
 		c.Close()
-		r, err := client.Get(fmt.Sprintf("http://%s:%d/api/config", hote, port))
+		cfg, err := configSur("http", hote, port)
 		if err != nil {
-			return false, false
+			// Le serveur en ligne répond en HTTPS.
+			cfg, err = configSur("https", hote, port)
 		}
-		var cfg map[string]any
-		err = json.NewDecoder(r.Body).Decode(&cfg)
-		r.Body.Close()
-		if _, nous := cfg["installation"]; err != nil || !nous {
+		if err != nil {
 			return false, false
 		}
 		service, ok = cfg["service"] == true, true
 	}
 	return service, ok
+}
+
+// configSur lit /api/config. En HTTPS, le certificat n'est pas vérifié :
+// c'est l'ordinateur lui-même, et le certificat est fait maison.
+func configSur(schema, hote string, port int) (map[string]any, error) {
+	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}}
+	r, err := client.Get(fmt.Sprintf("%s://%s:%d/api/config", schema, hote, port))
+	if err != nil {
+		return nil, err
+	}
+	defer r.Body.Close()
+	var cfg map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+		return nil, err
+	}
+	if _, nous := cfg["installation"]; !nous {
+		return nil, errors.New("ce n'est pas kassMedical+")
+	}
+	return cfg, nil
 }
 
 // attendreService attend que le service kassMedical+ réponde sur ce port.
