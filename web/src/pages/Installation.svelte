@@ -40,10 +40,17 @@
     <div class="carte boite large pile">
       <Marque />
       <h1>Bienvenue dans kassMedical+</h1>
-      <p>
-        Le compte administrateur kassMedical+ se crée sur l'ordinateur où kassMedical+ est installé. Ouvrez
-        l'icône <strong>kassMedical+</strong> du bureau de cet ordinateur.
-      </p>
+      {#if config?.enLigne}
+        <p>
+          Le compte administrateur kassMedical+ se crée sur le serveur lui-même. Connectez-vous au serveur
+          (Bureau à distance), puis ouvrez <code>https://127.0.0.1{location.port ? ':' + location.port : ''}</code> dans son navigateur.
+        </p>
+      {:else}
+        <p>
+          Le compte administrateur kassMedical+ se crée sur l'ordinateur où kassMedical+ est installé. Ouvrez
+          l'icône <strong>kassMedical+</strong> du bureau de cet ordinateur.
+        </p>
+      {/if}
     </div>
   {:else}
   <form class="carte boite large" onsubmit={envoyer}>
