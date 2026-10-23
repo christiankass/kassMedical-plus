@@ -81,6 +81,12 @@ const (
 	// Étape 10
 	ImportPatients = "import_patients"
 	ImportStock    = "import_stock"
+
+	// Étape 12
+	Admission             = "admission"
+	Transfert             = "transfert"
+	SortieHospitalisation = "sortie_hospitalisation"
+	EtatLit               = "etat_lit"
 )
 
 // Entree est une ligne du journal.

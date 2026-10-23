@@ -171,6 +171,15 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/caisse/releves", cai(s.organismesReleve))
 	mux.HandleFunc("GET /api/caisse/releves/{id}", cai(s.releve))
 
+	// Hospitalisation (étape 12)
+	hos := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("hospitalisation", h)) }
+	mux.HandleFunc("GET /api/hospitalisation", hos(s.carteLits))
+	mux.HandleFunc("POST /api/hospitalisation/sejours", hos(s.admettre))
+	mux.HandleFunc("GET /api/hospitalisation/sejours/{id}", hos(s.lireSejour))
+	mux.HandleFunc("POST /api/hospitalisation/sejours/{id}/transfert", hos(s.transferer))
+	mux.HandleFunc("POST /api/hospitalisation/sejours/{id}/sortie", hos(s.sortieSejour))
+	mux.HandleFunc("PUT /api/hospitalisation/lits/{id}/statut", hos(s.changerStatutLit))
+
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))
 	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("parametres", s.installerMiseAJour)))
