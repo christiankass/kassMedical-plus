@@ -151,6 +151,16 @@ export const api = {
     enregistrerExamen: (e) => (e.id ? appel('PUT', `/api/laboratoire/catalogue/${e.id}`, e) : appel('POST', '/api/laboratoire/catalogue', e)),
   },
 
+  // Hospitalisation (étape 12)
+  hospitalisation: {
+    carte: () => appel('GET', '/api/hospitalisation'),
+    sejour: (id) => appel('GET', `/api/hospitalisation/sejours/${id}`),
+    admettre: (a) => appel('POST', '/api/hospitalisation/sejours', a),
+    transferer: (id, litId, motif) => appel('POST', `/api/hospitalisation/sejours/${id}/transfert`, { litId, motif }),
+    sortie: (id, mode, note) => appel('POST', `/api/hospitalisation/sejours/${id}/sortie`, { mode, note }),
+    etatLit: (id, statut, note) => appel('PUT', `/api/hospitalisation/lits/${id}/statut`, { statut, note }),
+  },
+
   // Facturation et caisse (étape 9)
   caisse: {
     tableau: () => appel('GET', '/api/caisse'),

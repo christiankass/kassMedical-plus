@@ -473,6 +473,9 @@ CREATE INDEX mouvements_stock_produit ON mouvements_stock(produit_id, le);
 ALTER TABLE patients ADD COLUMN ancien_numero TEXT NOT NULL DEFAULT '';
 CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_numero <> '';
 `,
+
+	// 11 : hospitalisation (étape 12)
+	migrationHospitalisation,
 }
 
 const migrationLaboratoire = `
@@ -660,4 +663,60 @@ CREATE TABLE taux_change (
 	saisi_le TEXT NOT NULL,
 	saisi_par TEXT NOT NULL
 );
+`
+
+const migrationHospitalisation = `
+-- Lits de la clinique, paramétrés par le directeur. statut dit ce qu'on
+-- voit sur la carte des lits ; un lit désactivé (actif = 0) est hors
+-- service. prix_jour : prix d'une journée, pour la facture du séjour.
+CREATE TABLE lits (
+	id         INTEGER PRIMARY KEY,
+	nom        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	chambre    TEXT NOT NULL DEFAULT '',
+	service_id INTEGER NOT NULL REFERENCES services(id),
+	prix_jour  INTEGER NOT NULL DEFAULT 0 CHECK (prix_jour >= 0),
+	statut     TEXT NOT NULL DEFAULT 'libre' CHECK (statut IN ('libre', 'occupe', 'nettoyage', 'reserve')),
+	note       TEXT NOT NULL DEFAULT '',  -- pour qui le lit est réservé
+	statut_le  TEXT NOT NULL,
+	actif      INTEGER NOT NULL DEFAULT 1,
+	cree_le    TEXT NOT NULL
+);
+
+-- Séjour d'un patient hospitalisé, de l'admission à la sortie. lit_id et
+-- service_id sont ceux d'aujourd'hui ; le parcours est dans mouvements_lits.
+CREATE TABLE sejours (
+	id          INTEGER PRIMARY KEY,
+	numero      TEXT NOT NULL UNIQUE,     -- H26-0001
+	patient_id  INTEGER NOT NULL REFERENCES patients(id),
+	lit_id      INTEGER NOT NULL REFERENCES lits(id),
+	service_id  INTEGER NOT NULL REFERENCES services(id),
+	medecin_id  INTEGER NOT NULL REFERENCES utilisateurs(id),
+	motif       TEXT NOT NULL DEFAULT '',
+	statut      TEXT NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours', 'sorti')),
+	admis_le    TEXT NOT NULL,
+	admis_par   TEXT NOT NULL,
+	sorti_le    TEXT,
+	sorti_par   TEXT NOT NULL DEFAULT '',
+	mode_sortie TEXT NOT NULL DEFAULT ''
+		CHECK (mode_sortie IN ('', 'gueri', 'ameliore', 'transfere', 'contre_avis', 'evade', 'decede')),
+	note_sortie TEXT NOT NULL DEFAULT ''
+);
+-- Un patient n'a qu'un séjour en cours, un lit n'a qu'un patient.
+CREATE UNIQUE INDEX sejours_patient_en_cours ON sejours(patient_id) WHERE statut = 'en_cours';
+CREATE UNIQUE INDEX sejours_lit_en_cours ON sejours(lit_id) WHERE statut = 'en_cours';
+CREATE INDEX sejours_sorti_le ON sejours(sorti_le);
+
+-- Parcours du patient pendant son séjour : une ligne par lit occupé.
+-- fin vide : le patient y est encore.
+CREATE TABLE mouvements_lits (
+	id         INTEGER PRIMARY KEY,
+	sejour_id  INTEGER NOT NULL REFERENCES sejours(id),
+	lit_id     INTEGER NOT NULL REFERENCES lits(id),
+	service_id INTEGER NOT NULL REFERENCES services(id),
+	debut      TEXT NOT NULL,
+	fin        TEXT,
+	motif      TEXT NOT NULL DEFAULT '',  -- motif du transfert
+	par        TEXT NOT NULL
+);
+CREATE INDEX mouvements_lits_sejour ON mouvements_lits(sejour_id, debut);
 `

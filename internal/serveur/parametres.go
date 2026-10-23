@@ -150,6 +150,13 @@ func (s *Serveur) enregistrerListe(w http.ResponseWriter, r *http.Request) {
 		}
 		v.ID, nom = id, v.Nom
 		nouvelID, err = parametres.EnregistrerActe(db, v)
+	case "lits":
+		var v parametres.Lit
+		if !lireJSON(w, r, &v) {
+			return
+		}
+		v.ID, nom = id, v.Nom
+		nouvelID, err = parametres.EnregistrerLit(db, v)
 	default:
 		erreur(w, http.StatusNotFound, "Adresse inconnue.")
 		return

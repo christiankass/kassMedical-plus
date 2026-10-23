@@ -11,6 +11,7 @@
   const onglets = [
     { id: 'clinique', titre: 'Clinique' },
     { id: 'services', titre: 'Services et salles' },
+    { id: 'lits', titre: 'Lits' },
     { id: 'tarifs', titre: 'Consultations et tarifs' },
     { id: 'conventions', titre: 'Organismes conventionnés' },
     { id: 'personnel', titre: 'Personnel' },
@@ -116,6 +117,8 @@
     { valeur: null, libelle: 'Aucun service en particulier' },
     ...(p?.services ?? []).filter((s) => s.actif).map((s) => ({ valeur: s.id, libelle: s.nom })),
   ]);
+  // Un lit appartient toujours à un service.
+  let servicesActifs = $derived((p?.services ?? []).filter((s) => s.actif).map((s) => ({ valeur: s.id, libelle: s.nom })));
   const libellesTypes = { entreprise: 'Entreprise', mutuelle: 'Mutuelle', autre: 'Autre' };
 </script>
 
@@ -220,6 +223,33 @@
       onModifie={charger}
       onErreur={gerer}
     />
+  {:else if onglet === 'lits'}
+    {#if servicesActifs.length === 0}
+      <p class="info">Créez d'abord un service (onglet « Services et salles ») : chaque lit appartient à un service.</p>
+    {:else}
+      <ListeParametres
+        titre="Lits d'hospitalisation"
+        aide="Chaque lit apparaît sur la carte des lits de son service. Un lit désactivé est hors service. Le prix par jour servira à la facture du séjour."
+        liste="lits"
+        elements={p.lits}
+        colonnes={[
+          { titre: 'Lit', valeur: (e) => e.nom },
+          { titre: 'Chambre', valeur: (e) => e.chambre || '—' },
+          { titre: 'Service', valeur: (e) => nomService(e.serviceId) },
+          { titre: 'Prix par jour', valeur: (e) => montant(e.prixJour, monnaie), nombre: true },
+        ]}
+        champs={[
+          { cle: 'nom', libelle: 'Nom du lit', obligatoire: true, aide: 'Par exemple « MI-1 » ou « Lit 12 ». Deux lits ne peuvent pas avoir le même nom.' },
+          { cle: 'chambre', libelle: 'Chambre (facultatif)', aide: 'Par exemple « Chambre 3 » ou « Salle commune ».' },
+          { cle: 'serviceId', libelle: 'Service', type: 'choix', options: servicesActifs },
+          { cle: 'prixJour', libelle: `Prix par jour (${monnaieCourte(monnaie)})`, type: 'nombre' },
+        ]}
+        nouveau={() => ({ id: 0, nom: '', chambre: '', serviceId: servicesActifs[0].valeur, prixJour: 0, actif: true })}
+        libelleAjout="Ajouter un lit"
+        onModifie={charger}
+        onErreur={gerer}
+      />
+    {/if}
   {:else if onglet === 'tarifs'}
     <ListeParametres
       titre="Types de consultation"
