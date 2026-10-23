@@ -17,6 +17,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -290,7 +291,11 @@ func executer(o *options, arret <-chan struct{}) {
 		}()
 	}
 	if schema == "https" {
-		err = srv.ListenAndServeTLS("", "")
+		// Une adresse tapée en http:// est renvoyée vers https://.
+		var l net.Listener
+		if l, err = net.Listen("tcp", adresse); err == nil {
+			err = srv.Serve(certificat.Ecouter(l, srv.TLSConfig))
+		}
 	} else {
 		err = srv.ListenAndServe()
 	}
