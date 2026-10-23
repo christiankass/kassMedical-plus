@@ -41,6 +41,13 @@ jobs:
           go vet ./...
           go test ./...
 
+      - name: Script d'installation du VPS (syntaxe PowerShell)
+        shell: pwsh
+        run: |
+          $erreurs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/outils/installer-serveur-en-ligne.ps1", [ref]$null, [ref]$erreurs) | Out-Null
+          if ($erreurs) { $erreurs; exit 1 }
+
       - name: Exécutable Windows
         run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X github.com/christiankass/kassmedical-plus/internal/miseajour.Numero=$NUMERO" -o kassmedical.exe ./cmd/kassmedical
 

@@ -97,7 +97,9 @@ func main() {
 			exe, _ := os.Executable()
 			o.donnees = filepath.Join(filepath.Dir(exe), "donnees")
 		}
-		fmt.Println("Arrêtez d'abord kassMedical+ (fermez sa fenêtre) : les bases ne doivent pas être ouvertes.")
+		if o.restaurer != "liste" {
+			fmt.Println("kassMedical+ doit être arrêté (sa fenêtre fermée) : les bases ne doivent pas être ouvertes.")
+		}
 		if err := restaurerSauvegarde(o.donnees, o.restaurer, os.Stdout); err != nil {
 			arreter(err)
 		}
