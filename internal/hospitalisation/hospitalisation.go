@@ -159,7 +159,7 @@ func Admettre(db *sql.DB, a Admission, auteur string) (*Sejour, error) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	service, err := prendreLit(tx, a.LitID)
+	service, prix, err := prendreLit(tx, a.LitID)
 	if err != nil {
 		return nil, err
 	}
@@ -174,8 +174,8 @@ func Admettre(db *sql.DB, a Admission, auteur string) (*Sejour, error) {
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
-	if _, err := tx.Exec(`INSERT INTO mouvements_lits (sejour_id, lit_id, service_id, debut, par) VALUES (?, ?, ?, ?, ?)`,
-		id, a.LitID, service, now, auteur); err != nil {
+	if _, err := tx.Exec(`INSERT INTO mouvements_lits (sejour_id, lit_id, service_id, debut, par, prix_jour) VALUES (?, ?, ?, ?, ?, ?)`,
+		id, a.LitID, service, now, auteur, prix); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -203,7 +203,7 @@ func Transferer(db *sql.DB, sejourID, litID int64, motif, auteur string) (*Sejou
 	if ancien == litID {
 		return nil, ErreurSaisie("Le patient est déjà dans ce lit.")
 	}
-	service, err := prendreLit(tx, litID)
+	service, prix, err := prendreLit(tx, litID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,8 +214,8 @@ func Transferer(db *sql.DB, sejourID, litID int64, motif, auteur string) (*Sejou
 	if _, err := tx.Exec(`UPDATE mouvements_lits SET fin = ? WHERE sejour_id = ? AND fin IS NULL`, now, sejourID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(`INSERT INTO mouvements_lits (sejour_id, lit_id, service_id, debut, motif, par) VALUES (?, ?, ?, ?, ?, ?)`,
-		sejourID, litID, service, now, m, auteur); err != nil {
+	if _, err := tx.Exec(`INSERT INTO mouvements_lits (sejour_id, lit_id, service_id, debut, motif, par, prix_jour)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`, sejourID, litID, service, now, m, auteur, prix); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(`UPDATE sejours SET lit_id = ?, service_id = ? WHERE id = ?`, litID, service, sejourID); err != nil {
@@ -394,26 +394,27 @@ func lireLit(db *sql.DB, id int64) (*Lit, error) {
 	return &l, err
 }
 
-// prendreLit occupe un lit libre ou réservé et renvoie son service.
-func prendreLit(tx *sql.Tx, litID int64) (int64, error) {
-	var service int64
+// prendreLit occupe un lit libre ou réservé et renvoie son service et
+// son prix par jour.
+func prendreLit(tx *sql.Tx, litID int64) (service, prix int64, err error) {
 	var statut, nom string
 	var actif bool
-	err := tx.QueryRow(`SELECT service_id, statut, nom, actif FROM lits WHERE id = ?`, litID).Scan(&service, &statut, &nom, &actif)
+	err = tx.QueryRow(`SELECT service_id, prix_jour, statut, nom, actif FROM lits WHERE id = ?`, litID).
+		Scan(&service, &prix, &statut, &nom, &actif)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !actif) {
-		return 0, ErreurSaisie("Choisissez un lit dans la carte.")
+		return 0, 0, ErreurSaisie("Choisissez un lit dans la carte.")
 	}
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	switch statut {
 	case "occupe":
-		return 0, ErreurSaisie("Le lit " + nom + " est déjà occupé.")
+		return 0, 0, ErreurSaisie("Le lit " + nom + " est déjà occupé.")
 	case "nettoyage":
-		return 0, ErreurSaisie("Le lit " + nom + " est en nettoyage : remettez-le « libre » une fois prêt.")
+		return 0, 0, ErreurSaisie("Le lit " + nom + " est en nettoyage : remettez-le « libre » une fois prêt.")
 	}
 	_, err = tx.Exec(`UPDATE lits SET statut = 'occupe', note = '', statut_le = ? WHERE id = ?`, horodatage(), litID)
-	return service, err
+	return service, prix, err
 }
 
 func libererLit(tx *sql.Tx, litID int64, now string) error {
