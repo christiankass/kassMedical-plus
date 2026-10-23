@@ -55,8 +55,13 @@
     validation_resultats: 'Résultats validés',
     consultation_resultats: 'Résultats consultés',
     modification_examen: 'Catalogue des examens modifié',
+    creation_facture: 'Facture créée',
+    encaissement: 'Encaissement',
+    annulation_facture: 'Facture annulée',
+    cloture_caisse: 'Caisse clôturée',
+    taux_change: 'Taux de change du jour',
   };
-  const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque', 'suspension_clinique'];
+  const alertes = ['acces_refuse', 'echec_connexion', 'compte_bloque', 'suspension_clinique', 'annulation_facture'];
 
   const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' });
 

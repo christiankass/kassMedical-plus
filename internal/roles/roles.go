@@ -79,7 +79,7 @@ var Modules = []Module{
 	{ID: "laboratoire", Titre: "Laboratoire", Description: "Demandes d'examens, saisie et validation des résultats.", Etape: 8,
 		roles: []Role{Laborantin, Medecin}},
 	{ID: "caisse", Titre: "Facturation et caisse", Description: "Factures, encaissements, reçus et clôture du jour.", Etape: 9,
-		roles: []Role{Caissier}},
+		roles: []Role{Caissier, Directeur}},
 	{ID: "hospitalisation", Titre: "Hospitalisation", Description: "Carte des lits, admissions, transferts et sorties.", Etape: 12,
 		roles: []Role{Medecin, Infirmier}},
 	{ID: "statistiques", Titre: "Statistiques", Description: "Chiffres clés de la clinique.", Etape: 15,
