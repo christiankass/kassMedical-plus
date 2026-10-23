@@ -53,6 +53,9 @@ var EtatsCivils = []string{"Célibataire", "Marié(e)", "Union libre", "Divorcé
 type Patient struct {
 	ID     int64  `json:"id"`
 	Numero string `json:"numero"`
+	// AncienNumero est le numéro du dossier dans l'ancien registre de la
+	// clinique, gardé à l'import pour retrouver le patient.
+	AncienNumero string `json:"ancienNumero"`
 	Identite
 	Actif   bool   `json:"actif"`
 	CreeLe  string `json:"creeLe"`
@@ -157,8 +160,11 @@ func chiffres(s string) string {
 // sans accents, numéro du dossier, et téléphones sans espaces. Les
 // numéros sont aussi gardés sans l'indicatif du pays (« 0810000000 »
 // retrouve « +243 81 000 0000 »).
-func texteRecherche(numero string, i Identite) string {
+func texteRecherche(numero, ancien string, i Identite) string {
 	morceaux := []string{parametres.Cle(i.Nom + " " + i.PostNom + " " + i.Prenom), strings.ToLower(numero)}
+	if ancien != "" {
+		morceaux = append(morceaux, parametres.Cle(ancien))
+	}
 	for _, t := range []string{i.Telephone1, i.Telephone2, i.Telephone3} {
 		if c := chiffres(t); c != "" {
 			morceaux = append(morceaux, c)
@@ -217,7 +223,7 @@ func Creer(db *sql.DB, i Identite, auteur string, forcer bool) (*Patient, error)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		numero, i.Nom, i.PostNom, i.Prenom, i.Sexe, i.DateNaissance, i.LieuNaissance, i.Nationalite,
 		i.Telephone1, i.Telephone2, i.Telephone3, i.Email, i.Profession, i.EtatCivil, i.Ville, i.Commune, i.Adresse,
-		i.ContactNom, i.ContactTelephone, i.NumeroFOSA, texteRecherche(numero, i), m, auteur, m)
+		i.ContactNom, i.ContactTelephone, i.NumeroFOSA, texteRecherche(numero, "", i), m, auteur, m)
 	if err != nil {
 		return nil, err
 	}
@@ -252,8 +258,8 @@ func Modifier(db *sql.DB, id int64, i Identite) error {
 	if err := i.nettoyer(time.Now()); err != nil {
 		return err
 	}
-	var numero string
-	if err := db.QueryRow(`SELECT numero FROM patients WHERE id = ?`, id).Scan(&numero); errors.Is(err, sql.ErrNoRows) {
+	var numero, ancien string
+	if err := db.QueryRow(`SELECT numero, ancien_numero FROM patients WHERE id = ?`, id).Scan(&numero, &ancien); errors.Is(err, sql.ErrNoRows) {
 		return ErrIntrouvable
 	} else if err != nil {
 		return err
@@ -264,7 +270,7 @@ func Modifier(db *sql.DB, id int64, i Identite) error {
 		recherche = ?, modifie_le = ? WHERE id = ?`,
 		i.Nom, i.PostNom, i.Prenom, i.Sexe, i.DateNaissance, i.LieuNaissance, i.Nationalite,
 		i.Telephone1, i.Telephone2, i.Telephone3, i.Email, i.Profession, i.EtatCivil, i.Ville, i.Commune, i.Adresse,
-		i.ContactNom, i.ContactTelephone, i.NumeroFOSA, texteRecherche(numero, i), horodatage(time.Now()), id)
+		i.ContactNom, i.ContactTelephone, i.NumeroFOSA, texteRecherche(numero, ancien, i), horodatage(time.Now()), id)
 	return err
 }
 
@@ -283,7 +289,7 @@ func DefinirActif(db *sql.DB, id int64, actif bool) error {
 
 // ---------- Lecture et recherche ----------
 
-var listeColonnes = strings.Fields(`id numero nom post_nom prenom sexe date_naissance lieu_naissance nationalite
+var listeColonnes = strings.Fields(`id numero ancien_numero nom post_nom prenom sexe date_naissance lieu_naissance nationalite
 	telephone1 telephone2 telephone3 email profession etat_civil ville commune adresse
 	contact_nom contact_telephone numero_fosa actif cree_le cree_par`)
 
@@ -294,7 +300,7 @@ func colonnesP() string { return "p." + strings.Join(listeColonnes, ", p.") }
 
 func scanner(s interface{ Scan(...any) error }) (*Patient, error) {
 	var p Patient
-	err := s.Scan(&p.ID, &p.Numero, &p.Nom, &p.PostNom, &p.Prenom, &p.Sexe, &p.DateNaissance, &p.LieuNaissance,
+	err := s.Scan(&p.ID, &p.Numero, &p.AncienNumero, &p.Nom, &p.PostNom, &p.Prenom, &p.Sexe, &p.DateNaissance, &p.LieuNaissance,
 		&p.Nationalite, &p.Telephone1, &p.Telephone2, &p.Telephone3, &p.Email, &p.Profession, &p.EtatCivil,
 		&p.Ville, &p.Commune, &p.Adresse, &p.ContactNom, &p.ContactTelephone, &p.NumeroFOSA, &p.Actif,
 		&p.CreeLe, &p.CreePar)
@@ -366,7 +372,7 @@ func Chercher(db *sql.DB, q string, avecInactifs bool) ([]Resume, error) {
 			p         Patient
 			organisme string
 		)
-		if err := rows.Scan(&p.ID, &p.Numero, &p.Nom, &p.PostNom, &p.Prenom, &p.Sexe, &p.DateNaissance,
+		if err := rows.Scan(&p.ID, &p.Numero, &p.AncienNumero, &p.Nom, &p.PostNom, &p.Prenom, &p.Sexe, &p.DateNaissance,
 			&p.LieuNaissance, &p.Nationalite, &p.Telephone1, &p.Telephone2, &p.Telephone3, &p.Email, &p.Profession,
 			&p.EtatCivil, &p.Ville, &p.Commune, &p.Adresse, &p.ContactNom, &p.ContactTelephone, &p.NumeroFOSA,
 			&p.Actif, &p.CreeLe, &p.CreePar, &organisme); err != nil {

@@ -465,6 +465,14 @@ CREATE INDEX mouvements_stock_produit ON mouvements_stock(produit_id, le);
 
 	// 9 : facturation et caisse (étape 9)
 	migrationCaisse,
+
+	// 10 : import des données existantes (étape 10)
+	`
+-- Numéro du dossier dans l'ancien registre de la clinique (cahier ou
+-- autre logiciel), gardé quand on importe ses patients.
+ALTER TABLE patients ADD COLUMN ancien_numero TEXT NOT NULL DEFAULT '';
+CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_numero <> '';
+`,
 }
 
 const migrationLaboratoire = `
