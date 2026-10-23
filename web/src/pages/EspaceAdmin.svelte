@@ -152,7 +152,10 @@
         <input id="admin-mdp" type="password" bind:value={motDePasse} autocomplete="current-password" required />
       </label>
       <button type="submit">Se connecter</button>
-      <p class="lien-bas"><a href="#/">Retour à la connexion des cliniques</a></p>
+      {#if !enLigne}
+        <!-- Le serveur en ligne n'a pas d'écran de connexion des cliniques. -->
+        <p class="lien-bas"><a href="#/">Retour à la connexion des cliniques</a></p>
+      {/if}
     </form>
   </div>
 {:else}
