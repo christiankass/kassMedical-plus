@@ -36,6 +36,12 @@ type Serveur struct {
 	// une copie des données des cliniques (option -en-ligne).
 	EnLigne bool
 
+	// EmpreinteCertificat est l'empreinte du certificat que le serveur en
+	// ligne a fabriqué lui-même (pas encore de nom de domaine). Elle est
+	// ajoutée aux clés de liaison : les cliniques n'acceptent que ce
+	// certificat. Vide avec un vrai certificat ou sans HTTPS.
+	EmpreinteCertificat string
+
 	// Service est vrai quand kassMedical+ tourne comme service Windows,
 	// sans fenêtre : le code d'installation n'est alors visible par
 	// personne. Le premier compte administrateur se crée sans code, mais

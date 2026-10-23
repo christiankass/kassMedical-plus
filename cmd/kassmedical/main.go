@@ -12,8 +12,11 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -22,9 +25,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/christiankass/kassmedical-plus/internal/certificat"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
+	"github.com/christiankass/kassmedical-plus/internal/sauvegarde"
 	"github.com/christiankass/kassmedical-plus/internal/serveur"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
@@ -36,11 +41,18 @@ type options struct {
 	navigateur   bool
 	majAuto      bool
 	enLigne      bool
+	https        bool
+	certificat   string
+	cleCert      string
 	installer    bool
+	installerEL  bool
+	desinstalEL  bool
 	desinstaller bool
 	motDePasse   bool
 	fenetre      bool
-	nombre       int // nombre d'options données
+	restaurer    string
+	portDonne    bool // -port est dans la ligne de commande
+	nombre       int  // nombre d'options données
 }
 
 // enService est vrai quand le programme tourne comme service Windows.
@@ -53,12 +65,19 @@ func main() {
 	flag.BoolVar(&o.navigateur, "navigateur", true, "ouvrir le navigateur au démarrage")
 	flag.BoolVar(&o.majAuto, "mise-a-jour", true, "chercher et installer les nouvelles versions")
 	flag.BoolVar(&o.enLigne, "en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
+	flag.BoolVar(&o.https, "https", false, "HTTPS (serveur en ligne) : certificat fait maison, ou celui de -certificat")
+	flag.StringVar(&o.certificat, "certificat", "", "fichier .pem du certificat HTTPS (nom de domaine)")
+	flag.StringVar(&o.cleCert, "cle-certificat", "", "fichier .pem de la clé privée du certificat HTTPS")
 	flag.BoolVar(&o.installer, "installer", false, "installer kassMedical+ comme service Windows")
+	flag.BoolVar(&o.installerEL, "installer-en-ligne", false, "installer le serveur en ligne de kassMedical+ comme service Windows (avec -port)")
+	flag.BoolVar(&o.desinstalEL, "desinstaller-en-ligne", false, "retirer le service du serveur en ligne (les données sont gardées)")
 	flag.BoolVar(&o.desinstaller, "desinstaller", false, "retirer le service Windows (les données sont gardées)")
 	flag.BoolVar(&o.motDePasse, "mot-de-passe-admin", false, "choisir un nouveau mot de passe administrateur kassMedical+ (accès perdu)")
 	flag.BoolVar(&o.fenetre, "fenetre", false, "ouvrir kassMedical+ dans sa propre fenêtre (raccourci du bureau)")
+	flag.StringVar(&o.restaurer, "restaurer", "", "revenir à une sauvegarde quotidienne (date AAAA-MM-JJ, ou « liste » pour les voir)")
 	flag.Parse()
 	o.nombre = flag.NFlag()
+	flag.Visit(func(f *flag.Flag) { o.portDonne = o.portDonne || f.Name == "port" })
 	if lancerWindows(o) {
 		return
 	}
@@ -73,7 +92,72 @@ func main() {
 		}
 		return
 	}
+	if o.restaurer != "" {
+		if o.donnees == "" {
+			exe, _ := os.Executable()
+			o.donnees = filepath.Join(filepath.Dir(exe), "donnees")
+		}
+		if o.restaurer != "liste" {
+			fmt.Println("kassMedical+ doit être arrêté (sa fenêtre fermée) : les bases ne doivent pas être ouvertes.")
+		}
+		if err := restaurerSauvegarde(o.donnees, o.restaurer, os.Stdout); err != nil {
+			arreter(err)
+		}
+		return
+	}
 	executer(o, nil)
+}
+
+// restaurerSauvegarde remet les bases d'une sauvegarde quotidienne. Le
+// serveur doit être arrêté. Avec « liste », elle montre seulement les
+// sauvegardes.
+func restaurerSauvegarde(donnees, nom string, sortie io.Writer) error {
+	liste := sauvegarde.Liste(donnees)
+	montrer := func() {
+		if len(liste) == 0 {
+			fmt.Fprintln(sortie, "Aucune sauvegarde quotidienne dans "+sauvegarde.Dossier(donnees)+".")
+			return
+		}
+		fmt.Fprintln(sortie, "Sauvegardes disponibles (la plus récente d'abord) :")
+		for _, n := range liste {
+			fmt.Fprintln(sortie, "  "+strings.TrimPrefix(n, "jour-"))
+		}
+	}
+	if nom == "liste" {
+		montrer()
+		return nil
+	}
+	cote, err := sauvegarde.Restaurer(donnees, nom)
+	if errors.Is(err, sauvegarde.ErrInconnue) {
+		montrer()
+		return fmt.Errorf("pas de sauvegarde « %s »", nom)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(sortie, "Les données sont revenues à la sauvegarde "+strings.TrimPrefix(nom, "jour-")+".")
+	fmt.Fprintln(sortie, "L'état d'avant est gardé dans "+cote+".")
+	return nil
+}
+
+// basesASauvegarder renvoie toutes les bases ouvertes par le serveur :
+// celle de la plateforme et celle de chaque clinique.
+func basesASauvegarder(registre *clinique.Registre, plat *plateforme.Plateforme) func() ([]sauvegarde.Base, error) {
+	return func() ([]sauvegarde.Base, error) {
+		bases := []sauvegarde.Base{{Fichier: "plateforme.db", DB: plat.DB}}
+		codes, err := registre.Codes()
+		if err != nil {
+			return nil, err
+		}
+		for _, code := range codes {
+			c, err := registre.Ouvrir(code)
+			if err != nil {
+				return nil, err
+			}
+			bases = append(bases, sauvegarde.Base{Fichier: filepath.Join("cliniques", code+".db"), DB: c.DB})
+		}
+		return bases, nil
+	}
 }
 
 // executer fait tourner le serveur jusqu'à la fermeture de arret (service
@@ -130,17 +214,39 @@ func executer(o *options, arret <-chan struct{}) {
 	}
 
 	adresse := fmt.Sprintf(":%d", o.port)
-	url := fmt.Sprintf("http://localhost:%d", o.port)
+	schema := "http"
+	if o.https || o.certificat != "" {
+		schema = "https"
+	}
+	url := fmt.Sprintf("%s://localhost:%d", schema, o.port)
 	if o.enLigne {
 		// Une autre adresse que celle du serveur de la clinique : sur un même
 		// ordinateur d'essai, les deux connexions ne se mélangent pas.
-		url = fmt.Sprintf("http://127.0.0.1:%d", o.port)
+		url = fmt.Sprintf("%s://127.0.0.1:%d", schema, o.port)
 	}
 	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: o.enLigne, Service: enService}
 	srv := &http.Server{
 		Addr:              adresse,
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+	}
+	if schema == "https" {
+		var cert tls.Certificate
+		if o.certificat != "" {
+			cert, err = certificat.Fichiers(o.certificat, o.cleCert)
+		} else {
+			cert, app.EmpreinteCertificat, err = certificat.Maison(o.donnees)
+		}
+		if err != nil {
+			arreter(fmt.Errorf("certificat HTTPS : %w", err))
+		}
+		srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+		if app.EmpreinteCertificat != "" {
+			fmt.Println("HTTPS avec le certificat fait maison. Empreinte : " + app.EmpreinteCertificat)
+			fmt.Println("(elle est ajoutée aux clés de liaison des cliniques)")
+		}
+	} else if o.enLigne {
+		fmt.Println("Attention : serveur en ligne sans HTTPS (ajoutez -https), à réserver aux essais.")
 	}
 	if o.majAuto {
 		app.MiseAJour, app.Exe = maj, exe
@@ -160,6 +266,8 @@ func executer(o *options, arret <-chan struct{}) {
 		}
 		go maj.Surveiller(context.Background())
 	}
+	go sauvegarde.ChaqueJour(context.Background(), o.donnees, basesASauvegarder(registre, plat),
+		func(m string) { fmt.Println(m) })
 	if o.enLigne {
 		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
 	} else {
@@ -181,7 +289,12 @@ func executer(o *options, arret <-chan struct{}) {
 			srv.Shutdown(ctx)
 		}()
 	}
-	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+	if schema == "https" {
+		err = srv.ListenAndServeTLS("", "")
+	} else {
+		err = srv.ListenAndServe()
+	}
+	if err != http.ErrServerClosed {
 		arreter(err)
 	}
 	if arret != nil {

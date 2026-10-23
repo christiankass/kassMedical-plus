@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,8 +12,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
+
+	"github.com/christiankass/kassmedical-plus/internal/certificat"
 )
 
 // Etat est l'état de la liaison d'une clinique avec le serveur en ligne.
@@ -55,11 +59,55 @@ func Suspendue(db *sql.DB) (bool, string, error) {
 var ErrCle = errors.New("clé de liaison invalide")
 
 // CodeDeCle renvoie le code de clinique inscrit au début d'une clé de
-// liaison (« <code>.<secret> »).
+// liaison (« <code>.<secret> » ou « <code>.<secret>.<empreinte> »).
 func CodeDeCle(cle string) (string, bool) {
-	code, secret, ok := strings.Cut(strings.TrimSpace(cle), ".")
-	return code, ok && code != "" && len(secret) >= 20
+	cle, empreinte := SeparerCle(cle)
+	code, secret, ok := strings.Cut(cle, ".")
+	return code, ok && code != "" && len(secret) >= 20 && !strings.Contains(secret, ".") && (empreinte == "" || empreinteValide.MatchString(empreinte))
 }
+
+var empreinteValide = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// SeparerCle sépare la clé envoyée au serveur en ligne de l'empreinte de
+// son certificat, ajoutée à la fin de la clé quand le serveur en ligne a
+// fabriqué son propre certificat (il n'a pas encore de nom de domaine).
+func SeparerCle(cle string) (cleServeur, empreinte string) {
+	cle = strings.TrimSpace(cle)
+	if strings.Count(cle, ".") >= 2 {
+		i := strings.LastIndex(cle, ".")
+		return cle[:i], strings.ToLower(cle[i+1:])
+	}
+	return cle, ""
+}
+
+// clientEpingle renvoie un client qui n'accepte que le certificat dont
+// l'empreinte est dans la clé de liaison : personne d'autre ne peut se
+// faire passer pour le serveur en ligne, même sans nom de domaine.
+func clientEpingle(base *http.Client, empreinte string) *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if t, ok := base.Transport.(*http.Transport); ok {
+		transport = t.Clone()
+	}
+	transport.TLSClientConfig = &tls.Config{
+		MinVersion: tls.VersionTLS12,
+		// La vérification habituelle (autorité, nom) est remplacée par
+		// celle de l'empreinte, plus stricte.
+		InsecureSkipVerify: true,
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 || certificat.Empreinte(cs.PeerCertificates[0].Raw) != empreinte {
+				return ErrCertificat
+			}
+			return nil
+		},
+	}
+	c := *base
+	c.Transport = transport
+	return &c
+}
+
+// ErrCertificat signale un serveur en ligne dont le certificat n'est pas
+// celui de la clé de liaison.
+var ErrCertificat = errors.New("le serveur en ligne n'a pas le certificat attendu : vérifiez l'adresse, ou demandez une nouvelle clé de liaison")
 
 // Lier enregistre l'adresse du serveur en ligne et la clé de liaison de
 // la clinique. Tout sera envoyé au prochain passage.
@@ -73,6 +121,9 @@ func Lier(db *sql.DB, code, adresse, cle string) error {
 	c, ok := CodeDeCle(cle)
 	if !ok {
 		return ErrCle
+	}
+	if _, empreinte := SeparerCle(cle); empreinte != "" && u.Scheme != "https" {
+		return errors.New("cette clé de liaison va avec une adresse en https://")
 	}
 	if c != code {
 		return fmt.Errorf("cette clé de liaison est celle de la clinique « %s », pas de « %s »", c, code)
@@ -101,6 +152,10 @@ func Envoyer(ctx context.Context, client *http.Client, db *sql.DB, code string, 
 	}
 	if adresse == "" || cle == "" {
 		return nil
+	}
+	cle, empreinte := SeparerCle(cle)
+	if empreinte != "" {
+		client = clientEpingle(client, empreinte)
 	}
 	err := envoyerTout(ctx, client, db, code, schema, adresse, cle)
 	message := ""
@@ -170,6 +225,9 @@ func poster(ctx context.Context, client *http.Client, adresse, cle string, p *Pa
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Content-Encoding", "gzip")
 	rep, err := client.Do(req)
+	if errors.Is(err, ErrCertificat) {
+		return nil, ErrCertificat
+	}
 	if err != nil {
 		return nil, errors.New("serveur en ligne injoignable (pas d'internet ?)")
 	}

@@ -41,6 +41,13 @@ jobs:
           go vet ./...
           go test ./...
 
+      - name: Script d'installation du VPS (syntaxe PowerShell)
+        shell: pwsh
+        run: |
+          $erreurs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/outils/installer-serveur-en-ligne.ps1", [ref]$null, [ref]$erreurs) | Out-Null
+          if ($erreurs) { $erreurs; exit 1 }
+
       - name: Exécutable Windows
         run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X github.com/christiankass/kassmedical-plus/internal/miseajour.Numero=$NUMERO" -o kassmedical.exe ./cmd/kassmedical
 
@@ -137,3 +144,38 @@ jobs:
           echo "" | & "$env:ProgramFiles\kassMedical+\kassmedical.exe" -desinstaller
           if (Get-Service kassmedical -ErrorAction SilentlyContinue) { throw "service encore présent" }
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données effacées" }
+
+      - name: Installer le serveur en ligne (HTTPS, port 8443)
+        shell: pwsh
+        run: |
+          echo "" | .\kassmedical.exe -installer-en-ligne
+          $s = Get-Service kassmedical-en-ligne
+          if ($s.Status -ne 'Running') { throw "service : $($s.Status)" }
+          $r = Invoke-RestMethod -SkipCertificateCheck https://127.0.0.1:8443/api/config
+          if (-not $r.service -or -not $r.enLigne) { throw "config : $($r | ConvertTo-Json)" }
+          $resume = Get-Content "$env:ProgramData\kassMedical+ en ligne\installation.txt" -Raw
+          if ($resume -notmatch 'Empreinte du certificat : [0-9a-f]{32}') { throw "résumé : $resume" }
+          $regle = netsh advfirewall firewall show rule name="kassMedical+ en ligne" | Out-String
+          if ($regle -notmatch '8443') { throw "pare-feu : $regle" }
+
+      - name: Sauvegarde quotidienne puis restauration
+        shell: pwsh
+        run: |
+          $dossier = "$env:ProgramData\kassMedical+ en ligne\donnees\sauvegardes"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$dossier\jour-*\plateforme.db"); $i++) { Start-Sleep -Seconds 3 }
+          $jour = Get-ChildItem "$dossier\jour-*" -Directory | Select-Object -First 1
+          if (-not $jour) { Get-Content "$env:ProgramData\kassMedical+ en ligne\journal-serveur.txt"; throw "pas de sauvegarde du jour" }
+          $date = $jour.Name.Substring(5)
+          echo "" | .\kassmedical.exe -restaurer $date -en-ligne
+          if (-not (Get-ChildItem "$dossier\avant-restauration-*" -Directory)) { throw "état d'avant non gardé" }
+          if ((Get-Service kassmedical-en-ligne).Status -ne 'Running') { throw "service non relancé" }
+          Start-Sleep -Seconds 3
+          $r = Invoke-RestMethod -SkipCertificateCheck https://127.0.0.1:8443/api/config
+          if (-not $r.enLigne) { throw "config après restauration" }
+
+      - name: Désinstaller le serveur en ligne
+        shell: pwsh
+        run: |
+          echo "" | & "$env:ProgramFiles\kassMedical+ en ligne\kassmedical.exe" -desinstaller-en-ligne
+          if (Get-Service kassmedical-en-ligne -ErrorAction SilentlyContinue) { throw "service encore présent" }
+          if (-not (Test-Path "$env:ProgramData\kassMedical+ en ligne\donnees\plateforme.db")) { throw "données effacées" }
