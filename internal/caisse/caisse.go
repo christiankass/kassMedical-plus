@@ -14,6 +14,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/christiankass/kassmedical-plus/internal/hospitalisation"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
@@ -94,7 +95,7 @@ func LirePatient(q requeteur, id int64) (*Patient, error) {
 
 // Ligne est une ligne de facture.
 type Ligne struct {
-	Source       string `json:"source"` // consultation, examen, ordonnance, vente, acte
+	Source       string `json:"source"` // consultation, examen, ordonnance, vente, sejour, acte
 	SourceID     *int64 `json:"sourceId"`
 	Code         string `json:"code"`
 	Libelle      string `json:"libelle"`
@@ -110,7 +111,8 @@ type Cle struct {
 }
 
 // Element est ce qu'un patient doit encore : une consultation, un
-// examen, une ordonnance délivrée ou une vente au comptoir.
+// examen, une ordonnance délivrée, une vente au comptoir ou un séjour
+// d'hospitalisation terminé.
 type Element struct {
 	Cle
 	PatientID *int64  `json:"-"`
@@ -311,6 +313,53 @@ func chargerElements(q requeteur, f filtre) ([]Element, error) {
 				return nil, err
 			}
 			res = append(res, e)
+		}
+	}
+
+	// Séjours terminés : les journées de chaque lit, au prix figé à
+	// l'entrée dans le lit.
+	if cond, args, ok := f.condition("sejour", "x.id", "x.patient_id", []any{depuis}); ok {
+		rows, err := q.Query(`SELECT x.id, x.patient_id, x.sorti_le, x.numero, u.nom_complet
+			FROM sejours x JOIN utilisateurs u ON u.id = x.medecin_id
+			WHERE x.statut = 'sorti' AND x.sorti_le >= ?`+cond+nonFacture("sejour", "x.id"), args...)
+		if err != nil {
+			return nil, err
+		}
+		var sejours []Element
+		for rows.Next() {
+			var (
+				e       Element
+				patient int64
+				numero  string
+			)
+			if err := rows.Scan(&e.SourceID, &patient, &e.Date, &numero, &e.Detail); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			e.Source, e.PatientID, e.Titre = "sejour", &patient, "Hospitalisation "+numero
+			sejours = append(sejours, e)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		for _, e := range sejours {
+			frais, err := hospitalisation.FraisSejour(q, e.SourceID)
+			if err != nil {
+				return nil, err
+			}
+			for _, fr := range frais {
+				if fr.PrixJour == 0 {
+					continue
+				}
+				id := e.SourceID
+				e.Lignes = append(e.Lignes, Ligne{Source: "sejour", SourceID: &id,
+					Libelle:  fmt.Sprintf("Journées d'hospitalisation, lit %s (%s)", fr.Lit, fr.Service),
+					Quantite: fr.Jours, PrixUnitaire: fr.PrixJour, Montant: fr.Jours * fr.PrixJour})
+			}
+			if len(e.Lignes) > 0 {
+				res = append(res, e)
+			}
 		}
 	}
 

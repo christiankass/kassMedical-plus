@@ -87,6 +87,14 @@ const (
 	Transfert             = "transfert"
 	SortieHospitalisation = "sortie_hospitalisation"
 	EtatLit               = "etat_lit"
+
+	// Étape 13
+	PrescriptionSejour    = "prescription_sejour"
+	ArretTraitement       = "arret_traitement"
+	PriseMedicament       = "prise_medicament"
+	ObservationSoins      = "observation_soins"
+	CompteRenduOperatoire = "compte_rendu_operatoire"
+	ModeleOperatoire      = "modele_operatoire"
 )
 
 // Entree est une ligne du journal.

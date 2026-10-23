@@ -159,6 +159,15 @@ export const api = {
     transferer: (id, litId, motif) => appel('POST', `/api/hospitalisation/sejours/${id}/transfert`, { litId, motif }),
     sortie: (id, mode, note) => appel('POST', `/api/hospitalisation/sejours/${id}/sortie`, { mode, note }),
     etatLit: (id, statut, note) => appel('PUT', `/api/hospitalisation/lits/${id}/statut`, { statut, note }),
+    dossier: (id, jour = '') => appel('GET', `/api/hospitalisation/sejours/${id}/dossier${jour ? '?jour=' + jour : ''}`),
+    prescrire: (id, p) => appel('POST', `/api/hospitalisation/sejours/${id}/traitement`, p),
+    arreter: (id) => appel('POST', `/api/hospitalisation/traitement/${id}/arret`, {}),
+    noterPrise: (id, prise) => appel('POST', `/api/hospitalisation/traitement/${id}/prises`, prise),
+    observer: (id, o) => appel('POST', `/api/hospitalisation/sejours/${id}/observations`, o),
+    compteRendu: (id) => appel('GET', `/api/hospitalisation/comptes-rendus/${id}`),
+    enregistrerCompteRendu: (sejourId, c) =>
+      c.id ? appel('PUT', `/api/hospitalisation/comptes-rendus/${c.id}`, c) : appel('POST', `/api/hospitalisation/sejours/${sejourId}/comptes-rendus`, c),
+    enregistrerModele: (m) => appel('POST', '/api/hospitalisation/modeles-operatoires', m),
   },
 
   // Facturation et caisse (étape 9)

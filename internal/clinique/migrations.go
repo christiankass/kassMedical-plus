@@ -476,6 +476,9 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 
 	// 11 : hospitalisation (étape 12)
 	migrationHospitalisation,
+
+	// 12 : soins et suivi du séjour (étape 13)
+	migrationSoins,
 }
 
 const migrationLaboratoire = `
@@ -719,4 +722,118 @@ CREATE TABLE mouvements_lits (
 	par        TEXT NOT NULL
 );
 CREATE INDEX mouvements_lits_sejour ON mouvements_lits(sejour_id, debut);
+`
+
+const migrationSoins = `
+-- Prix d'une journée dans ce lit, figé à l'entrée dans le lit : la
+-- facture du séjour ne change pas si le directeur modifie le tarif.
+ALTER TABLE mouvements_lits ADD COLUMN prix_jour INTEGER NOT NULL DEFAULT 0;
+UPDATE mouvements_lits SET prix_jour = (SELECT prix_jour FROM lits WHERE lits.id = mouvements_lits.lit_id);
+
+-- Traitement prescrit par le médecin pendant le séjour : une ligne par
+-- médicament, donné aux heures de horaires (« 08:00,14:00,20:00 »), du
+-- jour debut au jour fin inclus (fin vide : jusqu'à l'arrêt).
+CREATE TABLE prescriptions_sejour (
+	id            INTEGER PRIMARY KEY,
+	sejour_id     INTEGER NOT NULL REFERENCES sejours(id),
+	produit_id    INTEGER REFERENCES produits(id),
+	medicament    TEXT NOT NULL,
+	dose          TEXT NOT NULL,
+	voie          TEXT NOT NULL DEFAULT '',
+	horaires      TEXT NOT NULL,
+	debut         TEXT NOT NULL,   -- AAAA-MM-JJ
+	fin           TEXT,            -- AAAA-MM-JJ
+	consignes     TEXT NOT NULL DEFAULT '',
+	prescrit_le   TEXT NOT NULL,
+	prescrit_par  TEXT NOT NULL,
+	arretee_le    TEXT,
+	arretee_par   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX prescriptions_sejour_sejour ON prescriptions_sejour(sejour_id);
+
+-- Chaque prise prévue notée par un soignant. Une prise « reportée » peut
+-- ensuite être donnée ou refusée ; les autres sont définitives.
+CREATE TABLE administrations (
+	id              INTEGER PRIMARY KEY,
+	prescription_id INTEGER NOT NULL REFERENCES prescriptions_sejour(id),
+	jour            TEXT NOT NULL,   -- AAAA-MM-JJ
+	heure           TEXT NOT NULL,   -- HH:MM
+	statut          TEXT NOT NULL CHECK (statut IN ('administre', 'refuse', 'reporte')),
+	note            TEXT NOT NULL DEFAULT '',
+	le              TEXT NOT NULL,
+	par             TEXT NOT NULL,
+	UNIQUE (prescription_id, jour, heure)
+);
+
+-- Dossier de soins : observations datées, soins réalisés et, si elles
+-- ont été prises en même temps, les constantes (table constantes).
+CREATE TABLE observations_sejour (
+	id            INTEGER PRIMARY KEY,
+	sejour_id     INTEGER NOT NULL REFERENCES sejours(id),
+	le            TEXT NOT NULL,
+	observation   TEXT NOT NULL DEFAULT '',
+	soins         TEXT NOT NULL DEFAULT '',
+	constantes_id INTEGER REFERENCES constantes(id),
+	par           TEXT NOT NULL,
+	role          TEXT NOT NULL
+);
+CREATE INDEX observations_sejour_sejour ON observations_sejour(sejour_id, le);
+
+-- Compte rendu opératoire, rédigé par le chirurgien dans le séjour.
+CREATE TABLE comptes_rendus_operatoires (
+	id              INTEGER PRIMARY KEY,
+	sejour_id       INTEGER NOT NULL REFERENCES sejours(id),
+	date_operation  TEXT NOT NULL,   -- AAAA-MM-JJ
+	heure_debut     TEXT NOT NULL DEFAULT '',
+	heure_fin       TEXT NOT NULL DEFAULT '',
+	chirurgien_id   INTEGER NOT NULL REFERENCES utilisateurs(id),
+	aides           TEXT NOT NULL DEFAULT '',
+	anesthesiste    TEXT NOT NULL DEFAULT '',
+	instrumentiste  TEXT NOT NULL DEFAULT '',
+	indication      TEXT NOT NULL,
+	acte            TEXT NOT NULL,
+	anesthesie      TEXT NOT NULL,
+	deroulement     TEXT NOT NULL,
+	suites          TEXT NOT NULL DEFAULT '',
+	cree_le         TEXT NOT NULL,
+	cree_par        TEXT NOT NULL,
+	modifie_le      TEXT,
+	modifie_par     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX comptes_rendus_operatoires_sejour ON comptes_rendus_operatoires(sejour_id);
+
+-- Modèles de compte rendu, enregistrés par les médecins pour les
+-- interventions courantes (césarienne, appendicectomie…).
+CREATE TABLE modeles_operatoires (
+	id          INTEGER PRIMARY KEY,
+	nom         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	indication  TEXT NOT NULL DEFAULT '',
+	acte        TEXT NOT NULL DEFAULT '',
+	anesthesie  TEXT NOT NULL DEFAULT '',
+	deroulement TEXT NOT NULL DEFAULT '',
+	suites      TEXT NOT NULL DEFAULT '',
+	modifie_le  TEXT NOT NULL,
+	modifie_par TEXT NOT NULL
+);
+
+-- Les lignes de facture peuvent venir d'un séjour (frais
+-- d'hospitalisation). SQLite ne sait pas changer une contrainte CHECK :
+-- on recrée la table en gardant les mêmes identifiants.
+CREATE TABLE lignes_facture_nouvelle (
+	id            INTEGER PRIMARY KEY,
+	facture_id    INTEGER NOT NULL REFERENCES factures(id),
+	source        TEXT NOT NULL CHECK (source IN ('consultation', 'examen', 'ordonnance', 'vente', 'acte', 'sejour')),
+	source_id     INTEGER,
+	code          TEXT NOT NULL DEFAULT '',
+	libelle       TEXT NOT NULL,
+	quantite      INTEGER NOT NULL DEFAULT 1,
+	prix_unitaire INTEGER NOT NULL,
+	ordre         INTEGER NOT NULL
+);
+INSERT INTO lignes_facture_nouvelle (id, facture_id, source, source_id, code, libelle, quantite, prix_unitaire, ordre)
+	SELECT id, facture_id, source, source_id, code, libelle, quantite, prix_unitaire, ordre FROM lignes_facture;
+DROP TABLE lignes_facture;
+ALTER TABLE lignes_facture_nouvelle RENAME TO lignes_facture;
+CREATE INDEX lignes_facture_facture ON lignes_facture(facture_id);
+CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
 `
