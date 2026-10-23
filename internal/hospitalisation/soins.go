@@ -65,6 +65,7 @@ type NouvellePrescription struct {
 // Prescription est une ligne du traitement.
 type Prescription struct {
 	ID          int64    `json:"id"`
+	SejourID    int64    `json:"sejourId"`
 	Medicament  string   `json:"medicament"`
 	Dose        string   `json:"dose"`
 	Voie        string   `json:"voie"`
@@ -301,13 +302,12 @@ const colonnesPrescription = `id, sejour_id, medicament, dose, voie, horaires, d
 
 func scannerPrescription(s interface{ Scan(...any) error }) (*Prescription, int64, error) {
 	var p Prescription
-	var sejour int64
 	var horaires string
-	err := s.Scan(&p.ID, &sejour, &p.Medicament, &p.Dose, &p.Voie, &horaires, &p.Debut, &p.Fin, &p.Consignes,
+	err := s.Scan(&p.ID, &p.SejourID, &p.Medicament, &p.Dose, &p.Voie, &horaires, &p.Debut, &p.Fin, &p.Consignes,
 		&p.PrescritLe, &p.PrescritPar, &p.ArreteeLe, &p.ArreteePar)
 	p.Horaires = strings.Split(horaires, ",")
 	p.Prises = []Prise{}
-	return &p, sejour, err
+	return &p, p.SejourID, err
 }
 
 func prescription(db *sql.DB, id int64) (*Prescription, int64, error) {
