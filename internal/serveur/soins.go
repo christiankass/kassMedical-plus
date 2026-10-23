@@ -7,6 +7,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/hospitalisation"
+	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
 
@@ -67,7 +68,8 @@ func (s *Serveur) dossierSejour(w http.ResponseWriter, r *http.Request) {
 		!charger("comptesRendus", func() (any, error) { return hospitalisation.ComptesRendus(db, id) }) ||
 		!charger("modeles", func() (any, error) { return hospitalisation.Modeles(db) }) ||
 		!charger("medecins", func() (any, error) { return hospitalisation.Medecins(db) }) ||
-		!charger("frais", func() (any, error) { return hospitalisation.FraisSejour(db, id) }) {
+		!charger("frais", func() (any, error) { return hospitalisation.FraisSejour(db, id) }) ||
+		!charger("monnaie", func() (any, error) { c, err := parametres.LireCoordonnees(db); return c.Monnaie, err }) {
 		return
 	}
 	envoyer(w, rep)
@@ -231,4 +233,28 @@ func (s *Serveur) enregistrerModeleOperatoire(w http.ResponseWriter, r *http.Req
 	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID, Identifiant: se.utilisateur.Identifiant,
 		Action: audit.ModeleOperatoire, Cible: "modèle " + m.Nom, Details: m.Acte, AdresseIP: ip(r)})
 	envoyer(w, m)
+}
+
+// lireCompteRendu renvoie un compte rendu opératoire avec son séjour et
+// l'en-tête de la clinique, pour l'impression.
+func (s *Serveur) lireCompteRendu(w http.ResponseWriter, r *http.Request) {
+	id, ok := idChemin(w, r)
+	if !ok {
+		return
+	}
+	db := sessionDe(r).clinique.DB
+	c, err := hospitalisation.LireCompteRendu(db, id)
+	if !s.resultatHospitalisation(w, err) {
+		return
+	}
+	x, err := hospitalisation.LireSejour(db, c.SejourID)
+	if !s.resultatHospitalisation(w, err) {
+		return
+	}
+	coord, err := parametres.LireCoordonnees(db)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"compteRendu": c, "sejour": x, "clinique": coord})
 }

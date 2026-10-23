@@ -182,7 +182,7 @@
         <tbody>
           {#each t.termines as s (s.id)}
             <tr>
-              <td class="mono">{s.numero}</td>
+              <td class="mono"><a href="#/module/hospitalisation/{s.id}">{s.numero}</a></td>
               <td><a href="#/module/patients/{s.patient.id}"><strong>{s.patient.nomComplet}</strong></a><br /><span class="mono petit">{s.patient.numero}</span></td>
               <td>{s.lit}<br /><span class="petit">{s.service}</span></td>
               <td>{date(s.admisLe)}</td>
@@ -252,6 +252,7 @@
           <div><dt class="etiquette">Médecin responsable</dt><dd>{s.medecin}</dd></div>
           <div class="large"><dt class="etiquette">Motif</dt><dd>{s.motif}</dd></div>
         </dl>
+        <div><a class="bouton petit-bouton" href="#/module/hospitalisation/{s.id}">Ouvrir le dossier du séjour</a> <span class="petit">plan de prise, soins, compte rendu opératoire</span></div>
         {#if parcours && parcours.length > 1}
           <div class="pile" style="gap:0.3rem">
             <span class="etiquette">Parcours</span>

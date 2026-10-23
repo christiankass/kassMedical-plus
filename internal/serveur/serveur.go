@@ -185,6 +185,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/hospitalisation/traitement/{id}/prises", hos(s.noterPrise))
 	mux.HandleFunc("POST /api/hospitalisation/sejours/{id}/observations", hos(s.observer))
 	mux.HandleFunc("POST /api/hospitalisation/sejours/{id}/comptes-rendus", hos(s.enregistrerCompteRendu))
+	mux.HandleFunc("GET /api/hospitalisation/comptes-rendus/{id}", hos(s.lireCompteRendu))
 	mux.HandleFunc("PUT /api/hospitalisation/comptes-rendus/{id}", hos(s.enregistrerCompteRendu))
 	mux.HandleFunc("POST /api/hospitalisation/modeles-operatoires", hos(s.enregistrerModeleOperatoire))
 

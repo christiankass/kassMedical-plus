@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestSuiviDuSejourParLeServeur(t *testing.T) {
@@ -30,7 +31,10 @@ func TestSuiviDuSejourParLeServeur(t *testing.T) {
 	base := srv.URL + "/api/hospitalisation/sejours/" + sejour
 
 	// Le traitement : prescrit par le médecin seulement.
-	ligne := map[string]any{"medicament": "Ceftriaxone", "dose": "1 g", "voie": "Intraveineuse (IV)", "horaires": "0h, 12h", "jours": 5}
+	// Commencé hier : le premier jour, les prises d'avant la prescription
+	// ne sont pas dues, et l'heure de l'essai importe peu.
+	hier := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
+	ligne := map[string]any{"medicament": "Ceftriaxone", "dose": "1 g", "voie": "Intraveineuse (IV)", "horaires": "0h, 12h", "jours": 5, "debut": hier}
 	if st := envoyerJSON(t, inf, "POST", base+"/traitement", ligne, &rep); st != http.StatusForbidden {
 		t.Fatalf("prescription par l'infirmier : %d", st)
 	}
@@ -39,8 +43,11 @@ func TestSuiviDuSejourParLeServeur(t *testing.T) {
 	}
 	presc := fmt.Sprint(int64(rep["id"].(float64)))
 	jour := rep["debut"].(string)
+	if jour != hier {
+		t.Fatalf("début : %v", rep)
+	}
 	if st := envoyerJSON(t, inf, "POST", srv.URL+"/api/hospitalisation/traitement/"+presc+"/prises",
-		map[string]any{"jour": jour, "heure": "00:00", "statut": "administre"}, &rep); st != http.StatusOK {
+		map[string]any{"jour": jour, "heure": "12:00", "statut": "administre"}, &rep); st != http.StatusOK {
 		t.Fatalf("prise : %d %v", st, rep)
 	}
 
@@ -51,7 +58,7 @@ func TestSuiviDuSejourParLeServeur(t *testing.T) {
 	}
 
 	// Le compte rendu opératoire et un modèle.
-	cr := map[string]any{"dateOperation": jour, "chirurgienId": carte.MoiID, "indication": "Utérus cicatriciel",
+	cr := map[string]any{"dateOperation": time.Now().Format(time.DateOnly), "chirurgienId": carte.MoiID, "indication": "Utérus cicatriciel",
 		"acte": "Césarienne", "anesthesie": "Rachianesthésie", "deroulement": "Sans incident."}
 	if st := envoyerJSON(t, inf, "POST", base+"/comptes-rendus", cr, &rep); st != http.StatusForbidden {
 		t.Fatalf("compte rendu par l'infirmier : %d", st)
@@ -81,7 +88,7 @@ func TestSuiviDuSejourParLeServeur(t *testing.T) {
 		Frais         []map[string]any `json:"frais"`
 	}
 	envoyerJSON(t, inf, "GET", base+"/dossier?jour="+jour, nil, &dossier)
-	if len(dossier.Traitement) != 1 || dossier.Traitement[0].Prises[0].Statut != "administre" || len(dossier.Observations) != 1 ||
+	if len(dossier.Traitement) != 1 || dossier.Traitement[0].Prises[1].Statut != "administre" || len(dossier.Observations) != 1 ||
 		len(dossier.Constantes) != 1 || len(dossier.ComptesRendus) != 1 || len(dossier.Modeles) != 1 || len(dossier.Frais) != 1 {
 		t.Fatalf("dossier : %+v", dossier)
 	}

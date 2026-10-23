@@ -54,6 +54,12 @@ func TestPlanDePrise(t *testing.T) {
 	if p.Debut != "2026-10-20" || p.Fin == nil || *p.Fin != "2026-10-22" || len(p.Prises) != 3 {
 		t.Fatalf("prescription : %+v", p)
 	}
+	// Prescrit à 9 h : la prise de 6 h n'est pas due ce premier jour,
+	// celle de 8 h l'est encore (moins d'une heure avant).
+	if p6, err := Prescrire(k.db, s.ID, NouvellePrescription{Medicament: "Métronidazole", Dose: "500 mg", Horaires: "6h, 14h"}, "dr.tshibanda"); err != nil ||
+		len(p6.Prises) != 1 || p6.Prises[0].Heure != "14:00" {
+		t.Fatalf("premier jour : %v %+v", err, p6)
+	}
 	if !p.Prises[0].Passee || p.Prises[1].Passee {
 		t.Fatalf("à 9 h, la prise de 8 h est passée, pas celle de 14 h : %+v", p.Prises)
 	}
@@ -93,7 +99,7 @@ func TestPlanDePrise(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l) != 2 || l[0].Medicament != "Artésunate" || len(l[0].Prises) != 2 || len(l[1].Prises) != 0 {
+	if len(l) != 3 || l[1].Medicament != "Artésunate" || len(l[1].Prises) != 2 || len(l[0].Prises) != 2 || len(l[2].Prises) != 0 {
 		t.Fatalf("traitement du lendemain : %+v", l)
 	}
 
@@ -101,7 +107,7 @@ func TestPlanDePrise(t *testing.T) {
 	if _, err := Sortie(k.db, s.ID, "gueri", "", "dr.tshibanda"); err != nil {
 		t.Fatal(err)
 	}
-	_, err = NoterPrise(k.db, l[0].ID, "2026-10-20", "20:00", "administre", "", "inf.mwamba")
+	_, err = NoterPrise(k.db, l[1].ID, "2026-10-20", "20:00", "administre", "", "inf.mwamba")
 	saisie(t, err, "terminé")
 }
 

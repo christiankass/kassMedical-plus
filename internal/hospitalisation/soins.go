@@ -286,12 +286,18 @@ func prevue(p *Prescription, jour, heure string) bool {
 	if !ok {
 		return false
 	}
+	prise, err := time.ParseInLocation("2006-01-02 15:04", jour+" "+heure, time.Local)
+	if err != nil {
+		return false
+	}
+	// Le premier jour, les prises prévues plus d'une heure avant la
+	// prescription ne sont pas dues.
+	if prescrit, err := time.Parse(time.RFC3339, p.PrescritLe); err == nil && jour == p.Debut && jour == jourLocal(prescrit) &&
+		prise.Before(prescrit.Add(-time.Hour)) {
+		return false
+	}
 	if p.ArreteeLe != nil {
 		arret, err := time.Parse(time.RFC3339, *p.ArreteeLe)
-		if err != nil {
-			return false
-		}
-		prise, err := time.ParseInLocation("2006-01-02 15:04", jour+" "+heure, time.Local)
 		return err == nil && prise.Before(arret)
 	}
 	return true

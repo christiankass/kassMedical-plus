@@ -8,6 +8,7 @@
   import Accueil from './pages/Accueil.svelte';
   import Module from './pages/Module.svelte';
   import ImpressionOrdonnance from './pages/ImpressionOrdonnance.svelte';
+  import ImpressionCompteRendu from './pages/ImpressionCompteRendu.svelte';
   import ImpressionLabo from './pages/ImpressionLabo.svelte';
   import ImpressionCaisse from './pages/ImpressionCaisse.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
@@ -24,6 +25,7 @@
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
     if (morceaux[0] === 'admin') return { page: 'admin' };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'ordonnance') return { page: 'imprimer', id: morceaux[2] };
+    if (morceaux[0] === 'imprimer' && morceaux[1] === 'compte-rendu') return { page: 'imprimer-cr', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && ['resultats', 'etiquettes'].includes(morceaux[1]))
       return { page: 'imprimer-labo', mode: morceaux[1], id: morceaux[2], type: morceaux[3] };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'facture')
@@ -104,6 +106,8 @@
   <Connexion {message} onConnecte={connecte} />
 {:else if route.page === 'imprimer'}
   <ImpressionOrdonnance id={route.id} />
+{:else if route.page === 'imprimer-cr'}
+  <ImpressionCompteRendu id={route.id} />
 {:else if route.page === 'imprimer-labo'}
   <ImpressionLabo consultationId={route.id} type={route.type} mode={route.mode} />
 {:else if route.page === 'imprimer-caisse'}
