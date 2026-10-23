@@ -3,7 +3,7 @@
 
   // Recherche d'un patient avec liste de suggestions. `patient` vaut le
   // résumé choisi ({ id, numero, nomComplet, … }) ou null.
-  let { patient = $bindable(null), id = 'choix-patient', onErreur = () => false } = $props();
+  let { patient = $bindable(null), id = 'choix-patient', onErreur = () => false, chercher = api.patients.chercher } = $props();
 
   let q = $state('');
   let resultats = $state([]);
@@ -18,7 +18,7 @@
     }
     minuterie = setTimeout(async () => {
       try {
-        resultats = (await api.patients.chercher(q.trim())).slice(0, 8);
+        resultats = (await chercher(q.trim())).slice(0, 8);
         ouvert = true;
       } catch (e) {
         onErreur(e);
