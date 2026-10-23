@@ -11,6 +11,7 @@
   import ImpressionLabo from './pages/ImpressionLabo.svelte';
   import ImpressionCaisse from './pages/ImpressionCaisse.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
+  import Icone from './lib/Icone.svelte';
 
   let chargement = $state(true);
   let config = $state(null);
@@ -112,11 +113,11 @@
     <nav class="menu" aria-label="Menu principal">
       <Marque />
       <p class="clinique">{moi.clinique.nom}</p>
-      <a class="lien" href="#/" class:actif={route.page === 'accueil'}>Tableau de bord</a>
+      <a class="lien" href="#/" class:actif={route.page === 'accueil'}><Icone nom="accueil" />Tableau de bord</a>
       {#each menu as g (g.titre)}
         <span class="groupe">{g.titre}</span>
         {#each g.modules as m (m.id)}
-          <a class="lien" href="#/module/{m.id}" class:actif={route.page === 'module' && route.id === m.id}>{m.titre}</a>
+          <a class="lien" href="#/module/{m.id}" class:actif={route.page === 'module' && route.id === m.id}><Icone nom={m.id} />{m.titre}</a>
         {/each}
       {/each}
       {#if config?.version}<p class="version mono">Version n° {config.version}</p>{/if}
