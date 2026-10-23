@@ -215,7 +215,13 @@
 
   {#if aNettoyer.length > 0}
     <div class="bandeau-nettoyage" role="status">
-      <span><strong>{aNettoyer.length === 1 ? '1 lit à nettoyer' : `${aNettoyer.length} lits à nettoyer`}</strong> après une sortie ou un transfert. Remettez-le « libre » une fois prêt.</span>
+      <span>
+        {#if aNettoyer.length === 1}
+          <strong>1 lit à nettoyer</strong> après une sortie ou un transfert. Remettez-le « libre » une fois prêt.
+        {:else}
+          <strong>{aNettoyer.length} lits à nettoyer</strong> après une sortie ou un transfert. Remettez-les « libres » une fois prêts.
+        {/if}
+      </span>
       <span class="rangee">
         {#each aNettoyer as l (l.id)}
           <button class="secondaire petit-bouton" disabled={envoi} onclick={() => liberer(l)}>{l.nom} prêt</button>
@@ -251,7 +257,10 @@
             <span class="etiquette">Parcours</span>
             <ol class="parcours">
               {#each parcours as m, i (i)}
-                <li>{m.lit} <span class="petit">({m.service})</span> depuis le {dateHeure(m.debut)}{#if m.motif} · <em>{m.motif}</em>{/if}</li>
+                <li>
+                  {m.lit} <span class="petit">({m.service})</span>
+                  {m.fin ? `du ${dateHeure(m.debut)} au ${dateHeure(m.fin)}` : `depuis le ${dateHeure(m.debut)}`}{#if m.motif}{' · '}<em>{m.motif}</em>{/if}
+                </li>
               {/each}
             </ol>
           </div>
