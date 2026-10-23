@@ -99,6 +99,9 @@ func codeDe(nom, dosage string) string {
 		n = n[:6]
 	}
 	d := pasCode.ReplaceAllString(strings.ToUpper(parametres.Cle(dosage)), "")
+	if !strings.ContainsAny(d, "0123456789") {
+		d = "" // « taille M » n'apporte rien au code
+	}
 	d = strings.TrimSuffix(strings.TrimSuffix(d, "MG"), "ML")
 	if len(d) > 8 {
 		d = d[:8]

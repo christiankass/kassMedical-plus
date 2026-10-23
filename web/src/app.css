@@ -514,3 +514,5 @@ a.compteur { text-decoration: none; }
 .puce.remarque-erreur { background: var(--critique-pale); color: var(--critique); }
 .puce.remarque-doublon { background: var(--attention-pale); color: var(--attention); }
 .puce.remarque-avertissement { background: var(--info-pale); color: var(--info); }
+.import, .etape-import > .pile { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.choix-import .compteur { white-space: normal; }

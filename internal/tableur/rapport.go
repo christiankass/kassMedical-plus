@@ -64,5 +64,9 @@ func (r *Rapport) Montrer(ligne ...string) {
 
 // Commencer prépare le rapport d'une table.
 func (t *Table) Commencer(essai bool) *Rapport {
-	return &Rapport{Essai: essai, Colonnes: t.Reconnues, Ignorees: t.Ignorees, Remarques: []Remarque{}, Apercu: [][]string{}}
+	r := &Rapport{Essai: essai, Colonnes: t.Reconnues, Ignorees: t.Ignorees, Remarques: []Remarque{}, Apercu: [][]string{}}
+	if r.Ignorees == nil {
+		r.Ignorees = []string{}
+	}
+	return r
 }

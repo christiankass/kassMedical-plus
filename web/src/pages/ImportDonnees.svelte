@@ -13,12 +13,14 @@
       quoi: 'patients',
       aide: "Le registre des patients : un patient par ligne. Les patients déjà enregistrés sont reconnus et ne sont pas ajoutés deux fois. L'ancien numéro du dossier est gardé : on peut le taper dans la recherche.",
       unite: (n) => (n > 1 ? `${n} patients` : `${n} patient`),
+      lues: (n) => (n > 1 ? `${n} patients lus` : `${n} patient lu`),
     },
     stock: {
       titre: 'Stock de la pharmacie',
       quoi: 'stock',
       aide: 'Une ligne par lot : un même produit peut revenir sur plusieurs lignes, une par numéro de lot et date de péremption. Les prix sont en monnaie de la clinique. Les produits déjà au catalogue ne sont pas modifiés : seul leur stock est ajouté.',
       unite: (n) => (n > 1 ? `${n} lignes` : `${n} ligne`),
+      lues: (n) => (n > 1 ? `${n} lignes lues` : `${n} ligne lue`),
     },
   };
 
@@ -57,7 +59,10 @@
   async function analyser(e) {
     const f = e.currentTarget.files[0];
     if (!f) return;
-    recommencer();
+    rapport = null;
+    resultat = null;
+    erreur = '';
+    filtre = '';
     fichier = f;
     envoi = true;
     try {
@@ -170,16 +175,18 @@
       <div class="entete">
         <div class="pile" style="gap:0.2rem">
           <h3>Analyse de « {fichier.name} »</h3>
-          <p class="petit" style="margin:0">{s.unite(rapport.lignes)} lues. Colonnes utilisées : {rapport.colonnes.join(', ')}.
+          <p class="petit" style="margin:0">{s.lues(rapport.lignes)}. Colonnes utilisées : {rapport.colonnes.join(', ')}.
             {#if rapport.ignorees.length}Ignorées : {rapport.ignorees.join(', ')}.{/if}</p>
         </div>
       </div>
 
       <div class="compteurs">
         <div class="compteur resume-ok"><span class="chiffre">{rapport.importes}</span><span class="titre">à importer</span>
-          {#if rapport.avertissements}<span class="petit">dont {rapport.avertissements} à vérifier</span>{/if}</div>
+          {#if rapport.avertissements}<span class="petit">{rapport.avertissements} {rapport.avertissements > 1 ? 'remarques' : 'remarque'} à vérifier</span>{/if}</div>
+        {#if sorte === 'patients'}
         <button class="compteur resume-doublon" aria-pressed={filtre === 'doublon'} onclick={() => (filtre = filtre === 'doublon' ? '' : 'doublon')} disabled={!rapport.doublons}>
           <span class="chiffre">{rapport.doublons}</span><span class="titre">{sorte === 'patients' ? 'déjà enregistrés' : 'doublons'}</span></button>
+        {/if}
         <button class="compteur resume-erreur" aria-pressed={filtre === 'erreur'} onclick={() => (filtre = filtre === 'erreur' ? '' : 'erreur')} disabled={!rapport.erreurs}>
           <span class="chiffre">{rapport.erreurs}</span><span class="titre">écartées (erreur)</span></button>
       </div>
@@ -205,7 +212,7 @@
           <select aria-label="Filtrer les remarques" bind:value={filtre} style="width:auto">
             <option value="">Toutes ({rapport.erreurs + rapport.doublons + rapport.avertissements})</option>
             <option value="erreur">Écartées ({rapport.erreurs})</option>
-            <option value="doublon">Doublons ({rapport.doublons})</option>
+            {#if sorte === 'patients'}<option value="doublon">Doublons ({rapport.doublons})</option>{/if}
             <option value="avertissement">À vérifier ({rapport.avertissements})</option>
           </select>
         </div>
