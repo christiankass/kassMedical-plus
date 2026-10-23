@@ -9,6 +9,7 @@
   import Module from './pages/Module.svelte';
   import ImpressionOrdonnance from './pages/ImpressionOrdonnance.svelte';
   import ImpressionLabo from './pages/ImpressionLabo.svelte';
+  import ImpressionCaisse from './pages/ImpressionCaisse.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
 
   let chargement = $state(true);
@@ -24,6 +25,10 @@
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'ordonnance') return { page: 'imprimer', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && ['resultats', 'etiquettes'].includes(morceaux[1]))
       return { page: 'imprimer-labo', mode: morceaux[1], id: morceaux[2], type: morceaux[3] };
+    if (morceaux[0] === 'imprimer' && morceaux[1] === 'facture')
+      return { page: 'imprimer-caisse', quoi: 'facture', id: morceaux[2], format: morceaux[3], paiement: morceaux[4] ?? '' };
+    if (morceaux[0] === 'imprimer' && morceaux[1] === 'releve')
+      return { page: 'imprimer-caisse', quoi: 'releve', id: morceaux[2], mois: morceaux[3] };
     if (morceaux[0] === 'module' && morceaux[1]) return { page: 'module', id: morceaux[1], sous: morceaux[2] ?? '' };
     return { page: 'accueil' };
   }
@@ -100,6 +105,8 @@
   <ImpressionOrdonnance id={route.id} />
 {:else if route.page === 'imprimer-labo'}
   <ImpressionLabo consultationId={route.id} type={route.type} mode={route.mode} />
+{:else if route.page === 'imprimer-caisse'}
+  <ImpressionCaisse quoi={route.quoi} id={route.id} format={route.format} paiementId={route.paiement} mois={route.mois} />
 {:else}
   <div class="cadre">
     <nav class="menu" aria-label="Menu principal">

@@ -70,6 +70,13 @@ const (
 	ValidationResultats   = "validation_resultats"
 	ConsultationResultats = "consultation_resultats"
 	ModificationExamen    = "modification_examen"
+
+	// Étape 9
+	CreationFacture   = "creation_facture"
+	Encaissement      = "encaissement"
+	AnnulationFacture = "annulation_facture"
+	ClotureCaisse     = "cloture_caisse"
+	TauxChange        = "taux_change"
 )
 
 // Entree est une ligne du journal.

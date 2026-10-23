@@ -462,6 +462,9 @@ CREATE INDEX mouvements_stock_produit ON mouvements_stock(produit_id, le);
 
 	// 8 : laboratoire et imagerie (étape 8)
 	migrationLaboratoire + catalogueExamensDeDepart(),
+
+	// 9 : facturation et caisse (étape 9)
+	migrationCaisse,
 }
 
 const migrationLaboratoire = `
@@ -529,4 +532,124 @@ CREATE INDEX resultats_analyse ON resultats(analyse_id, ordre);
 -- Images d'un examen d'imagerie : ce sont des documents du dossier.
 ALTER TABLE documents ADD COLUMN analyse_id INTEGER REFERENCES analyses(id);
 CREATE INDEX documents_analyse ON documents(analyse_id);
+`
+
+const migrationCaisse = `
+-- Remise que le caissier peut accorder seul, en pourcentage de la
+-- facture ; au-delà, il faut le directeur. caisse_depuis : début de la
+-- caisse dans kassMedical+ ; ce qui a été fait avant a été payé ailleurs.
+ALTER TABLE clinique ADD COLUMN remise_max INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE clinique ADD COLUMN caisse_depuis TEXT NOT NULL DEFAULT '';
+UPDATE clinique SET caisse_depuis = strftime('%Y-%m-%dT%H:%M:%SZ', 'now');
+
+-- Actes que la caisse ajoute à la main (pansement, injection, suture…).
+CREATE TABLE actes (
+	id      INTEGER PRIMARY KEY,
+	code    TEXT NOT NULL DEFAULT '',
+	nom     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	prix    INTEGER NOT NULL DEFAULT 0 CHECK (prix >= 0),
+	actif   INTEGER NOT NULL DEFAULT 1,
+	cree_le TEXT NOT NULL
+);
+
+-- Facture d'un patient (ou d'un client de la pharmacie sans dossier).
+-- Une pro forma (devis) a son propre numéro et n'est jamais encaissée.
+-- Les montants sont en monnaie principale, sans décimales.
+CREATE TABLE factures (
+	id               INTEGER PRIMARY KEY,
+	numero           TEXT NOT NULL UNIQUE,         -- F26-0001 ; pro forma P26-0001
+	patient_id       INTEGER REFERENCES patients(id),
+	client           TEXT NOT NULL DEFAULT '',
+	organisme_id     INTEGER REFERENCES organismes(id),
+	matricule        TEXT NOT NULL DEFAULT '',
+	taux             INTEGER NOT NULL DEFAULT 0,   -- part de l'organisme, figée (%)
+	total            INTEGER NOT NULL,             -- somme des lignes
+	remise           INTEGER NOT NULL DEFAULT 0,
+	motif_remise     TEXT NOT NULL DEFAULT '',
+	part_organisme   INTEGER NOT NULL DEFAULT 0,
+	part_patient     INTEGER NOT NULL,
+	paye             INTEGER NOT NULL DEFAULT 0,   -- déjà payé par le patient
+	statut           TEXT NOT NULL
+		CHECK (statut IN ('pro_forma', 'a_payer', 'partielle', 'payee', 'annulee')),
+	echeance         TEXT NOT NULL DEFAULT '',     -- date prévue pour le reste
+	cree_le          TEXT NOT NULL,
+	cree_par         TEXT NOT NULL,
+	annulee_le       TEXT,
+	annulee_par      TEXT NOT NULL DEFAULT '',
+	motif_annulation TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX factures_patient ON factures(patient_id);
+CREATE INDEX factures_cree_le ON factures(cree_le);
+CREATE INDEX factures_statut ON factures(statut);
+CREATE INDEX factures_organisme ON factures(organisme_id, cree_le);
+
+-- Ligne de facture. source dit d'où elle vient : un passage
+-- (consultation), une demande d'examen, une ordonnance délivrée, une
+-- vente au comptoir, ou un acte ajouté à la main (sans source_id).
+CREATE TABLE lignes_facture (
+	id            INTEGER PRIMARY KEY,
+	facture_id    INTEGER NOT NULL REFERENCES factures(id),
+	source        TEXT NOT NULL CHECK (source IN ('consultation', 'examen', 'ordonnance', 'vente', 'acte')),
+	source_id     INTEGER,
+	code          TEXT NOT NULL DEFAULT '',
+	libelle       TEXT NOT NULL,
+	quantite      INTEGER NOT NULL DEFAULT 1,
+	prix_unitaire INTEGER NOT NULL,
+	ordre         INTEGER NOT NULL
+);
+CREATE INDEX lignes_facture_facture ON lignes_facture(facture_id);
+CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
+
+-- Clôture de caisse : un caissier compte son tiroir et arrête ses
+-- encaissements. Les montants en monnaie secondaire sont en centimes.
+CREATE TABLE clotures (
+	id                 INTEGER PRIMARY KEY,
+	caissier_id        INTEGER NOT NULL REFERENCES utilisateurs(id),
+	caissier           TEXT NOT NULL,
+	depuis             TEXT NOT NULL,              -- premier encaissement compté
+	le                 TEXT NOT NULL,
+	nombre             INTEGER NOT NULL,           -- encaissements
+	especes            INTEGER NOT NULL,           -- attendu en monnaie principale
+	devise             INTEGER NOT NULL DEFAULT 0, -- attendu en monnaie secondaire (centimes)
+	carte              INTEGER NOT NULL DEFAULT 0,
+	remboursements     INTEGER NOT NULL DEFAULT 0,
+	especes_comptees   INTEGER NOT NULL,
+	devise_comptee     INTEGER NOT NULL DEFAULT 0,
+	note               TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX clotures_caissier ON clotures(caissier_id, le);
+
+-- Encaissement (ou remboursement, montant négatif) sur une facture. Le
+-- reçu porte son numéro. recu : ce que le patient a donné, dans la
+-- monnaie choisie, en centimes ; rendu : la monnaie rendue (principale).
+CREATE TABLE paiements (
+	id          INTEGER PRIMARY KEY,
+	facture_id  INTEGER NOT NULL REFERENCES factures(id),
+	numero      TEXT NOT NULL UNIQUE,              -- R26-0001
+	montant     INTEGER NOT NULL,                  -- porté sur la facture
+	mode        TEXT NOT NULL CHECK (mode IN ('especes', 'carte')),
+	monnaie     TEXT NOT NULL,
+	recu        INTEGER NOT NULL,
+	taux        REAL NOT NULL DEFAULT 1,
+	rendu       INTEGER NOT NULL DEFAULT 0,
+	motif       TEXT NOT NULL DEFAULT '',          -- remboursement
+	le          TEXT NOT NULL,
+	caissier_id INTEGER NOT NULL REFERENCES utilisateurs(id),
+	par         TEXT NOT NULL,
+	cloture_id  INTEGER REFERENCES clotures(id)
+);
+CREATE INDEX paiements_facture ON paiements(facture_id);
+CREATE INDEX paiements_caissier ON paiements(caissier_id, cloture_id);
+CREATE INDEX paiements_le ON paiements(le);
+
+-- Taux de change du jour : 1 unité de monnaie secondaire (le dollar)
+-- vaut taux unités de monnaie principale (francs congolais).
+CREATE TABLE taux_change (
+	id       INTEGER PRIMARY KEY,
+	jour     TEXT NOT NULL UNIQUE,                 -- AAAA-MM-JJ
+	monnaie  TEXT NOT NULL,
+	taux     REAL NOT NULL CHECK (taux > 0),
+	saisi_le TEXT NOT NULL,
+	saisi_par TEXT NOT NULL
+);
 `

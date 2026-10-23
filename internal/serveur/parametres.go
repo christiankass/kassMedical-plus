@@ -63,6 +63,20 @@ func (s *Serveur) modifierCoordonnees(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Serveur) modifierRemiseMax(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		RemiseMax int `json:"remiseMax"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	if !s.resultat(w, parametres.DefinirRemiseMax(sessionDe(r).clinique.DB, req.RemiseMax)) {
+		return
+	}
+	s.tracer(r, "caisse", "remise maximale du caissier : "+itoa(int64(req.RemiseMax))+" %")
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Serveur) modifierLogo(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Image string `json:"image"` // base64 ; vide pour retirer le logo
@@ -129,6 +143,13 @@ func (s *Serveur) enregistrerListe(w http.ResponseWriter, r *http.Request) {
 		}
 		v.ID, nom = id, v.Nom
 		nouvelID, err = parametres.EnregistrerOrganisme(db, v)
+	case "actes":
+		var v parametres.Acte
+		if !lireJSON(w, r, &v) {
+			return
+		}
+		v.ID, nom = id, v.Nom
+		nouvelID, err = parametres.EnregistrerActe(db, v)
 	default:
 		erreur(w, http.StatusNotFound, "Adresse inconnue.")
 		return

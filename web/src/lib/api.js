@@ -151,6 +151,26 @@ export const api = {
     enregistrerExamen: (e) => (e.id ? appel('PUT', `/api/laboratoire/catalogue/${e.id}`, e) : appel('POST', '/api/laboratoire/catalogue', e)),
   },
 
+  // Facturation et caisse (étape 9)
+  caisse: {
+    tableau: () => appel('GET', '/api/caisse'),
+    taux: (taux) => appel('PUT', '/api/caisse/taux', { taux }),
+    patients: (q) => appel('GET', `/api/caisse/patients?q=${encodeURIComponent(q)}`),
+    patient: (id) => appel('GET', `/api/caisse/patients/${id}`),
+    vente: (id) => appel('GET', `/api/caisse/ventes/${id}`),
+    tarifs: (q) => appel('GET', `/api/caisse/tarifs?q=${encodeURIComponent(q)}`),
+    factures: (filtre = {}) => appel('GET', `/api/caisse/factures?${new URLSearchParams(filtre)}`),
+    facturer: (f) => appel('POST', '/api/caisse/factures', f),
+    facture: (id) => appel('GET', `/api/caisse/factures/${id}`),
+    encaisser: (id, p) => appel('POST', `/api/caisse/factures/${id}/paiements`, p),
+    annuler: (id, motif) => appel('POST', `/api/caisse/factures/${id}/annulation`, { motif }),
+    cloture: () => appel('GET', '/api/caisse/cloture'),
+    cloturer: (c) => appel('POST', '/api/caisse/cloture', c),
+    organismes: (mois) => appel('GET', `/api/caisse/releves?mois=${mois}`),
+    releve: (id, mois) => appel('GET', `/api/caisse/releves/${id}?mois=${mois}`),
+  },
+  remiseMax: (remiseMax) => appel('PUT', '/api/parametres/caisse', { remiseMax }),
+
   // Mise à jour du programme (directeur)
   miseAJour: (verifier) => appel('GET', '/api/mise-a-jour' + (verifier ? '?verifier=1' : '')),
   installerMiseAJour: () => appel('POST', '/api/mise-a-jour/installation', {}),
@@ -204,6 +224,9 @@ export function lireImage(fichier, tailleMax = 300 * 1024) {
 // Montants : séparateur de milliers à la française, sans décimales.
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 export const montant = (n, monnaie) => `${nombre.format(n)} ${monnaieCourte(monnaie)}`;
+// Montant en monnaie secondaire (le dollar) : deux décimales au plus.
+const nombreDevise = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+export const montantDevise = (n, monnaie) => `${nombreDevise.format(n)} ${monnaieCourte(monnaie)}`;
 export const monnaieCourte = (m) => ({ CDF: 'FC', XAF: 'FCFA', XOF: 'FCFA', USD: '$' })[m] ?? m ?? '';
 
 export const initiales = (nom) =>

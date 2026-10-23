@@ -40,14 +40,16 @@ type Coordonnees struct {
 	Adresse           string `json:"adresse"`
 	Telephone         string `json:"telephone"`
 	Logo              bool   `json:"logo"` // vrai si un logo a été envoyé
+	// RemiseMax est la remise (en %) que le caissier peut accorder seul.
+	RemiseMax int `json:"remiseMax"`
 }
 
 // LireCoordonnees renvoie les coordonnées de la clinique.
 func LireCoordonnees(db *sql.DB) (Coordonnees, error) {
 	var c Coordonnees
-	err := db.QueryRow(`SELECT code, nom, pays, monnaie, monnaie_secondaire, adresse, telephone, logo IS NOT NULL
-		FROM clinique LIMIT 1`).
-		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo)
+	err := db.QueryRow(`SELECT code, nom, pays, monnaie, monnaie_secondaire, adresse, telephone, logo IS NOT NULL,
+		remise_max FROM clinique LIMIT 1`).
+		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo, &c.RemiseMax)
 	if p, ok := pays.Trouver(c.Pays); ok {
 		c.NomPays = p.Nom
 	}
@@ -79,6 +81,15 @@ func ModifierCoordonnees(db *sql.DB, nom, adresse, telephone string) error {
 		return err
 	}
 	_, err = db.Exec(`UPDATE clinique SET nom = ?, adresse = ?, telephone = ?`, nom, adresse, telephone)
+	return err
+}
+
+// DefinirRemiseMax fixe la remise que le caissier peut accorder seul.
+func DefinirRemiseMax(db *sql.DB, pourcentage int) error {
+	if pourcentage < 0 || pourcentage > 100 {
+		return ErreurSaisie("La remise maximale doit être comprise entre 0 et 100 %.")
+	}
+	_, err := db.Exec(`UPDATE clinique SET remise_max = ?`, pourcentage)
 	return err
 }
 
@@ -153,6 +164,16 @@ type Organisme struct {
 	Actif             bool `json:"actif"`
 }
 
+// Acte est un acte que la caisse ajoute à la main sur une facture
+// (pansement, injection, suture…), avec son prix.
+type Acte struct {
+	ID    int64  `json:"id"`
+	Code  string `json:"code"`
+	Nom   string `json:"nom"`
+	Prix  int64  `json:"prix"`
+	Actif bool   `json:"actif"`
+}
+
 // TypesOrganisme sont les types d'organisme acceptés.
 var TypesOrganisme = []string{"entreprise", "mutuelle", "autre"}
 
@@ -166,13 +187,14 @@ type Tout struct {
 	Salles            []Salle            `json:"salles"`
 	TypesConsultation []TypeConsultation `json:"typesConsultation"`
 	Organismes        []Organisme        `json:"organismes"`
+	Actes             []Acte             `json:"actes"`
 	TypesOrganisme    []string           `json:"typesOrganisme"`
 }
 
 // Lire renvoie tout le paramétrage de la clinique.
 func Lire(db *sql.DB) (Tout, error) {
 	t := Tout{TypesOrganisme: TypesOrganisme,
-		Services: []Service{}, Salles: []Salle{}, TypesConsultation: []TypeConsultation{}, Organismes: []Organisme{}}
+		Services: []Service{}, Salles: []Salle{}, TypesConsultation: []TypeConsultation{}, Organismes: []Organisme{}, Actes: []Acte{}}
 	var err error
 	if t.Clinique, err = LireCoordonnees(db); err != nil {
 		return t, err
@@ -213,6 +235,16 @@ func Lire(db *sql.DB) (Tout, error) {
 			var o Organisme
 			err := r.Scan(&o.ID, &o.Nom, &o.Type, &o.Telephone, &o.Adresse, &o.TauxPriseEnCharge, &o.Actif)
 			t.Organismes = append(t.Organismes, o)
+			return err
+		})
+	if err != nil {
+		return t, err
+	}
+	err = lister(db, `SELECT id, code, nom, prix, actif FROM actes ORDER BY actif DESC, nom COLLATE NOCASE`,
+		func(r *sql.Rows) error {
+			var a Acte
+			err := r.Scan(&a.ID, &a.Code, &a.Nom, &a.Prix, &a.Actif)
+			t.Actes = append(t.Actes, a)
 			return err
 		})
 	return t, err
@@ -297,6 +329,26 @@ func EnregistrerOrganisme(db *sql.DB, o Organisme) (int64, error) {
 		`UPDATE organismes SET nom = ?, type = ?, telephone = ?, adresse = ?, taux_prise_en_charge = ?, actif = ?
 			WHERE id = ?`, valeurs,
 		"Un organisme porte déjà ce nom.")
+}
+
+// EnregistrerActe crée l'acte (ID 0) ou le modifie. Un changement de prix
+// ne touche pas les factures déjà faites.
+func EnregistrerActe(db *sql.DB, a Acte) (int64, error) {
+	nom, err := texte("Le nom de l'acte", a.Nom, 1, 100)
+	if err != nil {
+		return 0, err
+	}
+	code, err := texte("Le code", strings.ToUpper(a.Code), 0, 20)
+	if err != nil {
+		return 0, err
+	}
+	if a.Prix < 0 || a.Prix > PrixMax {
+		return 0, ErreurSaisie("Le prix doit être un nombre positif.")
+	}
+	return enregistrer(db, "actes", nom, a.ID,
+		`INSERT INTO actes (code, nom, prix, actif, cree_le) VALUES (?, ?, ?, ?, ?)`, []any{code, nom, a.Prix, a.Actif},
+		`UPDATE actes SET code = ?, nom = ?, prix = ?, actif = ? WHERE id = ?`, []any{code, nom, a.Prix, a.Actif},
+		"Un acte porte déjà ce nom.")
 }
 
 // ---------- Outils ----------

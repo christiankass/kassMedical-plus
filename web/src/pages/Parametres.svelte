@@ -25,6 +25,22 @@
   let erreurCoord = $state('');
   let versionLogo = $state(Date.now());
 
+  // Remise maximale du caissier
+  let remiseMax = $state(10);
+  let messageRemise = $state('');
+  let erreurRemise = $state('');
+
+  async function enregistrerRemise(ev) {
+    ev.preventDefault();
+    messageRemise = erreurRemise = '';
+    try {
+      await api.remiseMax(Number(remiseMax));
+      messageRemise = 'Remise maximale enregistrée.';
+    } catch (e) {
+      if (!gerer(e)) erreurRemise = e.message;
+    }
+  }
+
   // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
   let copie = $state(null);
 
@@ -38,6 +54,7 @@
       donnees = await api.parametres();
       const c = donnees.parametres.clinique;
       coord = { nom: c.nom, adresse: c.adresse, telephone: c.telephone };
+      remiseMax = c.remiseMax;
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
     }
@@ -222,10 +239,38 @@
       onModifie={charger}
       onErreur={gerer}
     />
+    <ListeParametres
+      titre="Actes"
+      aide="Pansement, injection, suture… La caisse les ajoute à la main sur une facture, par code ou par nom."
+      liste="actes"
+      elements={p.actes}
+      colonnes={[
+        { titre: 'Code', valeur: (e) => e.code || '—' },
+        { titre: 'Acte', valeur: (e) => e.nom },
+        { titre: 'Prix', valeur: (e) => montant(e.prix, monnaie), nombre: true },
+      ]}
+      champs={[
+        { cle: 'code', libelle: 'Code (facultatif)' },
+        { cle: 'nom', libelle: 'Nom', obligatoire: true },
+        { cle: 'prix', libelle: `Prix (${monnaieCourte(monnaie)})`, type: 'nombre' },
+      ]}
+      nouveau={() => ({ id: 0, code: '', nom: '', prix: 0, actif: true })}
+      libelleAjout="Ajouter un acte"
+      onModifie={charger}
+      onErreur={gerer}
+    />
+    <form class="carte pile" style="max-width:32rem" onsubmit={enregistrerRemise}>
+      <h2>Remise du caissier</h2>
+      <p class="petit">Le caissier peut accorder seul une remise jusqu'à ce pourcentage de la facture. Au-delà, c'est vous qui l'accordez depuis la caisse.</p>
+      {#if messageRemise}<p class="succes" role="status">{messageRemise}</p>{/if}
+      {#if erreurRemise}<p class="alerte" role="alert">{erreurRemise}</p>{/if}
+      <label class="champ">Remise maximale (%) <input id="p-remise" type="number" min="0" max="100" bind:value={remiseMax} required /></label>
+      <div><button type="submit">Enregistrer</button></div>
+    </form>
   {:else if onglet === 'conventions'}
     <ListeParametres
       titre="Organismes conventionnés"
-      aide="Entreprises et mutuelles qui paient tout ou partie des soins de leurs membres. Leur part sera facturée chaque mois (étape 9)."
+      aide="Entreprises et mutuelles qui paient tout ou partie des soins de leurs membres. La caisse sort chaque mois le relevé de ce qu'elles doivent."
       liste="organismes"
       elements={p.organismes}
       colonnes={[
