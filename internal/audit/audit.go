@@ -77,6 +77,10 @@ const (
 	AnnulationFacture = "annulation_facture"
 	ClotureCaisse     = "cloture_caisse"
 	TauxChange        = "taux_change"
+
+	// Étape 10
+	ImportPatients = "import_patients"
+	ImportStock    = "import_stock"
 )
 
 // Entree est une ligne du journal.

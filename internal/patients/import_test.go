@@ -93,3 +93,11 @@ func compter(t *testing.T, db *sql.DB) int {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestExemplesDuModele(t *testing.T) {
+	for _, e := range ExemplesImport {
+		if len(e) != len(ChampsImport)-1 {
+			t.Fatalf("exemple de %d colonnes pour %d titres", len(e), len(ChampsImport)-1)
+		}
+	}
+}

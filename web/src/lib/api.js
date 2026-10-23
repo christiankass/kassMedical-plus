@@ -171,6 +171,11 @@ export const api = {
   },
   remiseMax: (remiseMax) => appel('PUT', '/api/parametres/caisse', { remiseMax }),
 
+  // Import des données existantes (directeur)
+  champsImport: () => appel('GET', '/api/parametres/import'),
+  importer: (quoi, fichier, essai) =>
+    envoyerFichier(`/api/parametres/import/${quoi}?${new URLSearchParams({ nom: fichier.name, essai: essai ? '1' : '0' })}`, fichier),
+
   // Mise à jour du programme (directeur)
   miseAJour: (verifier) => appel('GET', '/api/mise-a-jour' + (verifier ? '?verifier=1' : '')),
   installerMiseAJour: () => appel('POST', '/api/mise-a-jour/installation', {}),

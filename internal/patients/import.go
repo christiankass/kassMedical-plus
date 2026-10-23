@@ -39,11 +39,12 @@ var ChampsImport = []tableur.Champ{
 	{Cle: "matricule", Titre: "Matricule", Autres: []string{"N° matricule", "Matricule agent", "Numéro adhérent", "N° adhérent"}, Exemple: "BF-2201"},
 }
 
-// ExemplesImport remplissent le fichier modèle (patients fictifs).
+// ExemplesImport remplissent le fichier modèle (patients fictifs), dans
+// l'ordre de ChampsImport sans la colonne « Nom complet ».
 var ExemplesImport = [][]string{
-	{"PS-0412", "MBUYI", "KALONJI", "Grâce", "", "F", "15/03/1990", "Kinshasa", "Congolaise", "+243 810 000 001", "", "", "",
+	{"PS-0412", "MBUYI", "KALONJI", "Grâce", "F", "15/03/1990", "Kinshasa", "Congolaise", "+243 810 000 001", "", "", "",
 		"Enseignante", "Mariée", "Kinshasa", "Lemba", "12, av. de la Paix", "MBUYI Jean (époux)", "+243 990 000 002", "", "", ""},
-	{"PS-0413", "KABEYA", "", "Paul", "", "M", "02/11/1978", "", "", "0820000003", "", "", "",
+	{"PS-0413", "KABEYA", "", "Paul", "M", "02/11/1978", "", "", "0820000003", "", "", "",
 		"Comptable", "", "Kinshasa", "Gombe", "", "", "", "", "Brasserie du Fleuve", "BF-2201"},
 }
 

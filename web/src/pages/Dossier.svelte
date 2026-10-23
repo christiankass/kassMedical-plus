@@ -104,7 +104,7 @@
   // ---------- Identité ----------
   let edition = $state(null);
   function modifierIdentite() {
-    const { id: _i, numero: _n, actif: _a, creeLe: _c, creePar: _p, ...identite } = p;
+    const { id: _i, numero: _n, ancienNumero: _an, actif: _a, creeLe: _c, creePar: _p, ...identite } = p;
     edition = identite;
   }
   async function enregistrerIdentite(ev) {
@@ -226,6 +226,7 @@
       </div>
       <p class="infos-patient">
         <span class="mono">{p.numero}</span>
+        {#if p.ancienNumero}<span>Ancien n° <span class="mono">{p.ancienNumero}</span></span>{/if}
         <span>{p.sexe === 'F' ? 'Femme' : 'Homme'}, {age(d.age)}</span>
         {#if p.dateNaissance}<span>Né{p.sexe === 'F' ? 'e' : ''} le {date(p.dateNaissance)}</span>{/if}
         {#if p.telephone1}<span class="mono">{p.telephone1}</span>{/if}
