@@ -192,6 +192,9 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/hospitalisation/comptes-rendus/{id}", hos(s.enregistrerCompteRendu))
 	mux.HandleFunc("POST /api/hospitalisation/modeles-operatoires", hos(s.enregistrerModeleOperatoire))
 
+	// Tableau de bord du directeur (étape 15)
+	mux.HandleFunc("GET /api/statistiques", s.authentifie(s.autorise("statistiques", s.tableauDeBord)))
+
 	// Espace patient (étape 14), sur le serveur de la clinique et en ligne
 	mux.HandleFunc("POST /api/patient/connexion", s.connexionPatient)
 	mux.HandleFunc("POST /api/patient/deconnexion", s.patientConnecte(s.deconnexionPatient))
