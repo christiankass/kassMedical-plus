@@ -21,11 +21,14 @@ import (
 )
 
 // exclues sont les tables qui ne partent jamais : les sessions (jetons
-// de connexion, propres à chaque serveur) et la synchronisation elle-même.
+// de connexion et essais des patients, propres à chaque serveur) et la
+// synchronisation elle-même.
 var exclues = map[string]bool{
-	"sessions":        true,
-	"synchro_journal": true,
-	"synchro_etat":    true,
+	"sessions":            true,
+	"sessions_patients":   true,
+	"connexions_patients": true,
+	"synchro_journal":     true,
+	"synchro_etat":        true,
 }
 
 // Synchronisee dit si la table est recopiée sur le serveur en ligne.

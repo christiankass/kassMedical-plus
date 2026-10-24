@@ -95,6 +95,12 @@ const (
 	ObservationSoins      = "observation_soins"
 	CompteRenduOperatoire = "compte_rendu_operatoire"
 	ModeleOperatoire      = "modele_operatoire"
+
+	// Étape 14
+	AccesPatient          = "acces_patient"
+	RetraitAccesPatient   = "retrait_acces_patient"
+	ConnexionPatient      = "connexion_patient"
+	EchecConnexionPatient = "echec_connexion_patient"
 )
 
 // Entree est une ligne du journal.

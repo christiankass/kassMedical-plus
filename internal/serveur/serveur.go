@@ -95,6 +95,9 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/patients/{id}/documents", pat(s.ajouterDocument))
 	mux.HandleFunc("GET /api/patients/{id}/documents/{did}", pat(s.lireDocument))
 	mux.HandleFunc("PUT /api/patients/{id}/documents/{did}", pat(s.activerDocument))
+	mux.HandleFunc("GET /api/patients/{id}/acces", pat(s.accesPatient))
+	mux.HandleFunc("POST /api/patients/{id}/acces", pat(s.donnerCodePatient))
+	mux.HandleFunc("DELETE /api/patients/{id}/acces", pat(s.retirerAccesPatient))
 
 	// Rendez-vous et file d'attente
 	rdv := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("rendez-vous", h)) }
@@ -188,6 +191,14 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/hospitalisation/comptes-rendus/{id}", hos(s.lireCompteRendu))
 	mux.HandleFunc("PUT /api/hospitalisation/comptes-rendus/{id}", hos(s.enregistrerCompteRendu))
 	mux.HandleFunc("POST /api/hospitalisation/modeles-operatoires", hos(s.enregistrerModeleOperatoire))
+
+	// Espace patient (étape 14), sur le serveur de la clinique et en ligne
+	mux.HandleFunc("POST /api/patient/connexion", s.connexionPatient)
+	mux.HandleFunc("POST /api/patient/deconnexion", s.patientConnecte(s.deconnexionPatient))
+	mux.HandleFunc("GET /api/patient/moi", s.patientConnecte(s.moiPatient))
+	mux.HandleFunc("GET /api/patient/dossier", s.patientConnecte(s.dossierPatient))
+	mux.HandleFunc("GET /api/patient/factures/{id}", s.patientConnecte(s.facturePatient))
+	mux.HandleFunc("GET /api/patient/images/{id}/{did}", s.patientConnecte(s.imagePatient))
 
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))

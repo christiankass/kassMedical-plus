@@ -127,6 +127,35 @@ func LireOrdonnance(db *sql.DB, id int64) (*Ordonnance, error) {
 	return o, completerOrdonnance(db, o)
 }
 
+// OrdonnancesPatient renvoie les ordonnances émises pour un patient (pas
+// celles que le médecin rédige encore), la plus récente d'abord.
+func OrdonnancesPatient(db *sql.DB, patientID int64) ([]Ordonnance, error) {
+	rows, err := db.Query(`SELECT `+colonnesOrdonnance+` WHERE o.patient_id = ? AND o.statut <> 'redaction'
+		ORDER BY coalesce(o.emise_le, o.cree_le) DESC, o.id DESC`, patientID)
+	if err != nil {
+		return nil, err
+	}
+	var res []Ordonnance
+	for rows.Next() {
+		o, err := scannerOrdonnance(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		res = append(res, *o)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range res {
+		if err := completerOrdonnance(db, &res[i]); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
 // OrdonnanceDeConsultation renvoie l'ordonnance de la consultation, ou
 // nil s'il n'y en a pas.
 func OrdonnanceDeConsultation(db *sql.DB, consultationID int64) (*Ordonnance, error) {
