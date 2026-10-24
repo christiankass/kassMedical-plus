@@ -29,13 +29,13 @@
       <a href="#/module/statistiques">Voir toutes les statistiques</a>
     </div>
     <div class="compteurs">
-      <a class="compteur" href="#/module/statistiques"><span class="titre">Consultations</span><span class="chiffre">{chiffres.aujourdhui.consultations}</span></a>
-      <a class="compteur" href="#/module/statistiques"><span class="titre">Patients reçus</span><span class="chiffre">{chiffres.aujourdhui.patients}</span></a>
-      <a class="compteur" href="#/module/statistiques"><span class="titre">Encaissé</span><span class="chiffre montant-stat">{montant(chiffres.aujourdhui.encaisse, chiffres.monnaie)}</span></a>
-      <a class="compteur" href="#/module/statistiques"><span class="titre">Lits occupés</span><span class="chiffre">{chiffres.lits.occupes} <small>/ {chiffres.lits.actifs}</small></span></a>
-      <a class="compteur" href="#/module/statistiques">
+      <a class="compteur vif vif-consultations" href="#/module/statistiques"><span class="titre">Consultations</span><span class="chiffre">{chiffres.aujourdhui.consultations}</span></a>
+      <a class="compteur vif vif-patients" href="#/module/statistiques"><span class="titre">Patients reçus</span><span class="chiffre">{chiffres.aujourdhui.patients}</span></a>
+      <a class="compteur vif vif-encaisse" href="#/module/statistiques"><span class="titre">Encaissé</span><span class="chiffre montant-stat">{montant(chiffres.aujourdhui.encaisse, chiffres.monnaie)}</span></a>
+      <a class="compteur vif vif-lits" href="#/module/statistiques"><span class="titre">Lits occupés</span><span class="chiffre">{chiffres.lits.occupes} <small>/ {chiffres.lits.actifs}</small></span></a>
+      <a class="compteur vif vif-stock" href="#/module/statistiques">
         <span class="titre">Médicaments à commander</span>
-        <span class="chiffre" class:texte-critique={chiffres.stock.ruptures.length}>{chiffres.stock.ruptures.length}</span>
+        <span class="chiffre">{chiffres.stock.ruptures.length}</span>
       </a>
     </div>
   </section>
@@ -45,7 +45,7 @@
 
 <div class="grille">
   {#each moi.modules as m (m.id)}
-    <a class="carte tuile" href="#/module/{m.id}">
+    <a class="carte tuile vif vif-{m.id}" href="#/module/{m.id}">
       <span class="pastille"><Icone nom={m.id} taille={26} /></span>
       <h3>{m.titre}</h3>
       <p>{m.description}</p>

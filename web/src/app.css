@@ -785,3 +785,37 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .classement li { grid-template-columns: minmax(0, 1fr) auto; }
   .classement .jauge { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ---------- Cartes de couleur vive (choix de christian, 24/10/2026) ----------
+   Chaque carte de chiffres et chaque tuile de module a sa propre couleur.
+   La couleur suit ce que la carte montre : « Consultations » a la même
+   couleur partout. Texte blanc ; les longues pages restent claires. */
+:root {
+  --vif-patients: linear-gradient(135deg, #1a5fb0 0%, #2d7fc6 100%);
+  --vif-rendez-vous: linear-gradient(135deg, #5b3aa8 0%, #7a56c8 100%);
+  --vif-consultations: linear-gradient(135deg, #0b7684 0%, #119aa8 100%);
+  --vif-laboratoire: linear-gradient(135deg, #2f3fa8 0%, #4a5dc8 100%);
+  --vif-hospitalisation: linear-gradient(135deg, #b35400 0%, #d46e0c 100%);
+  --vif-pharmacie: linear-gradient(135deg, #1b7438 0%, #2e9750 100%);
+  --vif-caisse: linear-gradient(135deg, #0f6e5c 0%, #17927a 100%);
+  --vif-statistiques: linear-gradient(135deg, #a3275e 0%, #c7447e 100%);
+  --vif-parametres: linear-gradient(135deg, #3b5268 0%, #587390 100%);
+  --vif-journal: linear-gradient(135deg, #8a5a00 0%, #ab7410 100%);
+  --vif-stock: linear-gradient(135deg, #b42318 0%, #d33f2c 100%);
+}
+.vif { border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(19, 41, 75, 0.14); }
+.vif .titre, .vif .chiffre, .vif .chiffre small, .vif .petit, .vif h3, .vif p { color: #fff; }
+.vif .petit, .vif p, .vif .chiffre small { opacity: 0.9; }
+.compteur.vif:hover, .tuile.vif:hover { border-color: transparent; filter: brightness(1.07); }
+.tuile.vif .pastille { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.vif.vif-patients { background: var(--vif-patients); }
+.vif.vif-rendez-vous { background: var(--vif-rendez-vous); }
+.vif.vif-consultations { background: var(--vif-consultations); }
+.vif.vif-laboratoire { background: var(--vif-laboratoire); }
+.vif.vif-hospitalisation, .vif.vif-lits { background: var(--vif-hospitalisation); }
+.vif.vif-pharmacie { background: var(--vif-pharmacie); }
+.vif.vif-caisse, .vif.vif-encaisse { background: var(--vif-caisse); }
+.vif.vif-statistiques { background: var(--vif-statistiques); }
+.vif.vif-parametres { background: var(--vif-parametres); }
+.vif.vif-journal { background: var(--vif-journal); }
+.vif.vif-stock { background: var(--vif-stock); }
