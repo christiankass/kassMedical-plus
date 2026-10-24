@@ -50,18 +50,18 @@ func TestSynchronisationEnLigne(t *testing.T) {
 	}
 	var ab map[string]string
 	if st := envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements",
-		map[string]string{"code": "sainte-grace", "nom": "Clinique Sainte-Grâce"}, &ab); st != http.StatusCreated {
+		map[string]string{"code": "sg2026", "nom": "Clinique Sainte-Grâce"}, &ab); st != http.StatusCreated {
 		t.Fatalf("abonnement : %d", st)
 	}
 
 	// Une fausse clé est refusée.
 	var etat synchro.Etat
-	envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison",
-		map[string]string{"adresse": srvEnLigne.URL, "cle": "sainte-grace.fauxfauxfauxfauxfauxfaux"}, &etat)
+	envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison",
+		map[string]string{"adresse": srvEnLigne.URL, "cle": "sg2026.fauxfauxfauxfauxfauxfaux"}, &etat)
 	if etat.DerniereErreur == "" {
 		t.Fatalf("fausse clé acceptée : %+v", etat)
 	}
-	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison",
+	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison",
 		map[string]string{"adresse": srvEnLigne.URL, "cle": ab["cle"]}, &etat); st != http.StatusOK {
 		t.Fatalf("liaison : %d", st)
 	}
@@ -71,7 +71,7 @@ func TestSynchronisationEnLigne(t *testing.T) {
 
 	// Le directeur travaille ; les données arrivent en ligne.
 	directeur := nouveauClient()
-	if r := connecter(t, directeur, srvLocal.URL, "sainte-grace", "directeur", "direction2026"); r.StatusCode != http.StatusOK {
+	if r := connecter(t, directeur, srvLocal.URL, "sg2026", "directeur", "direction2026"); r.StatusCode != http.StatusOK {
 		t.Fatalf("connexion du directeur : %d", r.StatusCode)
 	}
 	var etatDir synchro.Etat
@@ -88,22 +88,22 @@ func TestSynchronisationEnLigne(t *testing.T) {
 
 	// Personne ne travaille sur la copie en ligne.
 	if st := envoyerJSON(t, nouveauClient(), "POST", srvEnLigne.URL+"/api/connexion", map[string]string{
-		"clinique": "sainte-grace", "identifiant": "directeur", "motDePasse": "direction2026"}, nil); st != http.StatusForbidden {
+		"clinique": "sg2026", "identifiant": "directeur", "motDePasse": "direction2026"}, nil); st != http.StatusForbidden {
 		t.Fatalf("connexion sur la copie en ligne : %d", st)
 	}
 
 	// Suspension : appliquée au prochain envoi.
-	if st := envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sainte-grace/suspension",
+	if st := envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sg2026/suspension",
 		map[string]any{"suspendue": true}, nil); st != http.StatusBadRequest {
 		t.Fatalf("suspension sans motif : %d", st)
 	}
-	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sainte-grace/suspension",
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sg2026/suspension",
 		map[string]any{"suspendue": true, "motif": "abonnement impayé"}, nil)
 	local.Synchroniser(context.Background())
 	if s := statut(t, directeur, srvLocal.URL+"/api/moi"); s != http.StatusForbidden {
 		t.Fatalf("clinique suspendue : %d", s)
 	}
-	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sainte-grace/suspension",
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sg2026/suspension",
 		map[string]any{"suspendue": false}, nil)
 	local.Synchroniser(context.Background())
 	if s := statut(t, directeur, srvLocal.URL+"/api/moi"); s != http.StatusOK {
@@ -111,8 +111,8 @@ func TestSynchronisationEnLigne(t *testing.T) {
 	}
 
 	// Nouvelle clé : l'ancienne ne marche plus.
-	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sainte-grace/cle", nil, nil)
-	envoyerJSON(t, adminLocal, "POST", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison/envoi", nil, &etat)
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sg2026/cle", nil, nil)
+	envoyerJSON(t, adminLocal, "POST", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison/envoi", nil, &etat)
 	if etat.DerniereErreur == "" {
 		t.Fatalf("ancienne clé acceptée : %+v", etat)
 	}

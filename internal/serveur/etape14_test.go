@@ -135,18 +135,18 @@ func TestEspacePatientEnLigne(t *testing.T) {
 	creerCliniqueTest(t, srvLocal, adminLocal)
 	var ab map[string]string
 	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements",
-		map[string]string{"code": "sainte-grace", "nom": "Clinique Sainte-Grâce"}, &ab)
-	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison",
+		map[string]string{"code": "sg2026", "nom": "Clinique Sainte-Grâce"}, &ab)
+	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison",
 		map[string]string{"adresse": srvEnLigne.URL, "cle": ab["cle"]}, nil); st != http.StatusOK {
 		t.Fatalf("liaison : %d", st)
 	}
 
 	dir := nouveauClient()
-	connecter(t, dir, srvLocal.URL, "sainte-grace", "directeur", "direction2026")
+	connecter(t, dir, srvLocal.URL, "sg2026", "directeur", "direction2026")
 	envoyerJSON(t, dir, "POST", srvLocal.URL+"/api/parametres/personnel", map[string]any{
 		"identifiant": "accueil1", "nomComplet": "A. Mukendi", "role": "accueil", "motDePasse": "accueil2026"}, nil)
 	acc := nouveauClient()
-	if r := connecter(t, acc, srvLocal.URL, "sainte-grace", "accueil1", "accueil2026"); r.StatusCode != http.StatusOK {
+	if r := connecter(t, acc, srvLocal.URL, "sg2026", "accueil1", "accueil2026"); r.StatusCode != http.StatusOK {
 		t.Fatalf("connexion de l'accueil : %d", r.StatusCode)
 	}
 	id := creerJosephine(t, acc, srvLocal.URL)
@@ -163,12 +163,12 @@ func TestEspacePatientEnLigne(t *testing.T) {
 	}
 
 	// Avant l'envoi, le serveur en ligne ne connaît pas l'accès.
-	if st := connecterPatient(t, nouveauClient(), srvEnLigne.URL, "sainte-grace", fiche.Patient.Numero, fiche.Code); st != http.StatusUnauthorized {
+	if st := connecterPatient(t, nouveauClient(), srvEnLigne.URL, "sg2026", fiche.Patient.Numero, fiche.Code); st != http.StatusUnauthorized {
 		t.Fatalf("avant l'envoi : %d", st)
 	}
 	local.Synchroniser(context.Background())
 	pat := nouveauClient()
-	if st := connecterPatient(t, pat, srvEnLigne.URL, "sainte-grace", fiche.Patient.Numero, fiche.Code); st != http.StatusOK {
+	if st := connecterPatient(t, pat, srvEnLigne.URL, "sg2026", fiche.Patient.Numero, fiche.Code); st != http.StatusOK {
 		t.Fatalf("connexion en ligne : %d", st)
 	}
 	var moi struct {
@@ -193,7 +193,7 @@ func TestEspacePatientEnLigne(t *testing.T) {
 	}
 
 	// Clinique suspendue : l'espace ferme aussi.
-	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sainte-grace/suspension",
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements/sg2026/suspension",
 		map[string]any{"suspendue": true, "motif": "abonnement impayé"}, nil)
 	if s := statut(t, pat, srvEnLigne.URL+"/api/patient/dossier"); s != http.StatusForbidden {
 		t.Fatalf("espace d'une clinique suspendue : %d", s)

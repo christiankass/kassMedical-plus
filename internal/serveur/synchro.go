@@ -323,7 +323,7 @@ func (s *Serveur) creerAbonnement(w http.ResponseWriter, r *http.Request) {
 	req.Code = strings.ToLower(strings.TrimSpace(req.Code))
 	req.Nom = strings.TrimSpace(req.Nom)
 	if !clinique.CodeValide(req.Code) {
-		erreur(w, http.StatusBadRequest, "Le code doit être celui de la clinique sur son serveur : lettres minuscules sans accent, chiffres et tirets (par exemple sainte-grace).")
+		erreur(w, http.StatusBadRequest, "Le code doit être celui de la clinique sur son serveur : lettres et chiffres sans accent (par exemple BB2026).")
 		return
 	}
 	if req.Nom == "" {

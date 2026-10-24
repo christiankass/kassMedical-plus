@@ -56,7 +56,7 @@ func TestLiaisonAvecCertificatMaison(t *testing.T) {
 
 	var ab map[string]string
 	if st := envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements",
-		map[string]string{"code": "sainte-grace", "nom": "Clinique Sainte-Grâce"}, &ab); st != http.StatusCreated {
+		map[string]string{"code": "sg2026", "nom": "Clinique Sainte-Grâce"}, &ab); st != http.StatusCreated {
 		t.Fatalf("abonnement : %d", st)
 	}
 	if !strings.HasSuffix(ab["cle"], "."+empreinte) {
@@ -64,7 +64,7 @@ func TestLiaisonAvecCertificatMaison(t *testing.T) {
 	}
 	lier := func(adresse, cle string) synchro.Etat {
 		var etat synchro.Etat
-		envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison",
+		envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison",
 			map[string]string{"adresse": adresse, "cle": cle}, &etat)
 		return etat
 	}
@@ -82,7 +82,7 @@ func TestLiaisonAvecCertificatMaison(t *testing.T) {
 		t.Fatalf("liaison en HTTPS : %+v", e)
 	}
 	// Une clé avec empreinte exige une adresse en https://.
-	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sainte-grace/liaison",
+	if st := envoyerJSON(t, adminLocal, "PUT", srvLocal.URL+"/api/admin/cliniques/sg2026/liaison",
 		map[string]string{"adresse": strings.Replace(srvEnLigne.URL, "https", "http", 1), "cle": ab["cle"]}, nil); st != http.StatusBadRequest {
 		t.Fatalf("http avec empreinte : %d", st)
 	}
