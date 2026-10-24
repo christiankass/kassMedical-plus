@@ -47,9 +47,14 @@
   // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
   let copie = $state(null);
 
+  // Le cadre se met à jour tout seul, sans recharger la page.
+  const lireCopie = () => api.synchro().then((e) => (copie = e)).catch(() => {});
+
   onMount(() => {
     charger();
-    api.synchro().then((e) => (copie = e)).catch(() => {});
+    lireCopie();
+    const minuteur = setInterval(lireCopie, 10_000);
+    return () => clearInterval(minuteur);
   });
 
   async function charger() {
