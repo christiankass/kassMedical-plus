@@ -75,10 +75,10 @@
     <section class="pile stat-section" aria-labelledby="titre-jour">
       <h2 id="titre-jour">Aujourd'hui</h2>
       <div class="compteurs">
-        <div class="compteur"><span class="titre">Consultations</span><span class="chiffre">{t.aujourdhui.consultations}</span></div>
-        <div class="compteur"><span class="titre">Patients reçus à l'accueil</span><span class="chiffre">{t.aujourdhui.patients}</span></div>
-        <div class="compteur"><span class="titre">Encaissé</span><span class="chiffre montant-stat">{argent(t.aujourdhui.encaisse)}</span></div>
-        <div class="compteur">
+        <div class="compteur vif vif-consultations"><span class="titre">Consultations</span><span class="chiffre">{t.aujourdhui.consultations}</span></div>
+        <div class="compteur vif vif-patients"><span class="titre">Patients reçus à l'accueil</span><span class="chiffre">{t.aujourdhui.patients}</span></div>
+        <div class="compteur vif vif-encaisse"><span class="titre">Encaissé</span><span class="chiffre montant-stat">{argent(t.aujourdhui.encaisse)}</span></div>
+        <div class="compteur vif vif-lits">
           <span class="titre">Lits occupés</span>
           <span class="chiffre">{t.lits.occupes} <small>/ {t.lits.actifs}</small></span>
           <span class="petit">{t.lits.actifs ? `${t.lits.taux} % d'occupation` : 'Aucun lit paramétré'}</span>
@@ -90,19 +90,19 @@
   <section class="pile stat-section" aria-labelledby="titre-activite">
     <h2 id="titre-activite">Activité du mois</h2>
     <div class="compteurs">
-      <div class="compteur">
+      <div class="compteur vif vif-consultations">
         <span class="titre">Consultations</span><span class="chiffre">{nombre.format(t.consultations.total)}</span>
         <span class="petit">{ecart(t.consultations.total, t.consultations.moisPrecedent)}</span>
       </div>
-      <div class="compteur">
+      <div class="compteur vif vif-patients">
         <span class="titre">Patients reçus</span><span class="chiffre">{nombre.format(t.patients.passages)}</span>
         <span class="petit">dont {nombre.format(t.patients.nouveaux)} nouvelle{t.patients.nouveaux > 1 ? 's' : ''} fiche{t.patients.nouveaux > 1 ? 's' : ''}</span>
       </div>
-      <div class="compteur">
+      <div class="compteur vif vif-encaisse">
         <span class="titre">Encaissé</span><span class="chiffre montant-stat">{argent(t.recettes.encaisse)}</span>
         <span class="petit">{ecart(t.recettes.encaisse, t.recettes.moisPrecedent, argent)}</span>
       </div>
-      <div class="compteur">
+      <div class="compteur vif vif-lits">
         <span class="titre">Occupation des lits</span><span class="chiffre">{t.lits.tauxMois} %</span>
         <span class="petit">en moyenne sur le mois</span>
       </div>
