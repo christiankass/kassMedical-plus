@@ -74,6 +74,6 @@
           Mot de passe : <code>demo2026</code></p>
       </div>
     {/if}
-    <p class="lien-bas"><a href="#/admin">Espace administrateur kassMedical+</a></p>
+    <p class="lien-bas"><a href="#/patient">Vous êtes patient ? Votre espace patient</a> · <a href="#/admin">Espace administrateur kassMedical+</a></p>
   </form>
 </div>

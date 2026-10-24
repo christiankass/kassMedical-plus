@@ -83,6 +83,19 @@ export const api = {
     ajouterDocument: (id, fichier, description) =>
       envoyerFichier(`/api/patients/${id}/documents?${new URLSearchParams({ nom: fichier.name, description })}`, fichier),
     examens: (id) => appel('GET', `/api/patients/${id}/examens`),
+    // Accès du patient à son espace
+    acces: (id) => appel('GET', `/api/patients/${id}/acces`),
+    donnerCode: (id) => appel('POST', `/api/patients/${id}/acces`, {}),
+    retirerAcces: (id) => appel('DELETE', `/api/patients/${id}/acces`),
+  },
+
+  // Espace patient (le patient connecté)
+  espacePatient: {
+    connexion: (clinique, numero, code) => appel('POST', '/api/patient/connexion', { clinique, numero, code }),
+    deconnexion: () => appel('POST', '/api/patient/deconnexion', {}),
+    moi: () => appel('GET', '/api/patient/moi'),
+    dossier: () => appel('GET', '/api/patient/dossier'),
+    facture: (id) => appel('GET', `/api/patient/factures/${id}`),
   },
 
   // Rendez-vous et file d'attente

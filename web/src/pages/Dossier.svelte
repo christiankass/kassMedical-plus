@@ -75,6 +75,7 @@
             : []),
           { id: 'identite', titre: 'Identité' },
           { id: 'prise-en-charge', titre: 'Prise en charge' },
+          { id: 'espace', titre: 'Espace patient' },
         ]
       : [],
   );
@@ -88,6 +89,35 @@
         (e) => !gerer(e) && (erreurAction = e.message),
       );
   });
+
+  // ---------- Espace patient ----------
+  // Le code d'accès n'apparaît que sur la fiche imprimée : c'est la page
+  // d'impression qui le demande au serveur. On relit l'état au retour.
+  let espace = $state(null);
+  let confirmerCode = $state(false);
+  let confirmerRetrait = $state(false);
+  function chargerEspace() {
+    api.patients.acces(id).then(
+      (e) => (espace = e),
+      (e) => !gerer(e) && (erreurAction = e.message),
+    );
+  }
+  $effect(() => {
+    if (onglet !== 'espace') return;
+    chargerEspace();
+    window.addEventListener('focus', chargerEspace);
+    return () => window.removeEventListener('focus', chargerEspace);
+  });
+  function imprimerFiche() {
+    confirmerCode = false;
+    window.open(`#/imprimer/acces-patient/${id}`, '_blank');
+  }
+  async function retirerAcces() {
+    if (await agir(() => api.patients.retirerAcces(id), "Accès retiré : le patient ne peut plus ouvrir son espace.")) {
+      confirmerRetrait = false;
+      chargerEspace();
+    }
+  }
 
   // ---------- Consultations ----------
   // Seuls les médecins ouvrent une consultation ; l'infirmier voit la liste.
@@ -579,6 +609,57 @@
         {/if}
       </section>
     {/if}
+  {/if}
+
+  <!-- ===== Espace patient ===== -->
+  {#if onglet === 'espace'}
+    <section class="carte pile">
+      <div class="entete">
+        <h2>Espace patient</h2>
+        {#if espace?.acces?.actif}<span class="puce actif">Accès ouvert</span>{:else if espace}<span class="puce inactif">Pas d'accès</span>{/if}
+      </div>
+      <p>
+        Sur son téléphone, le patient voit ses rendez-vous, ses résultats validés, ses ordonnances et ses factures.
+        Il ne peut rien modifier. Pour entrer, il lui faut son numéro de dossier et un code d'accès, imprimés sur une fiche à lui remettre.
+      </p>
+      {#if espace}
+        {#if espace.acces?.actif}
+          <p>Code donné le {dateHeure(espace.acces.creeLe)} par {espace.acces.creePar}.</p>
+          {#if confirmerCode}
+            <div class="rangee">
+              <span>L'ancien code ne marchera plus. Continuer ?</span>
+              <button class="petit-bouton" onclick={imprimerFiche}>Oui, nouveau code</button>
+              <button class="discret petit-bouton" onclick={() => (confirmerCode = false)}>Non</button>
+            </div>
+          {:else if confirmerRetrait}
+            <div class="rangee">
+              <span>Le patient ne pourra plus ouvrir son espace. Retirer l'accès ?</span>
+              <button class="danger petit-bouton" disabled={envoi} onclick={retirerAcces}>Oui, retirer</button>
+              <button class="discret petit-bouton" onclick={() => (confirmerRetrait = false)}>Non</button>
+            </div>
+          {:else}
+            <div class="rangee">
+              <button class="secondaire petit-bouton" onclick={() => (confirmerCode = true)}>Code perdu : imprimer un nouveau code</button>
+              <button class="discret petit-bouton" onclick={() => (confirmerRetrait = true)}>Retirer l'accès…</button>
+            </div>
+          {/if}
+        {:else}
+          {#if espace.acces}<p class="petit">Accès retiré le {dateHeure(espace.acces.retireLe)} par {espace.acces.retirePar}.</p>{/if}
+          <div>
+            <button disabled={!p.actif} onclick={imprimerFiche}>{espace.acces ? "Rouvrir l'accès et imprimer la fiche" : "Créer l'accès et imprimer la fiche"}</button>
+          </div>
+          {#if !p.actif}<p class="petit">Ce dossier est désactivé : réactivez-le d'abord (onglet Identité).</p>{/if}
+        {/if}
+        <div class="adresses-espace">
+          <div><span class="etiquette">Dans la clinique (Wi-Fi)</span><span class="mono">{espace.adresseLocale || location.origin}/#/patient</span></div>
+          {#if espace.adresseEnLigne}
+            <div><span class="etiquette">Sur internet</span><span class="mono">{espace.adresseEnLigne}/#/patient/{espace.codeClinique}</span></div>
+          {:else}
+            <p class="petit">La clinique n'est pas encore reliée au serveur en ligne : l'espace marche seulement dans la clinique.</p>
+          {/if}
+        </div>
+      {/if}
+    </section>
   {/if}
 
   <!-- ===== Prise en charge ===== -->

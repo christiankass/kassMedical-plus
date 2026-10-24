@@ -635,3 +635,19 @@ func ResultatsPatient(db *sql.DB, patientID int64) ([]ResultatPatient, error) {
 	sort.SliceStable(res, func(i, j int) bool { return *res[i].ValideLe > *res[j].ValideLe })
 	return res, nil
 }
+
+// ImageDuPatient renvoie une image d'un examen d'imagerie validé du
+// patient : celui-ci ne voit rien d'autre (espace patient).
+func ImageDuPatient(db *sql.DB, patientID, analyseID, imageID int64) (*patients.Document, []byte, error) {
+	proprietaire, _, _, etat, err := analyseImagerie(db, analyseID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if proprietaire != patientID || etat != "valide" {
+		return nil, nil, ErrIntrouvable
+	}
+	if err := imageDe(db, analyseID, imageID); err != nil {
+		return nil, nil, err
+	}
+	return patients.ContenuDocument(db, patientID, imageID)
+}

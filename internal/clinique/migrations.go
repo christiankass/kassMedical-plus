@@ -479,6 +479,8 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 
 	// 12 : soins et suivi du séjour (étape 13)
 	migrationSoins,
+	// 13 : espace patient (étape 14)
+	migrationEspacePatient,
 }
 
 const migrationLaboratoire = `
@@ -836,4 +838,33 @@ DROP TABLE lignes_facture;
 ALTER TABLE lignes_facture_nouvelle RENAME TO lignes_facture;
 CREATE INDEX lignes_facture_facture ON lignes_facture(facture_id);
 CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
+`
+
+const migrationEspacePatient = `
+-- Accès d'un patient à son espace : un code donné par la clinique (seule
+-- son empreinte est gardée). Un nouveau code remplace l'ancien.
+CREATE TABLE acces_patients (
+	patient_id INTEGER PRIMARY KEY REFERENCES patients(id),
+	code_hash  TEXT NOT NULL,
+	actif      INTEGER NOT NULL DEFAULT 1,
+	cree_le    TEXT NOT NULL,
+	cree_par   TEXT NOT NULL,
+	retire_le  TEXT,
+	retire_par TEXT NOT NULL DEFAULT ''
+);
+
+-- Sessions et essais de connexion des patients. Propres à chaque serveur
+-- (celui de la clinique ou le serveur en ligne) : jamais synchronisés.
+CREATE TABLE sessions_patients (
+	jeton_hash        TEXT PRIMARY KEY,
+	patient_id        INTEGER NOT NULL,
+	cree_le           TEXT NOT NULL,
+	derniere_activite TEXT NOT NULL
+);
+CREATE TABLE connexions_patients (
+	patient_id         INTEGER PRIMARY KEY,
+	echecs             INTEGER NOT NULL DEFAULT 0,
+	bloque_jusqua      TEXT,
+	derniere_connexion TEXT
+);
 `

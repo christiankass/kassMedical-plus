@@ -153,6 +153,15 @@ func ProchainsRendezVous(db *sql.DB, patientID int64) ([]RendezVous, error) {
 		patientID, maintenant().Format(formatJour))
 }
 
+// RendezVousPasses renvoie les derniers rendez-vous passés d'un patient
+// (ou annulés), le plus récent d'abord.
+func RendezVousPasses(db *sql.DB, patientID int64, n int) ([]RendezVous, error) {
+	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, `+
+		colonnesCommunes+` FROM rendez_vous x `+jointures+`
+		WHERE x.patient_id = ? AND (x.statut <> 'prevu' OR x.debut < ?) ORDER BY x.debut DESC LIMIT ?`,
+		patientID, maintenant().Format(formatJour), n)
+}
+
 func listerRendezVous(db *sql.DB, q string, args ...any) ([]RendezVous, error) {
 	rows, err := db.Query(q, args...)
 	if err != nil {
