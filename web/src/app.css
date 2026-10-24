@@ -54,6 +54,8 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fond); }
+/* La page ne « rebondit » pas au-delà du haut ou du bas quand on la fait défiler. */
+html, body { overscroll-behavior: none; }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
 h1 { font-family: var(--f-titre); font-weight: 700; font-size: 1.75rem; line-height: 1.2; color: var(--encre); }
 h2 { font-family: var(--f-titre); font-weight: 500; font-size: 1.25rem; line-height: 1.3; }
