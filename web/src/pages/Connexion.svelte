@@ -11,14 +11,35 @@
   let motDePasse = $state('');
   let erreur = $state('');
   let envoi = $state(false);
+  let champMotDePasse = $state();
+
+  // Le code de la clinique et l'identifiant sont retenus sur cette machine :
+  // seul le mot de passe est redemandé.
+  const CLE = 'km-derniere-connexion';
+  function lireSouvenir() {
+    try {
+      return JSON.parse(localStorage.getItem(CLE)) ?? {};
+    } catch {
+      return {};
+    }
+  }
+  function retenir() {
+    try {
+      localStorage.setItem(CLE, JSON.stringify({ clinique, identifiant }));
+    } catch {}
+  }
 
   onMount(async () => {
+    const souvenir = lireSouvenir();
+    clinique = souvenir.clinique ?? '';
+    identifiant = souvenir.identifiant ?? '';
     try {
       config = await api.config();
       if (config.clinique) clinique = config.clinique.code;
     } catch (e) {
       erreur = e.message;
     }
+    if (identifiant) champMotDePasse?.focus();
   });
 
   async function envoyer(ev) {
@@ -26,7 +47,9 @@
     erreur = '';
     envoi = true;
     try {
-      onConnecte(await api.connexion(clinique, identifiant, motDePasse));
+      const moi = await api.connexion(clinique, identifiant, motDePasse);
+      retenir();
+      onConnecte(moi);
     } catch (e) {
       erreur = e.message;
       motDePasse = '';
@@ -63,7 +86,7 @@
     </label>
     <label class="champ">
       Mot de passe
-      <input id="mot-de-passe" type="password" bind:value={motDePasse} autocomplete="current-password" required />
+      <input id="mot-de-passe" bind:this={champMotDePasse} type="password" bind:value={motDePasse} autocomplete="current-password" required />
     </label>
     <button type="submit" disabled={envoi}>{envoi ? 'Connexion…' : 'Se connecter'}</button>
 
