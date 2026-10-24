@@ -46,7 +46,7 @@
 <div class="grille">
   {#each moi.modules as m (m.id)}
     <a class="carte tuile vif vif-{m.id}" href="#/module/{m.id}">
-      <span class="pastille"><Icone nom={m.id} taille={26} /></span>
+      <span class="pastille"><Icone nom={m.id} taille={32} /></span>
       <h3>{m.titre}</h3>
       <p>{m.description}</p>
     </a>

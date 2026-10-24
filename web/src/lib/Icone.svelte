@@ -1,21 +1,21 @@
 <script>
-  // Icônes Phosphor (duotone), une par module. Les fichiers SVG sont
+  // Icônes Phosphor (trait épais, sans fond), une par module. Les fichiers SVG sont
   // intégrés au programme : elles s'affichent aussi sans internet.
-  import maison from '@phosphor-icons/core/duotone/house-duotone.svg?raw';
-  import patients from '@phosphor-icons/core/duotone/users-duotone.svg?raw';
-  import agenda from '@phosphor-icons/core/duotone/calendar-dots-duotone.svg?raw';
-  import stethoscope from '@phosphor-icons/core/duotone/stethoscope-duotone.svg?raw';
-  import flacon from '@phosphor-icons/core/duotone/flask-duotone.svg?raw';
-  import lit from '@phosphor-icons/core/duotone/bed-duotone.svg?raw';
-  import pilule from '@phosphor-icons/core/duotone/pill-duotone.svg?raw';
-  import caisse from '@phosphor-icons/core/duotone/cash-register-duotone.svg?raw';
-  import courbe from '@phosphor-icons/core/duotone/chart-line-duotone.svg?raw';
-  import reglages from '@phosphor-icons/core/duotone/gear-six-duotone.svg?raw';
-  import liste from '@phosphor-icons/core/duotone/list-checks-duotone.svg?raw';
-  import batiments from '@phosphor-icons/core/duotone/buildings-duotone.svg?raw';
-  import nuage from '@phosphor-icons/core/duotone/cloud-arrow-up-duotone.svg?raw';
-  import fleches from '@phosphor-icons/core/duotone/arrows-clockwise-duotone.svg?raw';
-  import pouls from '@phosphor-icons/core/duotone/heartbeat-duotone.svg?raw';
+  import maison from '@phosphor-icons/core/bold/house-bold.svg?raw';
+  import patients from '@phosphor-icons/core/bold/users-bold.svg?raw';
+  import agenda from '@phosphor-icons/core/bold/calendar-dots-bold.svg?raw';
+  import stethoscope from '@phosphor-icons/core/bold/stethoscope-bold.svg?raw';
+  import flacon from '@phosphor-icons/core/bold/flask-bold.svg?raw';
+  import lit from '@phosphor-icons/core/bold/bed-bold.svg?raw';
+  import pilule from '@phosphor-icons/core/bold/pill-bold.svg?raw';
+  import caisse from '@phosphor-icons/core/bold/cash-register-bold.svg?raw';
+  import courbe from '@phosphor-icons/core/bold/chart-line-bold.svg?raw';
+  import reglages from '@phosphor-icons/core/bold/gear-six-bold.svg?raw';
+  import liste from '@phosphor-icons/core/bold/list-checks-bold.svg?raw';
+  import batiments from '@phosphor-icons/core/bold/buildings-bold.svg?raw';
+  import nuage from '@phosphor-icons/core/bold/cloud-arrow-up-bold.svg?raw';
+  import fleches from '@phosphor-icons/core/bold/arrows-clockwise-bold.svg?raw';
+  import pouls from '@phosphor-icons/core/bold/heartbeat-bold.svg?raw';
 
   const icones = {
     accueil: maison,

@@ -8,8 +8,9 @@
   --surface: #f5f8fa;
   --surface-2: #e8eff3;
   --trait: #cbd8e0;
-  /* Cartes en bleu glacé clair (photo choisie par christian le 23/10/2026). */
-  --carte: linear-gradient(160deg, #eef7fb 0%, #e0eff5 100%);
+  /* Cartes en bleu glacé clair (photo choisie par christian le 23/10/2026),
+     d'une seule couleur, sans dégradé (choix de christian le 24/10/2026). */
+  --carte: #e6f2f7;
   --trait-carte: #c3dce6;
   --encre: #13294b;
   --encre-2: #55697f;
@@ -201,7 +202,8 @@ main { padding: 1.5rem 2rem 2.5rem; display: grid; gap: 1.25rem; align-content: 
 .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
 .tuile { text-decoration: none; color: inherit; display: grid; gap: 0.35rem; align-content: start; transition: transform 0.15s ease-out, box-shadow 0.15s ease-out, border-color 0.15s ease-out; }
 .tuile:hover { border-color: var(--turquoise-vif); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(19, 41, 75, 0.1); }
-.tuile .pastille { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #cdebf1; color: var(--turquoise); margin-bottom: 0.4rem; }
+/* L'icône est posée directement sur la carte, sans fond derrière. */
+.tuile .pastille { display: flex; color: var(--turquoise); margin-bottom: 0.4rem; }
 .tuile h3 { color: var(--encre); }
 
 /* Bandeau d'accueil du tableau de bord */
@@ -791,23 +793,24 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
    La couleur suit ce que la carte montre : « Consultations » a la même
    couleur partout. Texte blanc ; les longues pages restent claires. */
 :root {
-  --vif-patients: linear-gradient(135deg, #1a5fb0 0%, #2d7fc6 100%);
-  --vif-rendez-vous: linear-gradient(135deg, #5b3aa8 0%, #7a56c8 100%);
-  --vif-consultations: linear-gradient(135deg, #0b7684 0%, #119aa8 100%);
-  --vif-laboratoire: linear-gradient(135deg, #2f3fa8 0%, #4a5dc8 100%);
-  --vif-hospitalisation: linear-gradient(135deg, #b35400 0%, #d46e0c 100%);
-  --vif-pharmacie: linear-gradient(135deg, #1b7438 0%, #2e9750 100%);
-  --vif-caisse: linear-gradient(135deg, #0f6e5c 0%, #17927a 100%);
-  --vif-statistiques: linear-gradient(135deg, #a3275e 0%, #c7447e 100%);
-  --vif-parametres: linear-gradient(135deg, #3b5268 0%, #587390 100%);
-  --vif-journal: linear-gradient(135deg, #8a5a00 0%, #ab7410 100%);
-  --vif-stock: linear-gradient(135deg, #b42318 0%, #d33f2c 100%);
+  --vif-patients: #1a5fb4;
+  --vif-rendez-vous: #6339b8;
+  --vif-consultations: #077a88;
+  --vif-laboratoire: #2f40b0;
+  --vif-hospitalisation: #c05500;
+  --vif-pharmacie: #1b7d3e;
+  --vif-caisse: #0b7560;
+  --vif-statistiques: #b8296a;
+  --vif-parametres: #3f5a75;
+  --vif-journal: #946000;
+  --vif-stock: #c62a1f;
 }
-.vif { border-color: transparent; color: #fff; box-shadow: 0 6px 16px rgba(19, 41, 75, 0.14); }
+/* Couleurs pleines et nettes (24/10/2026) : pas de dégradé ni d'ombre floue. */
+.vif { border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(19, 41, 75, 0.2); }
 .vif .titre, .vif .chiffre, .vif .chiffre small, .vif .petit, .vif h3, .vif p { color: #fff; }
-.vif .petit, .vif p, .vif .chiffre small { opacity: 0.9; }
+.vif .petit, .vif p, .vif .chiffre small { opacity: 0.95; }
 .compteur.vif:hover, .tuile.vif:hover { border-color: transparent; filter: brightness(1.07); }
-.tuile.vif .pastille { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.tuile.vif .pastille { color: #fff; }
 .vif.vif-patients { background: var(--vif-patients); }
 .vif.vif-rendez-vous { background: var(--vif-rendez-vous); }
 .vif.vif-consultations { background: var(--vif-consultations); }
