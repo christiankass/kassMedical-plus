@@ -135,7 +135,7 @@ func desinstallerEnLigne() {
 
 // restaurerService arrête le service, remet la sauvegarde, puis le
 // relance.
-func restaurerService(nom, donnees, sauvegarde string) {
+func restaurerService(nom, donnees, sauvegarde, cle string) {
 	if sauvegarde != "liste" {
 		fmt.Print("Arrêt de kassMedical+… ")
 		if err := arreterService(nom); err != nil {
@@ -145,7 +145,7 @@ func restaurerService(nom, donnees, sauvegarde string) {
 		}
 		fmt.Println("ok")
 	}
-	err := restaurerSauvegarde(donnees, sauvegarde, os.Stdout)
+	err := restaurerSauvegarde(donnees, sauvegarde, cle, os.Stdout)
 	if sauvegarde != "liste" {
 		fmt.Print("Redémarrage de kassMedical+… ")
 		if e := demarrerService(nom); e != nil {

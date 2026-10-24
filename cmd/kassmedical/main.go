@@ -28,6 +28,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/certificat"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
+	"github.com/christiankass/kassmedical-plus/internal/coffre"
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/sauvegarde"
@@ -52,6 +53,8 @@ type options struct {
 	motDePasse   bool
 	fenetre      bool
 	restaurer    string
+	cle          string // clé des sauvegardes donnée pour -restaurer
+	voirCle      bool
 	portDonne    bool // -port est dans la ligne de commande
 	nombre       int  // nombre d'options données
 }
@@ -76,6 +79,8 @@ func main() {
 	flag.BoolVar(&o.motDePasse, "mot-de-passe-admin", false, "choisir un nouveau mot de passe administrateur kassMedical+ (accès perdu)")
 	flag.BoolVar(&o.fenetre, "fenetre", false, "ouvrir kassMedical+ dans sa propre fenêtre (raccourci du bureau)")
 	flag.StringVar(&o.restaurer, "restaurer", "", "revenir à une sauvegarde quotidienne (date AAAA-MM-JJ, ou « liste » pour les voir)")
+	flag.StringVar(&o.cle, "cle", "", "avec -restaurer : clé de secours des sauvegardes (sauvegardes venues d'un autre ordinateur)")
+	flag.BoolVar(&o.voirCle, "cle-sauvegardes", false, "afficher la clé de secours des sauvegardes, à recopier et garder en lieu sûr")
 	flag.Parse()
 	o.nombre = flag.NFlag()
 	flag.Visit(func(f *flag.Flag) { o.portDonne = o.portDonne || f.Name == "port" })
@@ -93,6 +98,16 @@ func main() {
 		}
 		return
 	}
+	if o.voirCle {
+		if o.donnees == "" {
+			exe, _ := os.Executable()
+			o.donnees = filepath.Join(filepath.Dir(exe), "donnees")
+		}
+		if err := montrerCle(o.donnees, os.Stdout); err != nil {
+			arreter(err)
+		}
+		return
+	}
 	if o.restaurer != "" {
 		if o.donnees == "" {
 			exe, _ := os.Executable()
@@ -101,7 +116,7 @@ func main() {
 		if o.restaurer != "liste" {
 			fmt.Println("kassMedical+ doit être arrêté (sa fenêtre fermée) : les bases ne doivent pas être ouvertes.")
 		}
-		if err := restaurerSauvegarde(o.donnees, o.restaurer, os.Stdout); err != nil {
+		if err := restaurerSauvegarde(o.donnees, o.restaurer, o.cle, os.Stdout); err != nil {
 			arreter(err)
 		}
 		return
@@ -109,29 +124,69 @@ func main() {
 	executer(o, nil)
 }
 
-// restaurerSauvegarde remet les bases d'une sauvegarde quotidienne. Le
-// serveur doit être arrêté. Avec « liste », elle montre seulement les
-// sauvegardes.
-func restaurerSauvegarde(donnees, nom string, sortie io.Writer) error {
+// montrerCle affiche la clé de secours des sauvegardes (créée si besoin).
+func montrerCle(donnees string, sortie io.Writer) error {
+	cle, err := coffre.Charger(donnees)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(sortie, "Clé de secours des sauvegardes kassMedical+ :")
+	fmt.Fprintln(sortie, "")
+	fmt.Fprintln(sortie, "    "+cle.Texte())
+	fmt.Fprintln(sortie, "")
+	fmt.Fprintln(sortie, "Les sauvegardes sont chiffrées avec cette clé. Sans elle, personne ne peut les")
+	fmt.Fprintln(sortie, "relire, pas même vous si cet ordinateur est perdu. Recopiez-la sur papier et")
+	fmt.Fprintln(sortie, "gardez-la en lieu sûr, loin de cet ordinateur et du disque des sauvegardes.")
+	return nil
+}
+
+// restaurerSauvegarde remet les bases d'une sauvegarde quotidienne (ou
+// d'une copie avant-…). Le serveur doit être arrêté. Avec « liste », elle
+// montre seulement les sauvegardes. cleTexte est la clé de secours, pour
+// des sauvegardes venues d'un autre ordinateur ; vide, c'est la clé de
+// cet ordinateur.
+func restaurerSauvegarde(donnees, nom, cleTexte string, sortie io.Writer) error {
 	liste := sauvegarde.Liste(donnees)
 	montrer := func() {
 		if len(liste) == 0 {
 			fmt.Fprintln(sortie, "Aucune sauvegarde quotidienne dans "+sauvegarde.Dossier(donnees)+".")
-			return
+		} else {
+			fmt.Fprintln(sortie, "Sauvegardes disponibles (la plus récente d'abord) :")
+			for _, n := range liste {
+				fmt.Fprintln(sortie, "  "+strings.TrimPrefix(n, "jour-"))
+			}
 		}
-		fmt.Fprintln(sortie, "Sauvegardes disponibles (la plus récente d'abord) :")
-		for _, n := range liste {
-			fmt.Fprintln(sortie, "  "+strings.TrimPrefix(n, "jour-"))
+		if autres := sauvegarde.Autres(donnees); len(autres) > 0 {
+			fmt.Fprintln(sortie, "Autres copies :")
+			for _, n := range autres {
+				fmt.Fprintln(sortie, "  "+n)
+			}
 		}
 	}
 	if nom == "liste" {
 		montrer()
 		return nil
 	}
-	cote, err := sauvegarde.Restaurer(donnees, nom)
+	var cle coffre.Cle
+	var err error
+	if cleTexte != "" {
+		cle, err = coffre.LireTexte(cleTexte)
+	} else {
+		cle, err = coffre.Charger(donnees)
+	}
+	if err != nil {
+		return err
+	}
+	cote, err := sauvegarde.Restaurer(donnees, nom, cle)
 	if errors.Is(err, sauvegarde.ErrInconnue) {
 		montrer()
 		return fmt.Errorf("pas de sauvegarde « %s »", nom)
+	}
+	if errors.Is(err, coffre.ErrMauvaiseCle) {
+		fmt.Fprintln(sortie, "Cette sauvegarde a été chiffrée avec une autre clé, par exemple celle d'un autre")
+		fmt.Fprintln(sortie, "ordinateur. Rien n'a été changé. Relancez avec la clé de secours notée sur papier :")
+		fmt.Fprintln(sortie, `  kassmedical.exe -restaurer `+strings.TrimPrefix(nom, "jour-")+` -cle "XXXX-XXXX-…"`)
+		return err
 	}
 	if err != nil {
 		return err
