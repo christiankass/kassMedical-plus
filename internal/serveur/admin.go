@@ -277,8 +277,8 @@ func (s *Serveur) creerClinique(w http.ResponseWriter, r *http.Request) {
 	req.Directeur.Identifiant = strings.TrimSpace(req.Directeur.Identifiant)
 
 	// Tout est vérifié avant de créer le fichier de la clinique.
-	if !clinique.CodeValide(req.Code) {
-		erreur(w, http.StatusBadRequest, "Le code de la clinique doit faire de 2 à 32 caractères : lettres minuscules sans accent, chiffres et tirets (par exemple sainte-grace).")
+	if !clinique.CodeNouveauValide(req.Code) {
+		erreur(w, http.StatusBadRequest, "Le code de la clinique doit faire de 4 à 12 caractères, avec des lettres et des chiffres, sans accent, espace ni tiret (par exemple BB2026).")
 		return
 	}
 	if _, err := s.Cliniques.Ouvrir(req.Code); err == nil {

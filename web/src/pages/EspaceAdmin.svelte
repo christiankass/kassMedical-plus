@@ -116,17 +116,21 @@
   }
 
   // Le code est proposé à partir du nom tant que l'administrateur ne l'a
-  // pas modifié lui-même : « Clinique Sainte-Grâce » donne « sainte-grace ».
+  // pas modifié lui-même : les initiales et 4 chiffres, par exemple
+  // « Clinique Bon Berger » donne « BB4827 ». Lettres et chiffres
+  // mêlés (choix de christian, 24/10/2026).
+  let chiffres = String(Math.floor(1000 + Math.random() * 9000));
   function proposerCode() {
     if (codeModifie) return;
-    formulaire.code = formulaire.nom
-      .toLowerCase()
+    const mots = formulaire.nom
+      .toUpperCase()
       .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/^(clinique|centre|hopital|polyclinique)\s+(de\s+la\s+|du\s+|de\s+|des\s+)?/, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 32);
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/^(CLINIQUE|CENTRE|HOPITAL|POLYCLINIQUE)\s+(DE\s+LA\s+|DU\s+|DE\s+|DES\s+)?/, '')
+      .split(/[^A-Z0-9]+/)
+      .filter(Boolean);
+    const lettres = mots.length > 1 ? mots.map((m) => m[0]).join('').slice(0, 4) : (mots[0] ?? '').replace(/[0-9]/g, '').slice(0, 4);
+    formulaire.code = lettres ? lettres + chiffres : '';
   }
 
   async function choisirLogo(ev) {
@@ -277,8 +281,8 @@
                 </label>
                 <label class="champ">
                   Code de la clinique
-                  <input id="c-code" class="mono" bind:value={formulaire.code} oninput={() => (codeModifie = true)} required />
-                  <span class="aide">Le personnel le tape pour se connecter. Minuscules, chiffres et tirets.</span>
+                  <input id="c-code" class="mono" bind:value={formulaire.code} oninput={() => (codeModifie = true)} maxlength="12" required />
+                  <span class="aide">Le personnel le tape pour se connecter. De 4 à 12 lettres et chiffres mêlés, par exemple BB2026.</span>
                 </label>
                 <label class="champ">
                   Pays

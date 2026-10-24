@@ -80,7 +80,7 @@ func creerCliniqueTest(t *testing.T, srv *httptest.Server, admin *http.Client) {
 	t.Helper()
 	var rep map[string]any
 	st := envoyerJSON(t, admin, "POST", srv.URL+"/api/admin/cliniques", map[string]any{
-		"code": "sainte-grace", "nom": "Clinique Sainte-Grâce", "pays": "CD",
+		"code": " SG2026 ", "nom": "Clinique Sainte-Grâce", "pays": "CD",
 		"logo":      base64.StdEncoding.EncodeToString([]byte(pngMinimal)),
 		"directeur": map[string]string{"identifiant": "directeur", "nomComplet": "Dr Mbuyi", "motDePasse": "direction2026"},
 	}, &rep)
@@ -127,23 +127,32 @@ func TestAdminCreeUneClinique(t *testing.T) {
 
 	// Le directeur se connecte dans sa nouvelle clinique.
 	dir := nouveauClient()
-	if rep := connecter(t, dir, srv.URL, "sainte-grace", "directeur", "direction2026"); rep.StatusCode != http.StatusOK {
+	if rep := connecter(t, dir, srv.URL, "sg2026", "directeur", "direction2026"); rep.StatusCode != http.StatusOK {
 		t.Fatalf("connexion du directeur : %d", rep.StatusCode)
 	}
 	// Le logo est servi à l'écran de connexion.
-	if s := statut(t, nouveauClient(), srv.URL+"/api/logo/sainte-grace"); s != http.StatusOK {
+	if s := statut(t, nouveauClient(), srv.URL+"/api/logo/sg2026"); s != http.StatusOK {
 		t.Fatalf("logo : %d", s)
 	}
 	// Code déjà pris : refusé, sans rien abîmer.
 	st := envoyerJSON(t, admin, "POST", srv.URL+"/api/admin/cliniques", map[string]any{
-		"code": "sainte-grace", "nom": "Doublon", "pays": "CD",
+		"code": "sg2026", "nom": "Doublon", "pays": "CD",
 		"directeur": map[string]string{"identifiant": "x", "nomComplet": "X", "motDePasse": "x2026xxxx"}}, nil)
 	if st != http.StatusConflict {
 		t.Fatalf("code en double : statut %d, attendu 409", st)
 	}
+	// Le code doit mêler lettres et chiffres (choix de christian, 24/10/2026).
+	for _, mauvais := range []string{"bonberger", "2026", "bb-2026", "b2", "bb2026bb2026x", "bé2026"} {
+		st := envoyerJSON(t, admin, "POST", srv.URL+"/api/admin/cliniques", map[string]any{
+			"code": mauvais, "nom": "Essai", "pays": "CD",
+			"directeur": map[string]string{"identifiant": "dir", "nomComplet": "Dir", "motDePasse": "direction2026"}}, nil)
+		if st != http.StatusBadRequest {
+			t.Fatalf("code %q : statut %d, attendu 400", mauvais, st)
+		}
+	}
 	// Logo invalide : la clinique n'est pas créée du tout.
 	st = envoyerJSON(t, admin, "POST", srv.URL+"/api/admin/cliniques", map[string]any{
-		"code": "ratee", "nom": "Ratée", "pays": "SN", "logo": base64.StdEncoding.EncodeToString([]byte("pas une image")),
+		"code": "rt2026", "nom": "Ratée", "pays": "SN", "logo": base64.StdEncoding.EncodeToString([]byte("pas une image")),
 		"directeur": map[string]string{"identifiant": "dir", "nomComplet": "Dir", "motDePasse": "direction2026"}}, nil)
 	if st != http.StatusBadRequest {
 		t.Fatalf("logo invalide : statut %d, attendu 400", st)
@@ -165,7 +174,7 @@ func TestEspacesSepares(t *testing.T) {
 	admin := installer(t, srv, code)
 	creerCliniqueTest(t, srv, admin)
 	dir := nouveauClient()
-	connecter(t, dir, srv.URL, "sainte-grace", "directeur", "direction2026")
+	connecter(t, dir, srv.URL, "sg2026", "directeur", "direction2026")
 	if s := statut(t, dir, srv.URL+"/api/admin/cliniques"); s != http.StatusUnauthorized {
 		t.Fatalf("directeur sur l'espace admin : %d", s)
 	}
@@ -175,7 +184,7 @@ func TestEspacesSepares(t *testing.T) {
 		}
 	}
 	// L'identifiant de l'admin n'existe pas dans la clinique.
-	if rep := connecter(t, nouveauClient(), srv.URL, "sainte-grace", "christian", "admin2026"); rep.StatusCode != http.StatusUnauthorized {
+	if rep := connecter(t, nouveauClient(), srv.URL, "sg2026", "christian", "admin2026"); rep.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("admin dans la clinique : %d", rep.StatusCode)
 	}
 }
@@ -185,7 +194,7 @@ func TestDirecteurParametreSaClinique(t *testing.T) {
 	admin := installer(t, srv, code)
 	creerCliniqueTest(t, srv, admin)
 	dir := nouveauClient()
-	connecter(t, dir, srv.URL, "sainte-grace", "directeur", "direction2026")
+	connecter(t, dir, srv.URL, "sg2026", "directeur", "direction2026")
 	u := srv.URL + "/api/parametres"
 
 	if st := envoyerJSON(t, dir, "PUT", u+"/clinique", map[string]string{
@@ -229,7 +238,7 @@ func TestDirecteurParametreSaClinique(t *testing.T) {
 		}
 	}
 	acc := nouveauClient()
-	if rep := connecter(t, acc, srv.URL, "sainte-grace", "accueil1", "accueil2026"); rep.StatusCode != http.StatusOK {
+	if rep := connecter(t, acc, srv.URL, "sg2026", "accueil1", "accueil2026"); rep.StatusCode != http.StatusOK {
 		t.Fatalf("connexion du nouveau compte : %d", rep.StatusCode)
 	}
 	// L'accueil n'ouvre pas les paramètres.

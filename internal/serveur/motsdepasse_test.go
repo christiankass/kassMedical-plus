@@ -13,14 +13,14 @@ func TestMotDePasseOublie(t *testing.T) {
 	creerCliniqueTest(t, srv, admin)
 
 	dir := nouveauClient()
-	connecter(t, dir, srv.URL, "sainte-grace", "directeur", "direction2026")
+	connecter(t, dir, srv.URL, "sg2026", "directeur", "direction2026")
 
 	var comptes []map[string]any
-	if st := envoyerJSON(t, admin, "GET", srv.URL+"/api/admin/cliniques/sainte-grace/comptes", nil, &comptes); st != http.StatusOK || len(comptes) != 1 {
+	if st := envoyerJSON(t, admin, "GET", srv.URL+"/api/admin/cliniques/sg2026/comptes", nil, &comptes); st != http.StatusOK || len(comptes) != 1 {
 		t.Fatalf("comptes : statut %d %v", st, comptes)
 	}
 	id := int64(comptes[0]["id"].(float64))
-	url := srv.URL + "/api/admin/cliniques/sainte-grace/comptes/" + itoa(id) + "/mot-de-passe"
+	url := srv.URL + "/api/admin/cliniques/sg2026/comptes/" + itoa(id) + "/mot-de-passe"
 
 	// Mot de passe trop faible : refusé.
 	if st := envoyerJSON(t, admin, "POST", url, map[string]string{"motDePasse": "court"}, nil); st != http.StatusBadRequest {
@@ -37,11 +37,11 @@ func TestMotDePasseOublie(t *testing.T) {
 	if s := statut(t, dir, srv.URL+"/api/moi"); s != http.StatusUnauthorized {
 		t.Fatalf("ancienne session : %d", s)
 	}
-	if rep := connecter(t, nouveauClient(), srv.URL, "sainte-grace", "directeur", "direction2026"); rep.StatusCode != http.StatusUnauthorized {
+	if rep := connecter(t, nouveauClient(), srv.URL, "sg2026", "directeur", "direction2026"); rep.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("ancien mot de passe : %d", rep.StatusCode)
 	}
 	dir = nouveauClient()
-	if rep := connecter(t, dir, srv.URL, "sainte-grace", "directeur", "nouveau2026"); rep.StatusCode != http.StatusOK {
+	if rep := connecter(t, dir, srv.URL, "sg2026", "directeur", "nouveau2026"); rep.StatusCode != http.StatusOK {
 		t.Fatalf("nouveau mot de passe : %d", rep.StatusCode)
 	}
 

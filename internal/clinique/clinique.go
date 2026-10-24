@@ -34,8 +34,23 @@ func VersionSchema() int { return len(migrations) }
 // Chemin renvoie le fichier de la base d'une clinique.
 func (r *Registre) Chemin(code string) string { return r.chemin(code) }
 
-// CodeValide indique si code peut servir de code de clinique.
+// CodeValide indique si code peut servir de code de clinique. Les codes
+// d'avant le 24/10/2026 (lettres et tirets, comme bon-berger) restent
+// valables.
 func CodeValide(code string) bool { return codeValide.MatchString(code) }
+
+var (
+	codeNouveau = regexp.MustCompile(`^[a-z0-9]{4,12}$`)
+	uneLettre   = regexp.MustCompile(`[a-z]`)
+	unChiffre   = regexp.MustCompile(`[0-9]`)
+)
+
+// CodeNouveauValide indique si code convient pour une nouvelle clinique :
+// de 4 à 12 caractères alphanumériques, avec au moins une lettre et au
+// moins un chiffre (par exemple bb2026). Choix de christian le 24/10/2026.
+func CodeNouveauValide(code string) bool {
+	return codeNouveau.MatchString(code) && uneLettre.MatchString(code) && unChiffre.MatchString(code)
+}
 
 // Clinique est une clinique ouverte, avec sa base de données.
 type Clinique struct {
