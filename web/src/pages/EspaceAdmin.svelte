@@ -10,6 +10,7 @@
   import MonMotDePasse from '../lib/MonMotDePasse.svelte';
   import Abonnements from './Abonnements.svelte';
   import Icone from '../lib/Icone.svelte';
+  import CodeQR from '../lib/CodeQR.svelte';
 
   // Sur le serveur en ligne, on gère les abonnements au lieu des cliniques.
   let { enLigne = false } = $props();
@@ -23,6 +24,9 @@
   let identifiant = $state('');
   let motDePasse = $state('');
   let erreurConnexion = $state('');
+  // Double vérification : après le mot de passe, le code de l'appli.
+  let etape = $state(null);
+  let code = $state('');
 
   // Cliniques
   let cliniques = $state([]);
@@ -64,13 +68,34 @@
     ev.preventDefault();
     erreurConnexion = '';
     try {
-      moi = await api.admin.connexion(identifiant, motDePasse);
+      ({ etape } = await api.admin.connexion(identifiant, motDePasse));
+      code = '';
       message = '';
+    } catch (e) {
+      erreurConnexion = e.message;
+    } finally {
+      motDePasse = '';
+    }
+  }
+
+  async function verifierCode(ev) {
+    ev.preventDefault();
+    erreurConnexion = '';
+    try {
+      moi = await api.admin.code(etape.jeton, code);
+      etape = null;
       await charger();
     } catch (e) {
       erreurConnexion = e.message;
-      motDePasse = '';
+      code = '';
+      // Délai dépassé ou compte bloqué : on repart du mot de passe.
+      if (e.statut === 429 || e.message.startsWith('Le délai')) etape = null;
     }
+  }
+
+  function recommencer() {
+    etape = null;
+    erreurConnexion = '';
   }
 
   async function deconnecter() {
@@ -135,6 +160,33 @@
 
 {#if chargement}
   <p class="centre">Chargement…</p>
+{:else if !moi && etape}
+  <div class="page-seule">
+    <form class="carte boite" onsubmit={verifierCode}>
+      <Marque href="#/admin" />
+      <h1>Double vérification</h1>
+      {#if etape.configurer}
+        <p class="sous-titre">Première fois : reliez votre téléphone à votre compte.</p>
+        <ol class="etapes-2fa">
+          <li>Installez sur votre téléphone <strong>Google Authenticator</strong> ou <strong>Microsoft Authenticator</strong>.</li>
+          <li>Dans l'appli, touchez <strong>+</strong> puis <strong>Scanner un code QR</strong>, et photographiez ce code :</li>
+        </ol>
+        <div class="qr-2fa"><CodeQR texte={etape.lien} taille={180} titre="Code QR à photographier avec l'appli" /></div>
+        <p class="petit">Pas d'appareil photo ? Choisissez « Saisir une clé » et tapez : <code class="mono cle-2fa">{etape.secret.match(/.{1,4}/g).join(' ')}</code></p>
+        <ol class="etapes-2fa" start="3"><li>Tapez ci-dessous le code à 6 chiffres que l'appli affiche maintenant.</li></ol>
+      {:else}
+        <p class="sous-titre">Tapez le code à 6 chiffres affiché dans l'appli de votre téléphone.</p>
+      {/if}
+      {#if erreurConnexion}<p class="alerte" role="alert">{erreurConnexion}</p>{/if}
+      <label class="champ">
+        Code à 6 chiffres
+        <!-- svelte-ignore a11y_autofocus -->
+        <input id="admin-code" class="code-2fa mono" bind:value={code} inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus />
+      </label>
+      <button type="submit">Vérifier</button>
+      <p class="lien-bas"><button type="button" class="lien-bouton" onclick={recommencer}>Revenir au mot de passe</button></p>
+    </form>
+  </div>
 {:else if !moi}
   <div class="page-seule">
     <form class="carte boite" onsubmit={connecter}>

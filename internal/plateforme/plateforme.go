@@ -72,6 +72,16 @@ CREATE TABLE abonnements (
 	lignes_recues    INTEGER NOT NULL DEFAULT 0
 );
 `,
+	// 3 : double vérification des administrateurs (code à 6 chiffres)
+	`
+CREATE TABLE deux_facteurs (
+	utilisateur_id INTEGER PRIMARY KEY REFERENCES utilisateurs(id),
+	secret         TEXT NOT NULL,
+	dernier_pas    INTEGER NOT NULL DEFAULT 0,
+	active_le      TEXT NOT NULL
+);
+ALTER TABLE utilisateurs ADD COLUMN echecs_code INTEGER NOT NULL DEFAULT 0;
+`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant
@@ -88,6 +98,8 @@ type Plateforme struct {
 	// Annoncer reçoit chaque nouveau code d'installation, pour l'afficher
 	// dans la fenêtre du serveur.
 	Annoncer func(code string)
+
+	attentes map[string]*attente // connexions qui attendent le code à 6 chiffres
 }
 
 // Ouvrir ouvre (ou crée) donnees/plateforme.db.

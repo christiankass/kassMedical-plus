@@ -140,6 +140,17 @@ func Authentifier(db *sql.DB, identifiant, mdp string) (*Utilisateur, error) {
 	return &u, nil
 }
 
+// Lire renvoie un compte actif d'après son numéro.
+func Lire(db *sql.DB, id int64) (*Utilisateur, error) {
+	var u Utilisateur
+	err := db.QueryRow(`SELECT id, identifiant, nom_complet, role FROM utilisateurs WHERE id = ? AND actif = 1`, id).
+		Scan(&u.ID, &u.Identifiant, &u.NomComplet, &u.Role)
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
 // OuvrirSession crée une session et renvoie son jeton secret. Seule
 // l'empreinte du jeton est stockée en base.
 func OuvrirSession(db *sql.DB, utilisateurID int64) (string, error) {
