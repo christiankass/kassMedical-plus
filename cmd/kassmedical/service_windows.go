@@ -86,12 +86,30 @@ func lancerWindows(o *options) bool {
 		// Les données du service : on l'arrête, on restaure, on le relance.
 		preparerConsole()
 		option := "-restaurer " + o.restaurer
+		if o.cle != "" {
+			option += ` -cle "` + o.cle + `"`
+		}
 		nom, donnees := nomService, donneesInstallees()
 		if o.enLigne {
 			option += " -en-ligne"
 			nom, donnees = nomServiceEnLigne, filepath.Join(dossierEnLigne(), "donnees")
 		}
-		commeAdministrateur(option, func() { restaurerService(nom, donnees, o.restaurer) })
+		commeAdministrateur(option, func() { restaurerService(nom, donnees, o.restaurer, o.cle) })
+		return true
+	case o.voirCle && o.donnees == "" && (o.enLigne || serviceInstalle() || existe(filepath.Join(donneesInstallees(), "plateforme.db"))):
+		// La clé est dans ProgramData, réservé aux administrateurs.
+		preparerConsole()
+		option, donnees := "-cle-sauvegardes", donneesInstallees()
+		if o.enLigne {
+			option, donnees = option+" -en-ligne", filepath.Join(dossierEnLigne(), "donnees")
+		}
+		commeAdministrateur(option, func() {
+			if err := montrerCle(donnees, os.Stdout); err != nil {
+				patienter("Erreur : " + err.Error())
+				return
+			}
+			patienter("")
+		})
 		return true
 	case o.motDePasse && o.donnees == "" && o.enLigne:
 		preparerConsole()

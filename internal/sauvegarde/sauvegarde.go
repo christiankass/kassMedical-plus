@@ -4,6 +4,10 @@
 // Chaque jour, une copie de chaque base est écrite dans
 // donnees/sauvegardes/jour-AAAA-MM-JJ. La copie se fait avec VACUUM INTO :
 // elle est cohérente même si des postes enregistrent en même temps.
+//
+// Les copies sont chiffrées avec la clé du serveur (paquet coffre) : le
+// dossier des sauvegardes peut être emporté sur un disque externe sans
+// que les dossiers des patients soient lisibles.
 package sauvegarde
 
 import (
@@ -17,6 +21,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/christiankass/kassmedical-plus/internal/coffre"
 )
 
 // Garder est le nombre de sauvegardes quotidiennes conservées ; les plus
@@ -46,6 +52,10 @@ func Faire(donnees string, bases []Base, jour time.Time) (string, bool, error) {
 	if _, err := os.Stat(final); err == nil {
 		return nom, false, nil
 	}
+	cle, err := coffre.Charger(donnees)
+	if err != nil {
+		return nom, false, fmt.Errorf("clé des sauvegardes : %w", err)
+	}
 	// Écrite à côté puis renommée : une sauvegarde interrompue (coupure de
 	// courant) n'est jamais prise pour une sauvegarde complète.
 	partiel := final + ".en-cours"
@@ -58,6 +68,12 @@ func Faire(donnees string, bases []Base, jour time.Time) (string, bool, error) {
 		if _, err := b.DB.Exec(`VACUUM INTO ?`, vers); err != nil {
 			os.RemoveAll(partiel)
 			return nom, false, fmt.Errorf("%s : %w", b.Fichier, err)
+		}
+		err := cle.ChiffrerFichier(vers, vers+coffre.Extension)
+		os.Remove(vers)
+		if err != nil {
+			os.RemoveAll(partiel)
+			return nom, false, err
 		}
 	}
 	if err := os.MkdirAll(partiel, 0o700); err != nil {
@@ -122,17 +138,33 @@ func ChaqueJour(ctx context.Context, donnees string, bases func() ([]Base, error
 // ErrInconnue signale une sauvegarde qui n'existe pas.
 var ErrInconnue = errors.New("sauvegarde inconnue")
 
-// Restaurer remet les bases de la sauvegarde nom (jour-AAAA-MM-JJ, ou
-// seulement la date) à la place des bases actuelles. Le serveur doit être
-// arrêté. Les bases actuelles sont d'abord mises de côté dans
+// Autres renvoie les copies qui ne sont pas des sauvegardes quotidiennes :
+// celles d'avant une mise à jour (avant-n…) et d'avant une restauration.
+func Autres(donnees string) []string {
+	entrees, _ := os.ReadDir(Dossier(donnees))
+	var l []string
+	for _, e := range entrees {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "avant-") {
+			l = append(l, e.Name())
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(l)))
+	return l
+}
+
+// Restaurer remet les bases de la sauvegarde nom à la place des bases
+// actuelles. nom est une sauvegarde quotidienne (jour-AAAA-MM-JJ, ou
+// seulement la date) ou une copie d'avant (avant-…) ; ses fichiers chiffrés
+// sont ouverts avec cle. Le serveur doit être arrêté. Les bases actuelles
+// sont d'abord mises de côté, chiffrées, dans
 // sauvegardes/avant-restauration-<date et heure> : on peut revenir en
 // arrière. Elle renvoie ce dossier.
-func Restaurer(donnees, nom string) (string, error) {
-	if !strings.HasPrefix(nom, prefixe) {
+func Restaurer(donnees, nom string, cle coffre.Cle) (string, error) {
+	if !strings.HasPrefix(nom, prefixe) && !strings.HasPrefix(nom, "avant-") {
 		nom = prefixe + nom
 	}
 	source := filepath.Join(Dossier(donnees), nom)
-	if strings.ContainsAny(nom, `/\`) || nom == prefixe {
+	if strings.ContainsAny(nom, `/\`) || nom == prefixe || nom == "avant-" {
 		return "", ErrInconnue
 	}
 	if st, err := os.Stat(source); err != nil || !st.IsDir() || strings.HasSuffix(nom, ".en-cours") {
@@ -144,6 +176,30 @@ func Restaurer(donnees, nom string) (string, error) {
 	}
 	if len(fichiers) == 0 {
 		return "", fmt.Errorf("la sauvegarde %s est vide", nom)
+	}
+	// Tout est d'abord remis en clair à part : avec une mauvaise clé, rien
+	// n'est touché.
+	clair := filepath.Join(Dossier(donnees), "restauration.en-cours")
+	os.RemoveAll(clair)
+	defer os.RemoveAll(clair)
+	for _, f := range fichiers {
+		for _, suffixe := range []string{"", "-wal"} {
+			de := filepath.Join(source, f+suffixe)
+			vers := filepath.Join(clair, f+suffixe)
+			if err := os.MkdirAll(filepath.Dir(vers), 0o700); err != nil {
+				return "", err
+			}
+			if _, err := os.Stat(de + coffre.Extension); err == nil {
+				if err := cle.DechiffrerFichier(de+coffre.Extension, vers); err != nil {
+					return "", err
+				}
+			} else if _, err := os.Stat(de); err == nil {
+				// Sauvegarde d'avant le chiffrement.
+				if err := copier(de, vers); err != nil {
+					return "", err
+				}
+			}
+		}
 	}
 	actuelles, err := basesDe(donnees)
 	if err != nil {
@@ -159,7 +215,7 @@ func Restaurer(donnees, nom string) (string, error) {
 			if err := os.MkdirAll(filepath.Dir(filepath.Join(cote, f)), 0o700); err != nil {
 				return "", err
 			}
-			if err := copier(de, filepath.Join(cote, f+suffixe)); err != nil {
+			if err := cle.ChiffrerFichier(de, filepath.Join(cote, f+suffixe)+coffre.Extension); err != nil {
 				return "", err
 			}
 		}
@@ -175,19 +231,26 @@ func Restaurer(donnees, nom string) (string, error) {
 		}
 	}
 	for _, f := range fichiers {
-		vers := filepath.Join(donnees, f)
-		if err := os.MkdirAll(filepath.Dir(vers), 0o700); err != nil {
-			return "", err
-		}
-		if err := copier(filepath.Join(source, f), vers); err != nil {
-			return "", err
+		for _, suffixe := range []string{"", "-wal"} {
+			de := filepath.Join(clair, f+suffixe)
+			if _, err := os.Stat(de); err != nil {
+				continue
+			}
+			vers := filepath.Join(donnees, f+suffixe)
+			if err := os.MkdirAll(filepath.Dir(vers), 0o700); err != nil {
+				return "", err
+			}
+			if err := copier(de, vers); err != nil {
+				return "", err
+			}
 		}
 	}
 	return cote, nil
 }
 
-// basesDe renvoie les fichiers .db d'un dossier de données (plateforme.db
-// et cliniques/*.db), en chemins relatifs.
+// basesDe renvoie les bases d'un dossier (plateforme.db et
+// cliniques/*.db, chiffrées ou non), en chemins relatifs et sans
+// l'extension .chiffre.
 func basesDe(dossier string) ([]string, error) {
 	var l []string
 	for _, sous := range []string{"", "cliniques"} {
@@ -198,9 +261,12 @@ func basesDe(dossier string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		vus := map[string]bool{}
 		for _, e := range entrees {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".db") {
-				l = append(l, filepath.Join(sous, e.Name()))
+			n := strings.TrimSuffix(e.Name(), coffre.Extension)
+			if !e.IsDir() && strings.HasSuffix(n, ".db") && !vus[n] {
+				vus[n] = true
+				l = append(l, filepath.Join(sous, n))
 			}
 		}
 	}

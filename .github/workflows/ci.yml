@@ -158,16 +158,22 @@ jobs:
           $regle = netsh advfirewall firewall show rule name="kassMedical+ en ligne" | Out-String
           if ($regle -notmatch '8443') { throw "pare-feu : $regle" }
 
-      - name: Sauvegarde quotidienne puis restauration
+      - name: Sauvegarde quotidienne chiffrée puis restauration
         shell: pwsh
         run: |
           $dossier = "$env:ProgramData\kassMedical+ en ligne\donnees\sauvegardes"
-          for ($i = 0; $i -lt 60 -and -not (Test-Path "$dossier\jour-*\plateforme.db"); $i++) { Start-Sleep -Seconds 3 }
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$dossier\jour-*\plateforme.db.chiffre"); $i++) { Start-Sleep -Seconds 3 }
+          if (Test-Path "$dossier\jour-*\plateforme.db") { throw "sauvegarde en clair" }
           $jour = Get-ChildItem "$dossier\jour-*" -Directory | Select-Object -First 1
           if (-not $jour) { Get-Content "$env:ProgramData\kassMedical+ en ligne\journal-serveur.txt"; throw "pas de sauvegarde du jour" }
           $date = $jour.Name.Substring(5)
           echo "" | .\kassmedical.exe -restaurer $date -en-ligne
           if (-not (Get-ChildItem "$dossier\avant-restauration-*" -Directory)) { throw "état d'avant non gardé" }
+          # La clé de secours s'affiche et permet de restaurer.
+          $cle = (echo "" | .\kassmedical.exe -cle-sauvegardes -en-ligne | Select-String '^\s+[A-Z2-7]{4}(-[A-Z2-7]{1,4}){12}$').Line.Trim()
+          if (-not $cle) { throw "clé de secours non affichée" }
+          if ((Get-Content "$env:ProgramData\kassMedical+ en ligne\donnees\cle-sauvegardes.txt" -First 1) -ne $cle) { throw "clé affichée différente" }
+          echo "" | .\kassmedical.exe -restaurer $date -en-ligne -cle $cle
           if ((Get-Service kassmedical-en-ligne).Status -ne 'Running') { throw "service non relancé" }
           Start-Sleep -Seconds 3
           $r = Invoke-RestMethod -SkipCertificateCheck https://127.0.0.1:8443/api/config
