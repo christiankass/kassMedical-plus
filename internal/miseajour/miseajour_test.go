@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/christiankass/kassmedical-plus/internal/coffre"
 )
 
 // publication imite le dépôt public : une fiche signée et un programme.
@@ -129,7 +131,12 @@ func TestSauvegarde(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(d, "sauvegardes", "avant-n7", "cliniques", "demo.db")); string(b) != "c" {
+	cle, _ := coffre.Charger(d)
+	relue := filepath.Join(t.TempDir(), "demo.db")
+	if err := cle.DechiffrerFichier(filepath.Join(d, "sauvegardes", "avant-n7", "cliniques", "demo.db"+coffre.Extension), relue); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(relue); string(b) != "c" {
 		t.Fatal("base de la clinique non sauvegardée")
 	}
 	l, _ := os.ReadDir(filepath.Join(d, "sauvegardes"))

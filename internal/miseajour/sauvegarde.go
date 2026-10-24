@@ -1,12 +1,13 @@
 package miseajour
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/christiankass/kassmedical-plus/internal/coffre"
 )
 
 // GarderSauvegardes est le nombre de sauvegardes d'avant mise à jour
@@ -15,9 +16,15 @@ const GarderSauvegardes = 5
 
 // Sauvegarder copie les bases de données (fermées) dans
 // donnees/sauvegardes/avant-n<numero>, avant qu'une nouvelle version ne
-// les modifie. En cas de problème, on peut ainsi revenir en arrière.
+// les modifie. En cas de problème, on peut ainsi revenir en arrière
+// (kassmedical -restaurer avant-n<numero>). Les copies sont chiffrées avec
+// la clé des sauvegardes.
 func Sauvegarder(donnees string, numero int) error {
 	dest := filepath.Join(donnees, "sauvegardes", "avant-n"+strconv.Itoa(numero))
+	cle, err := coffre.Charger(donnees)
+	if err != nil {
+		return err
+	}
 	for _, dossier := range []string{"", "cliniques"} {
 		fichiers, err := os.ReadDir(filepath.Join(donnees, dossier))
 		if err != nil {
@@ -34,29 +41,12 @@ func Sauvegarder(donnees string, numero int) error {
 			if err := os.MkdirAll(filepath.Join(dest, dossier), 0o700); err != nil {
 				return err
 			}
-			if err := copier(filepath.Join(donnees, dossier, nom), filepath.Join(dest, dossier, nom)); err != nil {
+			if err := cle.ChiffrerFichier(filepath.Join(donnees, dossier, nom), filepath.Join(dest, dossier, nom)+coffre.Extension); err != nil {
 				return err
 			}
 		}
 	}
 	return elaguer(filepath.Join(donnees, "sauvegardes"))
-}
-
-func copier(de, vers string) error {
-	src, err := os.Open(de)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
-	dst, err := os.OpenFile(vers, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(dst, src); err != nil {
-		dst.Close()
-		return err
-	}
-	return dst.Close()
 }
 
 // elaguer ne garde que les GarderSauvegardes sauvegardes les plus récentes.
