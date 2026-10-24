@@ -13,7 +13,8 @@
   let pas = $derived.by(() => {
     const brut = max / 3;
     const p = 10 ** Math.floor(Math.log10(brut || 1));
-    return [1, 2, 5, 10].map((k) => k * p).find((v) => v >= brut) ?? p;
+    // Jamais moins de 1 : on compte des consultations et des francs entiers.
+    return Math.max(1, [1, 2, 5, 10].map((k) => k * p).find((v) => v >= brut) ?? p);
   });
   let plafond = $derived(Math.max(pas, Math.ceil(max / pas) * pas));
   let lignes = $derived(Array.from({ length: Math.round(plafond / pas) + 1 }, (_, i) => i * pas));
@@ -65,10 +66,14 @@
       </div>
     {/if}
   </div>
-  <table class="visuellement-cache">
-    <thead><tr><th>Jour</th><th>{titre}</th></tr></thead>
-    <tbody>
-      {#each points as p (p.jour)}<tr><td>{p.jour}</td><td>{formater(p.valeur)}</td></tr>{/each}
-    </tbody>
-  </table>
+  <!-- Le tableau est dans une boîte cachée : un tableau ignore la hauteur
+       qu'on lui donne et allongerait la page. -->
+  <div class="visuellement-cache">
+    <table>
+      <thead><tr><th>Jour</th><th>{titre}</th></tr></thead>
+      <tbody>
+        {#each points as p (p.jour)}<tr><td>{p.jour}</td><td>{formater(p.valeur)}</td></tr>{/each}
+      </tbody>
+    </table>
+  </div>
 </figure>
