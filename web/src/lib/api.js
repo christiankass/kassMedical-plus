@@ -53,6 +53,7 @@ export const api = {
   moi: () => appel('GET', '/api/moi'),
   module: (id) => appel('GET', `/api/modules/${encodeURIComponent(id)}`),
   journal: () => appel('GET', '/api/journal'),
+  statistiques: (mois = '') => appel('GET', `/api/statistiques${mois ? '?mois=' + mois : ''}`),
 
   // Paramètres de la clinique (directeur)
   parametres: () => appel('GET', '/api/parametres'),
