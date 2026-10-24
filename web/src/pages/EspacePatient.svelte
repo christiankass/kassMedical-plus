@@ -1,0 +1,385 @@
+<script>
+  import { onMount } from 'svelte';
+  import { api, date, dateHeure, heure, jourLong, majuscule, montant, age } from '../lib/api.js';
+  import { libellesStatut, libellesMode } from '../lib/caisse.js';
+  import Marque from '../lib/Marque.svelte';
+  import Icone from '../lib/Icone.svelte';
+  import ResultatsExamen from '../lib/ResultatsExamen.svelte';
+
+  // Espace du patient : ses rendez-vous, ses résultats validés, ses
+  // ordonnances et ses factures, en lecture seule, pensé pour le
+  // téléphone. Marche sur le serveur de la clinique et en ligne.
+  // codeClinique vient de l'adresse #/patient/<code> (fiche d'accès).
+  let { codeClinique = '', config = null } = $props();
+
+  let moi = $state(null);
+  let d = $state(null);
+  let chargement = $state(true);
+  let message = $state('');
+
+  // ---------- Connexion ----------
+  let clinique = $state('');
+  let numero = $state('');
+  let code = $state('');
+  let erreur = $state('');
+  let envoi = $state(false);
+  let cliniqueConnue = $derived(codeClinique || config?.clinique?.code || '');
+
+  onMount(async () => {
+    clinique = cliniqueConnue;
+    try {
+      moi = await api.espacePatient.moi();
+      await charger();
+    } catch {
+      moi = null;
+    } finally {
+      chargement = false;
+    }
+  });
+
+  async function charger() {
+    try {
+      d = await api.espacePatient.dossier();
+    } catch (e) {
+      perdu(e);
+    }
+  }
+
+  function perdu(e) {
+    if (e.statut === 401 || e.statut === 403) {
+      moi = d = null;
+      message = e.message;
+      return true;
+    }
+    message = e.message;
+    return false;
+  }
+
+  async function connecter(ev) {
+    ev.preventDefault();
+    erreur = message = '';
+    envoi = true;
+    try {
+      moi = await api.espacePatient.connexion(clinique, numero, code);
+      code = '';
+      onglet = 'rendez-vous';
+      await charger();
+    } catch (e) {
+      erreur = e.message;
+      code = '';
+    } finally {
+      envoi = false;
+    }
+  }
+
+  async function deconnecter() {
+    try {
+      await api.espacePatient.deconnexion();
+    } catch {}
+    moi = d = null;
+    detail = {};
+    message = 'Vous êtes déconnecté. Pensez à fermer cette page sur un téléphone prêté.';
+  }
+
+  // ---------- Contenu ----------
+  let onglet = $state('rendez-vous');
+  let monnaie = $derived(moi?.clinique.monnaie);
+  let onglets = $derived(
+    d
+      ? [
+          { id: 'rendez-vous', titre: 'Rendez-vous', icone: 'rendez-vous', n: d.prochains.length },
+          { id: 'resultats', titre: 'Résultats', icone: 'laboratoire', n: d.resultats.length },
+          { id: 'ordonnances', titre: 'Ordonnances', icone: 'pharmacie', n: d.ordonnances.length },
+          { id: 'factures', titre: 'Factures', icone: 'caisse', n: d.factures.length },
+        ]
+      : [],
+  );
+
+  const statutsRdv = { prevu: 'Prévu', arrive: 'Venu', absent: 'Absent', annule: 'Annulé' };
+  const statutsOrdonnance = {
+    a_delivrer: 'À retirer à la pharmacie',
+    delivree: 'Remise par la pharmacie',
+    partielle: 'Remise en partie',
+    non_delivree: 'Non remise',
+    hors_pharmacie: 'À acheter hors de la clinique',
+  };
+  const signes = { haut: '↑', bas: '↓', anormal: '!' };
+  const libellesAnormal = { haut: 'au-dessus de la normale', bas: 'en dessous de la normale', anormal: 'anormal' };
+  const avec = (r) => [r.medecin, r.service].filter(Boolean).join(' · ');
+
+  // Détail d'une facture, chargé quand on l'ouvre.
+  let detail = $state({});
+  async function ouvrirFacture(ev, id) {
+    if (!ev.currentTarget.open || detail[id]) return;
+    try {
+      detail[id] = await api.espacePatient.facture(id);
+    } catch (e) {
+      perdu(e);
+    }
+  }
+</script>
+
+<svelte:head><title>Espace patient · kassMedical+</title></svelte:head>
+
+{#if chargement}
+  <p class="centre">Chargement…</p>
+{:else if !moi}
+  <div class="page-seule">
+    <form class="carte boite connexion-patient" onsubmit={connecter}>
+      <Marque href="#/patient{codeClinique ? `/${codeClinique}` : ''}" />
+      {#if cliniqueConnue}
+        <img class="logo-clinique" src="/api/logo/{cliniqueConnue}" alt="" onerror={(e) => (e.currentTarget.hidden = true)} />
+      {/if}
+      <div class="pile" style="gap:0.25rem;text-align:center">
+        <h1>Espace patient</h1>
+        <p class="petit" style="margin:0">Vos rendez-vous, résultats, ordonnances et factures.</p>
+      </div>
+
+      {#if message}<p class="info">{message}</p>{/if}
+      {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
+
+      {#if !cliniqueConnue}
+        <label class="champ">
+          Code de la clinique
+          <input id="clinique" bind:value={clinique} autocomplete="organization" autocapitalize="none" spellcheck="false" required />
+          <span class="aide">Écrit sur la fiche remise par la clinique.</span>
+        </label>
+      {/if}
+      <label class="champ">
+        Numéro de dossier
+        <input id="numero" bind:value={numero} placeholder="KM-2026-00412" autocomplete="username" autocapitalize="characters" spellcheck="false" required />
+      </label>
+      <label class="champ">
+        Code d'accès
+        <input id="code" bind:value={code} placeholder="K7M2-QX9P" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required class="mono" />
+        <span class="aide">Code perdu ? Demandez-en un nouveau à l'accueil de la clinique.</span>
+      </label>
+      <button type="submit" disabled={envoi}>{envoi ? 'Ouverture…' : 'Ouvrir mon espace'}</button>
+      {#if config && !config.enLigne}
+        <p class="lien-bas"><a href="#/">Vous travaillez à la clinique ? Connexion du personnel</a></p>
+      {/if}
+    </form>
+  </div>
+{:else}
+  <div class="espace-patient">
+    <header class="barre-patient">
+      <div class="qui">
+        {#if moi.clinique.logo}
+          <img class="logo-mini" src="/api/logo/{moi.clinique.code}" alt="" />
+        {/if}
+        <strong>{moi.clinique.nom}</strong>
+      </div>
+      <button class="discret petit-bouton" onclick={deconnecter}>Se déconnecter</button>
+    </header>
+
+    <main class="contenu-patient">
+      <section class="accueil-patient">
+        <p class="petit" style="margin:0">Bonjour,</p>
+        <h1>{moi.patient.nomComplet}</h1>
+        <p class="infos-patient">
+          <span class="mono">{moi.patient.numero}</span>
+          {#if moi.patient.age >= 0}<span>{age(moi.patient.age)}</span>{/if}
+        </p>
+        {#if moi.enLigne && moi.misAJourLe}
+          <p class="mise-a-jour">Informations reçues de la clinique le {dateHeure(moi.misAJourLe)}.</p>
+        {/if}
+      </section>
+
+      {#if message}<p class="alerte" role="alert">{message}</p>{/if}
+
+      {#if d && onglet === 'rendez-vous'}
+        <div class="resume-patient">
+          <div class="carte resume">
+            <span class="etiquette">Prochain rendez-vous</span>
+            {#if d.prochains.length}
+              {@const r = d.prochains[0]}
+              <strong>{majuscule(jourLong(r.debut.slice(0, 10)))} à {heure(r.debut)}</strong>
+              {#if avec(r)}<span class="petit">{avec(r)}</span>{/if}
+            {:else}
+              <span>Aucun pour l'instant</span>
+            {/if}
+          </div>
+          <div class="carte resume" class:a-payer={d.resteAPayer > 0}>
+            <span class="etiquette">Reste à payer</span>
+            <strong class="mono">{montant(d.resteAPayer, monnaie)}</strong>
+            {#if d.resteAPayer > 0}<span class="petit">À régler à la caisse de la clinique.</span>{/if}
+          </div>
+        </div>
+      {/if}
+
+      {#if d}
+        <nav class="onglets-patient" aria-label="Mon dossier">
+          {#each onglets as o (o.id)}
+            <button class:actif={onglet === o.id} aria-current={onglet === o.id ? 'page' : undefined} onclick={() => (onglet = o.id)}>
+              <Icone nom={o.icone} taille={22} />
+              <span>{o.titre}</span>
+              {#if o.n}<span class="compte">{o.n}</span>{/if}
+            </button>
+          {/each}
+        </nav>
+
+        <!-- ===== Rendez-vous ===== -->
+        {#if onglet === 'rendez-vous'}
+          <section class="pile">
+            <h2>Mes prochains rendez-vous</h2>
+            {#each d.prochains as r (r.debut + r.medecin)}
+              <article class="carte rdv-patient">
+                <div class="quand">
+                  <span class="jour">{majuscule(jourLong(r.debut.slice(0, 10)))}</span>
+                  <span class="heure mono">{heure(r.debut)}</span>
+                </div>
+                <div class="pile" style="gap:0.15rem">
+                  {#if avec(r)}<strong>{avec(r)}</strong>{/if}
+                  {#if r.salle}<span class="petit">{r.salle}</span>{/if}
+                  {#if r.motif}<span class="petit">Motif : {r.motif}</span>{/if}
+                </div>
+              </article>
+            {:else}
+              <p class="carte vide">Aucun rendez-vous prévu. Pour en prendre un, appelez la clinique{moi.clinique.telephone ? ` au ${moi.clinique.telephone}` : ''}.</p>
+            {/each}
+            {#if d.passes.length}
+              <h3>Derniers rendez-vous</h3>
+              <ul class="liste-simple">
+                {#each d.passes as r (r.debut + r.medecin)}
+                  <li>
+                    <span>{date(r.debut.slice(0, 10))} à {heure(r.debut)}{avec(r) ? ` · ${avec(r)}` : ''}</span>
+                    <span class="puce rdv-{r.statut}">{statutsRdv[r.statut]}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
+
+        <!-- ===== Résultats ===== -->
+        {#if onglet === 'resultats'}
+          <section class="pile">
+            <h2>Mes résultats d'examens</h2>
+            <p class="petit" style="margin:0">Seuls les résultats validés par la clinique apparaissent ici. Votre médecin vous les explique.</p>
+            {#each d.resultats as x, i (x.analyseId)}
+              <details class="carte resultat-patient" open={i === 0}>
+                <summary>
+                  <span class="pile" style="gap:0.1rem">
+                    <strong>{x.libelle}</strong>
+                    <span class="petit">{x.type === 'imagerie' ? 'Imagerie' : 'Laboratoire'} · {date(x.valideLe)}{x.medecin ? ` · demandé par ${x.medecin}` : ''}</span>
+                  </span>
+                  {#if x.resultats.some((v) => v.anormal)}<span class="puce gravite-moderee">Hors norme</span>{/if}
+                </summary>
+                <div class="pile" style="gap:0.75rem;padding-top:0.75rem">
+                  {#if x.resultats.length}
+                    <ul class="valeurs-patient">
+                      {#each x.resultats as v (v.parametre)}
+                        <li class:hors-norme={v.anormal}>
+                          <span class="parametre">{v.parametre}</span>
+                          <span class="valeur mono">
+                            {v.valeur}{v.unite ? ` ${v.unite}` : ''}
+                            {#if v.anormal}<span class="signe">{signes[v.anormal]}<span class="visuellement-cache"> ({libellesAnormal[v.anormal]})</span></span>{/if}
+                          </span>
+                          {#if v.normale}<span class="normale">Normal : {v.normale}</span>{/if}
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+                  <ResultatsExamen rendu={{ ...x, resultats: [] }} type={x.type} urlImage={(im) => `/api/patient/images/${x.analyseId}/${im.id}`} />
+                </div>
+              </details>
+            {:else}
+              <p class="carte vide">Pas encore de résultat. Ils apparaissent ici dès que le laboratoire les valide.</p>
+            {/each}
+          </section>
+        {/if}
+
+        <!-- ===== Ordonnances ===== -->
+        {#if onglet === 'ordonnances'}
+          <section class="pile">
+            <h2>Mes ordonnances</h2>
+            {#each d.ordonnances as o, i (i)}
+              <article class="carte pile ordonnance-patient">
+                <div class="entete">
+                  <span class="pile" style="gap:0.1rem">
+                    <strong>Le {date(o.le)}</strong>
+                    <span class="petit">{o.medecin}</span>
+                  </span>
+                  {#if statutsOrdonnance[o.statut]}<span class="puce ord-{o.statut}">{statutsOrdonnance[o.statut]}</span>{/if}
+                </div>
+                <ol class="medicaments-patient">
+                  {#each o.medicaments as m, j (j)}
+                    <li>
+                      <strong>{m.libelle}</strong>
+                      <span>{[m.posologie, m.voie, m.duree && `pendant ${m.duree}`].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  {/each}
+                </ol>
+                {#if o.remarques}<p class="texte-lu" style="white-space:pre-wrap;margin:0">{o.remarques}</p>{/if}
+              </article>
+            {:else}
+              <p class="carte vide">Pas encore d'ordonnance.</p>
+            {/each}
+          </section>
+        {/if}
+
+        <!-- ===== Factures ===== -->
+        {#if onglet === 'factures'}
+          <section class="pile">
+            <h2>Mes factures</h2>
+            {#each d.factures as f (f.id)}
+              <details class="carte facture-patient" ontoggle={(ev) => ouvrirFacture(ev, f.id)}>
+                <summary>
+                  <span class="pile" style="gap:0.1rem">
+                    <strong class="mono">{f.numero}</strong>
+                    <span class="petit">{date(f.creeLe)}{f.organisme ? ` · ${f.organisme}` : ''}</span>
+                  </span>
+                  <span class="pile" style="gap:0.2rem;justify-items:end">
+                    <strong class="mono">{montant(f.partPatient, monnaie)}</strong>
+                    <span class="puce st-{f.statut}">{libellesStatut[f.statut]}</span>
+                    {#if f.reste > 0}<span class="petit">Reste {montant(f.reste, monnaie)}</span>{/if}
+                  </span>
+                </summary>
+                {#if detail[f.id]}
+                  {@const x = detail[f.id]}
+                  <div class="pile" style="gap:0.6rem;padding-top:0.75rem">
+                    <ul class="lignes-patient">
+                      {#each x.lignes as l, j (j)}
+                        <li><span>{l.libelle}{l.quantite > 1 ? ` × ${l.quantite}` : ''}</span><span class="mono">{montant(l.montant, monnaie)}</span></li>
+                      {/each}
+                    </ul>
+                    <dl class="totaux-patient">
+                      {#if x.remise}<div><dt>Remise</dt><dd class="mono">− {montant(x.remise, monnaie)}</dd></div>{/if}
+                      {#if x.partOrganisme}<div><dt>Payé par {x.organisme}</dt><dd class="mono">{montant(x.partOrganisme, monnaie)}</dd></div>{/if}
+                      <div><dt>Votre part</dt><dd class="mono">{montant(x.partPatient, monnaie)}</dd></div>
+                      {#if x.statut !== 'pro_forma'}
+                        <div><dt>Déjà payé</dt><dd class="mono">{montant(x.paye, monnaie)}</dd></div>
+                        {#if x.reste > 0}<div class="reste"><dt>Reste à payer</dt><dd class="mono">{montant(x.reste, monnaie)}</dd></div>{/if}
+                      {/if}
+                    </dl>
+                    {#if x.statut === 'pro_forma'}<p class="petit" style="margin:0">Pro forma : c'est un devis, pas une facture à payer.</p>{/if}
+                    {#if x.echeance && x.reste > 0}<p class="petit" style="margin:0">Reste prévu pour le {date(x.echeance)}.</p>{/if}
+                    {#if x.paiements.length}
+                      <span class="etiquette">Mes reçus</span>
+                      <ul class="lignes-patient">
+                        {#each x.paiements as p (p.id)}
+                          <li>
+                            <span><span class="mono">{p.numero}</span> · {date(p.le)} · {libellesMode[p.mode] ?? p.mode}</span>
+                            <span class="mono">{montant(p.montant, monnaie)}</span>
+                          </li>
+                        {/each}
+                      </ul>
+                    {/if}
+                  </div>
+                {:else}
+                  <p class="petit" style="padding-top:0.75rem;margin:0">Chargement…</p>
+                {/if}
+              </details>
+            {:else}
+              <p class="carte vide">Pas encore de facture.</p>
+            {/each}
+          </section>
+        {/if}
+      {/if}
+
+      <p class="pied-patient petit">
+        Une question sur vos soins ? Appelez {moi.clinique.nom}{moi.clinique.telephone ? ` au ${moi.clinique.telephone}` : ''}.
+      </p>
+    </main>
+  </div>
+{/if}

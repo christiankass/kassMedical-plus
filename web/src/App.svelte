@@ -11,6 +11,8 @@
   import ImpressionCompteRendu from './pages/ImpressionCompteRendu.svelte';
   import ImpressionLabo from './pages/ImpressionLabo.svelte';
   import ImpressionCaisse from './pages/ImpressionCaisse.svelte';
+  import ImpressionAccesPatient from './pages/ImpressionAccesPatient.svelte';
+  import EspacePatient from './pages/EspacePatient.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
   import Icone from './lib/Icone.svelte';
 
@@ -20,10 +22,13 @@
   let message = $state('');
   let route = $state(lireRoute());
 
-  // Adresses : #/ (tableau de bord), #/module/<id>[/<sous-page>] et #/admin (espace administrateur).
+  // Adresses : #/ (tableau de bord), #/module/<id>[/<sous-page>], #/admin (espace administrateur)
+  // et #/patient[/<code clinique>] (espace patient).
   function lireRoute() {
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
     if (morceaux[0] === 'admin') return { page: 'admin' };
+    if (morceaux[0] === 'patient') return { page: 'patient', code: (morceaux[1] ?? '').toLowerCase() };
+    if (morceaux[0] === 'imprimer' && morceaux[1] === 'acces-patient') return { page: 'imprimer-acces', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'ordonnance') return { page: 'imprimer', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'compte-rendu') return { page: 'imprimer-cr', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && ['resultats', 'etiquettes'].includes(morceaux[1]))
@@ -99,6 +104,9 @@
   <p class="centre">Chargement…</p>
 {:else if config?.installation}
   <Installation {config} onInstalle={installe} />
+{:else if route.page === 'patient'}
+  <!-- L'espace patient a sa propre connexion, ici et sur le serveur en ligne. -->
+  <EspacePatient codeClinique={route.code} {config} />
 {:else if route.page === 'admin' || config?.enLigne}
   <!-- Le serveur en ligne n'a pas de connexion pour le personnel des cliniques. -->
   <EspaceAdmin enLigne={config?.enLigne} />
@@ -106,6 +114,8 @@
   <Connexion {message} onConnecte={connecte} />
 {:else if route.page === 'imprimer'}
   <ImpressionOrdonnance id={route.id} />
+{:else if route.page === 'imprimer-acces'}
+  <ImpressionAccesPatient id={route.id} />
 {:else if route.page === 'imprimer-cr'}
   <ImpressionCompteRendu id={route.id} />
 {:else if route.page === 'imprimer-labo'}

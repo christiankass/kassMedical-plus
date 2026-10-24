@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -292,11 +293,50 @@ func (s *Serveur) accesPatient(w http.ResponseWriter, r *http.Request) {
 // en ligne, si la clinique y est reliée.
 func (s *Serveur) adressesEspace(r *http.Request) map[string]any {
 	c := sessionDe(r).clinique
-	rep := map[string]any{"codeClinique": c.Code, "adresseEnLigne": ""}
+	rep := map[string]any{"codeClinique": c.Code, "adresseEnLigne": "", "adresseLocale": adresseLocale(r)}
 	if e, err := synchro.LireEtat(c.DB); err == nil && e.Liee {
 		rep["adresseEnLigne"] = strings.TrimRight(e.Adresse, "/")
 	}
 	return rep
+}
+
+// adresseLocale renvoie l'adresse du serveur sur le réseau de la
+// clinique, telle qu'un téléphone branché sur son Wi-Fi peut l'ouvrir.
+// Quand le poste de l'accueil est le serveur lui-même (adresse
+// « localhost »), on prend l'adresse de l'ordinateur sur le réseau.
+func adresseLocale(r *http.Request) string {
+	schema := "http"
+	if r.TLS != nil {
+		schema = "https"
+	}
+	hote, port, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		hote, port = r.Host, ""
+	}
+	if a := net.ParseIP(hote); (a != nil && a.IsLoopback()) || strings.EqualFold(hote, "localhost") {
+		if reseau := adresseReseau(); reseau != "" {
+			hote = reseau
+		}
+	}
+	if port != "" {
+		hote = net.JoinHostPort(hote, port)
+	}
+	return schema + "://" + hote
+}
+
+// adresseReseau renvoie la première adresse IPv4 privée de l'ordinateur
+// (192.168.x.x, 10.x.x.x…), ou rien.
+func adresseReseau() string {
+	adresses, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, a := range adresses {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsPrivate() {
+			return n.IP.String()
+		}
+	}
+	return ""
 }
 
 // donnerCodePatient crée l'accès du patient ou lui donne un nouveau code.
