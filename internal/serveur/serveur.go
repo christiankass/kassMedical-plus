@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/auth"
@@ -417,9 +418,12 @@ func (s *Serveur) connexion(w http.ResponseWriter, r *http.Request) {
 	entree.Action = audit.Connexion
 	audit.Enregistrer(c.DB, entree)
 	http.SetCookie(w, &http.Cookie{
-		Name:     NomCookie,
-		Value:    c.Code + "." + jeton,
-		Path:     "/",
+		Name:  NomCookie,
+		Value: c.Code + "." + jeton,
+		Path:  "/",
+		// Le cookie survit à la fermeture de la fenêtre : on reste connecté
+		// tant que la session vit (30 min sans activité, 12 h au plus).
+		Expires:  time.Now().Add(auth.DureeMax),
 		HttpOnly: true,
 		Secure:   r.TLS != nil,
 		SameSite: http.SameSiteStrictMode,
