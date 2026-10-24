@@ -224,6 +224,7 @@ func (s *Serveur) Handler() http.Handler {
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
 	mux.HandleFunc("POST /api/admin/connexion", s.connexionAdmin)
+	mux.HandleFunc("POST /api/admin/connexion/code", s.codeAdmin)
 	mux.HandleFunc("POST /api/admin/deconnexion", s.administrateur(s.deconnexionAdmin))
 	mux.HandleFunc("GET /api/admin/moi", s.administrateur(s.moiAdmin))
 	mux.HandleFunc("GET /api/admin/cliniques", s.administrateur(s.cliniquesAdmin))

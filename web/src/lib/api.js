@@ -218,6 +218,7 @@ export const api = {
   installation: (d) => appel('POST', '/api/installation', d),
   admin: {
     connexion: (identifiant, motDePasse) => appel('POST', '/api/admin/connexion', { identifiant, motDePasse }),
+    code: (jeton, code) => appel('POST', '/api/admin/connexion/code', { jeton, code }),
     deconnexion: () => appel('POST', '/api/admin/deconnexion', {}),
     moi: () => appel('GET', '/api/admin/moi'),
     cliniques: () => appel('GET', '/api/admin/cliniques'),

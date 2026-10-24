@@ -7,12 +7,14 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/pays"
+	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 )
 
@@ -134,6 +136,57 @@ func (s *Serveur) connexionAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		erreurInterne(w, err)
+		return
+	}
+	// Mot de passe juste : il reste le code à 6 chiffres du téléphone.
+	etape, err := s.Plateforme.OuvrirAttente(u, time.Now())
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"etape": etape})
+}
+
+// codeAdmin termine la connexion de l'administrateur avec le code à
+// 6 chiffres de son appli (et, la première fois, enregistre l'appli).
+func (s *Serveur) codeAdmin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Jeton string `json:"jeton"`
+		Code  string `json:"code"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	id, err := s.Plateforme.VerifierAttente(req.Jeton, req.Code, time.Now())
+	entree := audit.Entree{AdresseIP: ip(r)}
+	var u *auth.Utilisateur
+	if id != 0 {
+		entree.UtilisateurID = &id
+		if u, _ = auth.Lire(s.Plateforme.DB, id); u != nil {
+			entree.Identifiant = u.Identifiant
+		}
+	}
+	switch {
+	case errors.Is(err, plateforme.ErrAttente):
+		erreur(w, http.StatusUnauthorized, "Le délai pour taper le code est dépassé. Recommencez la connexion.")
+		return
+	case errors.Is(err, plateforme.ErrCodeBloque):
+		entree.Action = audit.CompteBloque
+		entree.Details = "trop de codes de vérification faux"
+		audit.Enregistrer(s.Plateforme.DB, entree)
+		erreur(w, http.StatusTooManyRequests, "Trop de codes faux : ce compte est bloqué pendant 15 minutes.")
+		return
+	case errors.Is(err, plateforme.ErrCode):
+		entree.Action = audit.EchecConnexion
+		entree.Details = "code de vérification faux"
+		audit.Enregistrer(s.Plateforme.DB, entree)
+		erreur(w, http.StatusUnauthorized, "Code incorrect. Tapez le code affiché en ce moment dans l'appli.")
+		return
+	case err != nil:
+		erreurInterne(w, err)
+		return
+	case u == nil:
+		erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
 		return
 	}
 	entree.Action = audit.Connexion

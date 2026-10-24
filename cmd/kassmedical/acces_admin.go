@@ -89,8 +89,17 @@ func changerMotDePasseAdmin(dossier string, entree io.Reader, sortie io.Writer) 
 		}
 		break
 	}
+	// Un téléphone perdu ou changé est aussi un accès perdu : la double
+	// vérification repart de zéro, et le compte est débloqué.
+	if err := plat.OublierDeuxFacteurs(choisi.id); err != nil {
+		return err
+	}
+	if _, err := plat.DB.Exec(`UPDATE utilisateurs SET echecs_code = 0, echecs_connexion = 0, bloque_jusqua = NULL WHERE id = ?`, choisi.id); err != nil {
+		return err
+	}
 	audit.Enregistrer(plat.DB, audit.Entree{Identifiant: "systeme", Action: audit.ChangementMotDePasse,
-		Cible: choisi.identifiant, Details: "mot de passe changé sur l'ordinateur serveur (accès perdu)"})
+		Cible: choisi.identifiant, Details: "mot de passe changé et double vérification remise à zéro sur l'ordinateur serveur (accès perdu)"})
 	fmt.Fprintf(sortie, "\nC'est fait. Connectez-vous avec l'identifiant « %s » et ce nouveau mot de passe.\n", choisi.identifiant)
+	fmt.Fprintln(sortie, "La double vérification est remise à zéro : à la connexion, photographiez le nouveau code QR avec l'appli de votre téléphone.")
 	return nil
 }
