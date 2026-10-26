@@ -5,11 +5,13 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -83,18 +85,43 @@ func SeparerCle(cle string) (cleServeur, empreinte string) {
 // clientEpingle renvoie un client qui n'accepte que le certificat dont
 // l'empreinte est dans la clé de liaison : personne d'autre ne peut se
 // faire passer pour le serveur en ligne, même sans nom de domaine.
+//
+// Avec un nom de domaine (https://app.kassmedical.com, derrière IIS), le
+// serveur montre un vrai certificat (Let's Encrypt) au lieu du certificat
+// fait maison : il est alors accepté s'il passe la vérification habituelle
+// (autorité reconnue, bon nom). Une adresse IP n'est jamais acceptée
+// autrement que par l'empreinte.
 func clientEpingle(base *http.Client, empreinte string) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	if t, ok := base.Transport.(*http.Transport); ok {
 		transport = t.Clone()
 	}
+	var racines *x509.CertPool
+	if transport.TLSClientConfig != nil {
+		racines = transport.TLSClientConfig.RootCAs
+	}
 	transport.TLSClientConfig = &tls.Config{
 		MinVersion: tls.VersionTLS12,
-		// La vérification habituelle (autorité, nom) est remplacée par
-		// celle de l'empreinte, plus stricte.
+		// La vérification habituelle est faite à la main ci-dessous,
+		// seulement quand l'empreinte ne correspond pas.
 		InsecureSkipVerify: true,
 		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 || certificat.Empreinte(cs.PeerCertificates[0].Raw) != empreinte {
+			if len(cs.PeerCertificates) == 0 {
+				return ErrCertificat
+			}
+			if certificat.Empreinte(cs.PeerCertificates[0].Raw) == empreinte {
+				return nil
+			}
+			if cs.ServerName == "" || net.ParseIP(cs.ServerName) != nil {
+				return ErrCertificat
+			}
+			intermediaires := x509.NewCertPool()
+			for _, c := range cs.PeerCertificates[1:] {
+				intermediaires.AddCert(c)
+			}
+			if _, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{
+				DNSName: cs.ServerName, Roots: racines, Intermediates: intermediaires,
+			}); err != nil {
 				return ErrCertificat
 			}
 			return nil
