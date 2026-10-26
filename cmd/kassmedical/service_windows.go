@@ -68,7 +68,11 @@ func lancerWindows(o *options) bool {
 	case o.fenetre:
 		// Lancé par le raccourci : pas de fenêtre noire, seulement l'application.
 		windows.NewLazySystemDLL("kernel32.dll").NewProc("FreeConsole").Call()
-		ouvrirFenetre(adresseLocale())
+		if o.admin {
+			ouvrirFenetre(adresseLocale()+"/#/admin", nomAdministration)
+		} else {
+			ouvrirFenetre(adresseLocale(), nomAffiche)
+		}
 		return true
 	case o.installerEL:
 		preparerConsole()
@@ -416,10 +420,19 @@ func ouvrirPareFeu(programme string) error {
 // Les raccourcis lancent « kassmedical.exe -fenetre » : kassMedical+
 // s'ouvre dans sa propre fenêtre, avec son icône K+ dans la barre des
 // tâches, qu'on peut épingler. Pour tous les comptes Windows.
-func cheminsRaccourcis() []string {
+func cheminsRaccourcis() []string { return cheminsNommes(nomAffiche) }
+
+// Le raccourci « kassMedical+ Administration » (-fenetre -admin) ouvre
+// l'espace administrateur dans la même fenêtre, sans navigateur ni
+// adresse à taper. Il n'existe que sur l'ordinateur du serveur.
+const nomAdministration = nomAffiche + " Administration"
+
+func cheminsRaccourcisAdmin() []string { return cheminsNommes(nomAdministration) }
+
+func cheminsNommes(nom string) []string {
 	return []string{
-		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nomAffiche),
-		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`, nomAffiche),
+		filepath.Join(os.Getenv("PUBLIC"), "Desktop", nom),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs`, nom),
 	}
 }
 
@@ -435,6 +448,7 @@ func ouvrirApplication() {
 
 func creerRaccourcis() error {
 	programme := programmeInstalle()
+	creerRaccourcisAdmin(programme)
 	for _, c := range cheminsRaccourcis() {
 		os.Remove(c + ".url")
 		os.Remove(c + ".lnk")
@@ -449,6 +463,17 @@ func creerRaccourcis() error {
 	}
 	return nil
 }
+
+// creerRaccourcisAdmin crée les raccourcis « kassMedical+ Administration »
+// et note qu'ils ont été créés : effacés ensuite, ils ne reviennent pas.
+func creerRaccourcisAdmin(programme string) {
+	for _, c := range cheminsRaccourcisAdmin() {
+		creerLnk(c+".lnk", programme, "-fenetre -admin", programme)
+	}
+	os.WriteFile(filepath.Join(dossierCommun(), marqueRaccourciAdmin), nil, 0o644)
+}
+
+const marqueRaccourciAdmin = "raccourci-admin.fait"
 
 // creerLnk fabrique un vrai raccourci Windows (.lnk) avec PowerShell. La
 // console du programme démarre réduite : on ne voit que la fenêtre.
@@ -480,6 +505,11 @@ func raccourcisAJour() {
 	}
 	if !a {
 		return
+	}
+	// Installations d'avant le raccourci de l'administration : il est
+	// ajouté une fois.
+	if !existe(filepath.Join(dossierCommun(), marqueRaccourciAdmin)) {
+		creerRaccourcisAdmin(programmeInstalle())
 	}
 	cible, _ := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command",
 		"(New-Object -ComObject WScript.Shell).CreateShortcut('"+cheminsRaccourcis()[0]+".lnk').Arguments").Output()
@@ -524,10 +554,11 @@ func desinstaller() {
 		fmt.Println("Service : " + err.Error())
 	}
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAffiche).Run()
-	for _, c := range cheminsRaccourcis() {
+	for _, c := range append(cheminsRaccourcis(), cheminsRaccourcisAdmin()...) {
 		os.Remove(c + ".url")
 		os.Remove(c + ".lnk")
 	}
+	os.Remove(filepath.Join(dossierCommun(), marqueRaccourciAdmin))
 	registry.DeleteKey(registry.LOCAL_MACHINE, cleDesinstaller)
 	fmt.Println()
 	fmt.Println("kassMedical+ est désinstallé. Les données restent dans " + dossierCommun() + ".")

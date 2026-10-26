@@ -22,7 +22,7 @@ var (
 // le moteur d'Edge présent sur Windows 10 et 11). C'est le programme
 // kassmedical.exe qui la possède : la barre des tâches montre donc son
 // icône K+. Sans WebView2, on se rabat sur le navigateur habituel.
-func ouvrirFenetre(url string) {
+func ouvrirFenetre(url, titre string) {
 	runtime.LockOSThread()
 	donnees := filepath.Join(os.Getenv("LOCALAPPDATA"), nomAffiche, "fenetre")
 	os.MkdirAll(donnees, 0o755)
@@ -30,7 +30,7 @@ func ouvrirFenetre(url string) {
 		DataPath:  donnees,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title: nomAffiche, Width: 1280, Height: 800, Center: true,
+			Title: titre, Width: 1280, Height: 800, Center: true,
 		},
 	})
 	if w == nil {
