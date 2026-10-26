@@ -52,6 +52,7 @@ type options struct {
 	desinstaller bool
 	motDePasse   bool
 	fenetre      bool
+	admin        bool // avec -fenetre : ouvrir l'espace administrateur
 	restaurer    string
 	cle          string // clé des sauvegardes donnée pour -restaurer
 	voirCle      bool
@@ -78,6 +79,7 @@ func main() {
 	flag.BoolVar(&o.desinstaller, "desinstaller", false, "retirer le service Windows (les données sont gardées)")
 	flag.BoolVar(&o.motDePasse, "mot-de-passe-admin", false, "choisir un nouveau mot de passe administrateur kassMedical+ (accès perdu)")
 	flag.BoolVar(&o.fenetre, "fenetre", false, "ouvrir kassMedical+ dans sa propre fenêtre (raccourci du bureau)")
+	flag.BoolVar(&o.admin, "admin", false, "avec -fenetre : ouvrir l'espace administrateur kassMedical+ (raccourci « kassMedical+ Administration »)")
 	flag.StringVar(&o.restaurer, "restaurer", "", "revenir à une sauvegarde quotidienne (date AAAA-MM-JJ, ou « liste » pour les voir)")
 	flag.StringVar(&o.cle, "cle", "", "avec -restaurer : clé de secours des sauvegardes (sauvegardes venues d'un autre ordinateur)")
 	flag.BoolVar(&o.voirCle, "cle-sauvegardes", false, "afficher la clé de secours des sauvegardes, à recopier et garder en lieu sûr")

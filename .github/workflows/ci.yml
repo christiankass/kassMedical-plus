@@ -100,6 +100,14 @@ jobs:
           $f = Get-Process kassmedical -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'kassMedical+' }
           if (-not $f) { Get-Process kassmedical | Format-Table Id, MainWindowTitle; throw "fenêtre kassMedical+ absente" }
           $f | Stop-Process -Force
+          # Le raccourci de l'administration ouvre l'espace administrateur dans la même fenêtre.
+          $a = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\kassMedical+ Administration.lnk")
+          if ($a.TargetPath -notlike '*kassmedical.exe' -or $a.Arguments -ne '-fenetre -admin') { throw "raccourci admin : $($a.TargetPath) $($a.Arguments)" }
+          Start-Process $a.TargetPath -ArgumentList '-fenetre', '-admin'
+          Start-Sleep -Seconds 8
+          $f = Get-Process kassmedical -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'kassMedical+ Administration' }
+          if (-not $f) { Get-Process kassmedical | Format-Table Id, MainWindowTitle; throw "fenêtre de l'administration absente" }
+          $f | Stop-Process -Force
           if (-not (Test-Path "$env:ProgramData\kassMedical+\donnees\plateforme.db")) { throw "données absentes" }
 
       - name: Réparer quand un autre programme prend localhost:8080
