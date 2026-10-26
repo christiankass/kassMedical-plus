@@ -576,10 +576,30 @@ func (s *Serveur) sansCode(r *http.Request) bool {
 	return s.Service && a != nil && a.IsLoopback()
 }
 
+// ip renvoie l'adresse de l'appareil qui fait la demande. Derrière IIS
+// (app.kassmedical.com), la demande arrive de l'ordinateur lui-même :
+// on prend alors l'adresse transmise par IIS dans X-Forwarded-For.
+// Cet en-tête n'est cru que venant de l'ordinateur lui-même, sinon
+// n'importe qui pourrait l'inventer.
 func ip(r *http.Request) string {
 	hote, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		hote = r.RemoteAddr
 	}
-	return hote
+	if a := net.ParseIP(hote); a == nil || !a.IsLoopback() {
+		return hote
+	}
+	liste := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	transmise := strings.TrimSpace(liste[len(liste)-1])
+	if transmise == "" {
+		return hote
+	}
+	// IIS ajoute le port : « 41.243.10.5:52114 » ou « [2001:db8::1]:52114 ».
+	if h, _, err := net.SplitHostPort(transmise); err == nil {
+		transmise = h
+	}
+	if net.ParseIP(transmise) == nil {
+		return hote
+	}
+	return transmise
 }
