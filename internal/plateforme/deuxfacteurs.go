@@ -35,10 +35,11 @@ var (
 )
 
 type attente struct {
-	id     int64
-	secret string
-	nouvel bool // première configuration : le secret n'est pas encore enregistré
-	expire time.Time
+	id       int64
+	clinique string // directeur d'une clinique (accès à distance) ; vide pour un administrateur
+	secret   string
+	nouvel   bool // première configuration : le secret n'est pas encore enregistré
+	expire   time.Time
 }
 
 // Etape est ce que la page reçoit après un mot de passe juste.
@@ -73,6 +74,13 @@ func (p *Plateforme) OuvrirAttente(u *auth.Utilisateur, maintenant time.Time) (E
 		e.Secret = a.secret
 		e.Lien = totp.Lien(a.secret, "kassMedical+", u.Identifiant)
 	}
+	p.garder(e.Jeton, a, maintenant)
+	return e, nil
+}
+
+// garder met une connexion en attente du code, et oublie les attentes
+// expirées.
+func (p *Plateforme) garder(jeton string, a *attente, maintenant time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.attentes == nil {
@@ -83,8 +91,7 @@ func (p *Plateforme) OuvrirAttente(u *auth.Utilisateur, maintenant time.Time) (E
 			delete(p.attentes, j)
 		}
 	}
-	p.attentes[e.Jeton] = a
-	return e, nil
+	p.attentes[jeton] = a
 }
 
 // VerifierAttente contrôle le code. S'il est bon, l'attente est close et
@@ -94,7 +101,7 @@ func (p *Plateforme) VerifierAttente(jeton, code string, maintenant time.Time) (
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	a := p.attentes[jeton]
-	if a == nil || maintenant.After(a.expire) {
+	if a == nil || a.clinique != "" || maintenant.After(a.expire) {
 		delete(p.attentes, jeton)
 		return 0, ErrAttente
 	}

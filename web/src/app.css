@@ -837,3 +837,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   text-decoration: underline; font: inherit; cursor: pointer; box-shadow: none;
 }
 .lien-bouton:hover { background: none; }
+
+/* Accès du directeur depuis internet : rappel de la date de la copie */
+.bandeau-distance { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1rem; padding: 0.7rem 1rem;
+  border: 1px solid var(--info); border-radius: 10px; background: var(--info-pale); color: var(--encre); }
+.bandeau-distance .icone { color: var(--info); flex: none; }
+.case-texte { align-items: flex-start; font-weight: 400; line-height: 1.4; }
+.case-texte input { margin-top: 0.2rem; }

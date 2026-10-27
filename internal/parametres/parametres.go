@@ -42,14 +42,18 @@ type Coordonnees struct {
 	Logo              bool   `json:"logo"` // vrai si un logo a été envoyé
 	// RemiseMax est la remise (en %) que le caissier peut accorder seul.
 	RemiseMax int `json:"remiseMax"`
+	// AccesDistance : le directeur peut consulter la copie en ligne
+	// depuis internet (lecture seule).
+	AccesDistance bool `json:"accesDistance"`
 }
 
 // LireCoordonnees renvoie les coordonnées de la clinique.
 func LireCoordonnees(db *sql.DB) (Coordonnees, error) {
 	var c Coordonnees
 	err := db.QueryRow(`SELECT code, nom, pays, monnaie, monnaie_secondaire, adresse, telephone, logo IS NOT NULL,
-		remise_max FROM clinique LIMIT 1`).
-		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo, &c.RemiseMax)
+		remise_max, acces_distance FROM clinique LIMIT 1`).
+		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo, &c.RemiseMax,
+			&c.AccesDistance)
 	if p, ok := pays.Trouver(c.Pays); ok {
 		c.NomPays = p.Nom
 	}
@@ -90,6 +94,13 @@ func DefinirRemiseMax(db *sql.DB, pourcentage int) error {
 		return ErreurSaisie("La remise maximale doit être comprise entre 0 et 100 %.")
 	}
 	_, err := db.Exec(`UPDATE clinique SET remise_max = ?`, pourcentage)
+	return err
+}
+
+// DefinirAccesDistance autorise ou non le directeur à consulter, depuis
+// internet, la copie des données gardée sur le serveur en ligne.
+func DefinirAccesDistance(db *sql.DB, autorise bool) error {
+	_, err := db.Exec(`UPDATE clinique SET acces_distance = ?`, autorise)
 	return err
 }
 

@@ -140,6 +140,32 @@ func Authentifier(db *sql.DB, identifiant, mdp string) (*Utilisateur, error) {
 	return &u, nil
 }
 
+// Verifier contrôle un mot de passe sans rien écrire dans la base : le
+// serveur en ligne ne fait que lire la copie d'une clinique et compte
+// les essais faux de son côté. Un compte inconnu, désactivé ou au mot de
+// passe faux donne ErrIdentifiants ; l'utilisateur est rendu s'il existe.
+func Verifier(db *sql.DB, identifiant, mdp string) (*Utilisateur, error) {
+	var (
+		u     Utilisateur
+		hash  string
+		actif bool
+	)
+	err := db.QueryRow(`SELECT id, identifiant, nom_complet, role, mot_de_passe_hash, actif
+		FROM utilisateurs WHERE identifiant = ?`, identifiant).
+		Scan(&u.ID, &u.Identifiant, &u.NomComplet, &u.Role, &hash, &actif)
+	if errors.Is(err, sql.ErrNoRows) {
+		bcrypt.CompareHashAndPassword(hashLeurre, []byte(mdp))
+		return nil, ErrIdentifiants
+	}
+	if err != nil {
+		return nil, err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(mdp)) != nil || !actif {
+		return &u, ErrIdentifiants
+	}
+	return &u, nil
+}
+
 // Lire renvoie un compte actif d'après son numéro.
 func Lire(db *sql.DB, id int64) (*Utilisateur, error) {
 	var u Utilisateur

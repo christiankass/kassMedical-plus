@@ -15,8 +15,8 @@
     { id: 'tarifs', titre: 'Consultations et tarifs' },
     { id: 'conventions', titre: 'Organismes conventionnés' },
     { id: 'personnel', titre: 'Personnel' },
-    { id: 'import', titre: 'Import Excel' },
-    { id: 'maj', titre: 'Mise à jour' },
+    // Depuis internet, on ne fait que lire : pas d'import ni de mise à jour.
+    ...(moi.distance ? [] : [{ id: 'import', titre: 'Import Excel' }, { id: 'maj', titre: 'Mise à jour' }]),
   ];
   let onglet = $state('clinique');
   let donnees = $state(null);
@@ -46,12 +46,25 @@
 
   // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
   let copie = $state(null);
+  let accesDistance = $state(false);
+  let erreurDistance = $state('');
+
+  async function changerAccesDistance() {
+    erreurDistance = '';
+    try {
+      await api.accesDistance(accesDistance);
+    } catch (e) {
+      accesDistance = !accesDistance;
+      if (!gerer(e)) erreurDistance = e.message;
+    }
+  }
 
   // Le cadre se met à jour tout seul, sans recharger la page.
   const lireCopie = () => api.synchro().then((e) => (copie = e)).catch(() => {});
 
   onMount(() => {
     charger();
+    if (moi.distance) return;
     lireCopie();
     const minuteur = setInterval(lireCopie, 10_000);
     return () => clearInterval(minuteur);
@@ -63,6 +76,7 @@
       const c = donnees.parametres.clinique;
       coord = { nom: c.nom, adresse: c.adresse, telephone: c.telephone };
       remiseMax = c.remiseMax;
+      accesDistance = c.accesDistance;
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
     }
@@ -175,7 +189,7 @@
         </dl>
         <p class="petit">Le pays et la monnaie sont fixés par kassMedical+ à l'ouverture de la clinique.</p>
       </div>
-      {#if copie}
+      {#if copie && !moi.distance}
         <div class="carte pile">
           <h2>Copie en ligne</h2>
           {#if !copie.liee}
@@ -196,6 +210,12 @@
             {:else if copie.enAttente === 0}
               <p class="succes" style="margin:0">Tout est copié.</p>
             {/if}
+            <label class="case case-texte">
+              <input id="p-acces-distance" type="checkbox" bind:checked={accesDistance} onchange={changerAccesDistance} />
+              <span>Le directeur peut consulter cette copie depuis internet, sur app.kassmedical.com, en lecture seule
+                (avec le code de son téléphone).</span>
+            </label>
+            {#if erreurDistance}<p class="alerte" role="alert">{erreurDistance}</p>{/if}
           {/if}
         </div>
       {/if}

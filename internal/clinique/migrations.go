@@ -481,6 +481,10 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 	migrationSoins,
 	// 13 : espace patient (étape 14)
 	migrationEspacePatient,
+
+	// 14 : accès du directeur à distance, en lecture seule (choix fait
+	// sur le serveur de la clinique, recopié sur le serveur en ligne)
+	`ALTER TABLE clinique ADD COLUMN acces_distance INTEGER NOT NULL DEFAULT 0;`,
 }
 
 const migrationLaboratoire = `
