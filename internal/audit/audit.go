@@ -101,6 +101,12 @@ const (
 	RetraitAccesPatient   = "retrait_acces_patient"
 	ConnexionPatient      = "connexion_patient"
 	EchecConnexionPatient = "echec_connexion_patient"
+
+	// Multi-sites
+	CreationGroupe     = "creation_groupe"
+	ModificationGroupe = "modification_groupe"
+	SuppressionGroupe  = "suppression_groupe"
+	RangementSite      = "rangement_site"
 )
 
 // Entree est une ligne du journal.

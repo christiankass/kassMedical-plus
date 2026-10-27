@@ -97,6 +97,18 @@ CREATE TABLE acces_distance (
 	PRIMARY KEY (clinique, utilisateur_id)
 );
 `,
+	// 5 : groupes de cliniques (plusieurs sites d'un même propriétaire),
+	// avec un prix d'abonnement pour tout le groupe.
+	`
+CREATE TABLE groupes (
+	id      INTEGER PRIMARY KEY,
+	nom     TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	prix    INTEGER NOT NULL DEFAULT 0,
+	devise  TEXT NOT NULL DEFAULT 'USD',
+	cree_le TEXT NOT NULL
+);
+ALTER TABLE abonnements ADD COLUMN groupe_id INTEGER REFERENCES groupes(id);
+`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant
