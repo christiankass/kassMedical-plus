@@ -182,16 +182,20 @@ input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin:
    ses textes deviennent gras et flous. Le fond uni de la partie droite
    garde aussi ses textes nets pendant le défilement. */
 .menu { min-height: 0; overflow-y: auto; }
+/* Sous Windows, un texte blanc sur fond foncé paraît plus épais et flou
+   que le même texte foncé sur fond clair : le menu prend la version fine
+   (Light) de la police pour paraître aussi net que la partie droite. */
+.menu { font-weight: 300; }
 .menu .marque { padding: 0 0.5rem 0.2rem; color: #fff; }
 .menu .marque .plus { color: #fff; }
 /* Le logo garde ses couleurs sur une pastille blanche, comme une icône d'application. */
 .menu .marque .logo { background: #fff; border-radius: 10px; padding: 4px; width: 40px; height: 40px; box-shadow: 0 2px 6px rgba(9, 60, 80, 0.2); }
 .menu .clinique { padding: 0.2rem 0.5rem 0.9rem; color: #fff; font-size: 0.9rem; }
-.menu .groupe { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; padding: 0.9rem 0.6rem 0.25rem; font-weight: 700; }
+.menu .groupe { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; padding: 0.9rem 0.6rem 0.25rem; font-weight: 500; }
 .menu a.lien { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.65rem; border-radius: var(--r-md); text-decoration: none; color: #fff; font-size: 0.95rem; }
 .menu a.lien .icone { opacity: 1; }
 .menu a.lien:hover { background: rgba(255, 255, 255, 0.14); }
-.menu a.lien.actif { background: var(--surface); color: var(--turquoise); font-weight: 600; box-shadow: 0 2px 8px rgba(9, 60, 80, 0.18); }
+.menu a.lien.actif { background: var(--surface); color: var(--turquoise); font-weight: 500; box-shadow: 0 2px 8px rgba(9, 60, 80, 0.18); }
 .menu a.lien.actif .icone { opacity: 1; }
 .menu a.lien:focus-visible { outline-color: #fff; }
 .icone { display: inline-flex; flex: none; }
