@@ -60,6 +60,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", s.config)
 	mux.HandleFunc("POST /api/connexion", s.connexion)
+	mux.HandleFunc("POST /api/connexion/code", s.codeDistance)
 	mux.HandleFunc("POST /api/deconnexion", s.authentifie(s.deconnexion))
 	mux.HandleFunc("GET /api/moi", s.authentifie(s.moi))
 	mux.HandleFunc("GET /api/modules/{id}", s.authentifie(s.module))
@@ -73,6 +74,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/parametres/clinique", param(s.modifierCoordonnees))
 	mux.HandleFunc("PUT /api/parametres/logo", param(s.modifierLogo))
 	mux.HandleFunc("PUT /api/parametres/caisse", param(s.modifierRemiseMax))
+	mux.HandleFunc("PUT /api/parametres/acces-distance", param(s.modifierAccesDistance))
 	mux.HandleFunc("GET /api/parametres/import", param(s.champsImport))
 	mux.HandleFunc("GET /api/parametres/import/{quoi}/modele", param(s.modeleImport))
 	mux.HandleFunc("POST /api/parametres/import/{quoi}", param(s.importer))
@@ -275,7 +277,7 @@ func (s *Serveur) authentifie(suivant http.HandlerFunc) http.HandlerFunc {
 		}
 		u, err := auth.Session(c.DB, jeton)
 		if errors.Is(err, auth.ErrSessionExpiree) {
-			audit.Enregistrer(c.DB, audit.Entree{UtilisateurID: &u.ID, Identifiant: u.Identifiant,
+			s.noter(c, audit.Entree{UtilisateurID: &u.ID, Identifiant: u.Identifiant,
 				Action: audit.SessionExpiree, AdresseIP: ip(r)})
 			effacerCookie(w)
 			erreur(w, http.StatusUnauthorized, "Votre session a expiré après une période d'inactivité. Veuillez vous reconnecter.")
@@ -289,7 +291,11 @@ func (s *Serveur) authentifie(suivant http.HandlerFunc) http.HandlerFunc {
 			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
 			return
 		}
-		if s.cliniqueFermee(w, c) {
+		if s.EnLigne {
+			if s.distanceFermee(w, r, c, u) {
+				return
+			}
+		} else if s.cliniqueFermee(w, c) {
 			return
 		}
 		ctx := context.WithValue(r.Context(), cleContexte{}, &session{clinique: c, utilisateur: u, jeton: jeton})
@@ -314,7 +320,7 @@ func (s *Serveur) verifierAcces(w http.ResponseWriter, r *http.Request, m roles.
 	if m.Peut(se.utilisateur.Role) {
 		return true
 	}
-	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+	s.noter(se.clinique, audit.Entree{UtilisateurID: &se.utilisateur.ID,
 		Identifiant: se.utilisateur.Identifiant, Action: audit.AccesRefuse, Cible: m.ID, AdresseIP: ip(r)})
 	erreur(w, http.StatusForbidden, "Accès refusé : votre rôle ne permet pas d'ouvrir cette page.")
 	return false
@@ -388,6 +394,10 @@ func (s *Serveur) connexion(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusUnauthorized, "Code clinique, identifiant ou mot de passe incorrect.")
 		return
 	}
+	if s.EnLigne {
+		s.connexionDistance(w, r, c, req.Identifiant, req.MotDePasse)
+		return
+	}
 	if s.cliniqueFermee(w, c) {
 		return
 	}
@@ -418,6 +428,11 @@ func (s *Serveur) connexion(w http.ResponseWriter, r *http.Request) {
 	}
 	entree.Action = audit.Connexion
 	audit.Enregistrer(c.DB, entree)
+	s.ouvrirSession(w, r, c, u, jeton)
+}
+
+// ouvrirSession pose le cookie de session et renvoie le compte connecté.
+func (s *Serveur) ouvrirSession(w http.ResponseWriter, r *http.Request, c *clinique.Clinique, u *auth.Utilisateur, jeton string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:  NomCookie,
 		Value: c.Code + "." + jeton,
@@ -438,7 +453,7 @@ func (s *Serveur) deconnexion(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+	s.noter(se.clinique, audit.Entree{UtilisateurID: &se.utilisateur.ID,
 		Identifiant: se.utilisateur.Identifiant, Action: audit.Deconnexion, AdresseIP: ip(r)})
 	effacerCookie(w)
 	w.WriteHeader(http.StatusNoContent)
@@ -459,12 +474,21 @@ func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *aut
 		erreurInterne(w, err)
 		return
 	}
-	envoyer(w, map[string]any{
+	rep := map[string]any{
 		"utilisateur": u,
 		"libelleRole": roles.Libelles[u.Role],
 		"clinique":    coord,
 		"modules":     modules,
-	})
+	}
+	if s.EnLigne {
+		// Accès à distance : la page dit de quand date la copie.
+		distance := map[string]any{"copieDu": ""}
+		if a, err := s.Plateforme.LireAbonnement(c.Code); err == nil {
+			distance["copieDu"] = a.DerniereSynchro
+		}
+		rep["distance"] = distance
+	}
+	envoyer(w, rep)
 }
 
 func (s *Serveur) module(w http.ResponseWriter, r *http.Request) {
@@ -477,7 +501,7 @@ func (s *Serveur) module(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	se := sessionDe(r)
-	audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID,
+	s.noter(se.clinique, audit.Entree{UtilisateurID: &se.utilisateur.ID,
 		Identifiant: se.utilisateur.Identifiant, Action: audit.OuverturePage, Cible: m.ID, AdresseIP: ip(r)})
 	envoyer(w, m)
 }

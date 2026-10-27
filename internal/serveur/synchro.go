@@ -71,14 +71,9 @@ func (s *Serveur) SynchroniserEnBoucle(ctx context.Context) {
 	}
 }
 
-// cliniqueSuspendue répond à la place de la page quand kassMedical+ a
-// suspendu la clinique, ou quand on se connecte à une clinique sur le
-// serveur en ligne (qui n'en garde qu'une copie).
+// cliniqueFermee répond à la place de la page quand kassMedical+ a
+// suspendu la clinique. Sur le serveur en ligne, c'est distanceFermee.
 func (s *Serveur) cliniqueFermee(w http.ResponseWriter, c *clinique.Clinique) bool {
-	if s.EnLigne {
-		erreur(w, http.StatusForbidden, "Ce serveur en ligne garde seulement une copie des données. Travaillez sur le serveur de votre clinique.")
-		return true
-	}
 	suspendue, motif, err := synchro.Suspendue(c.DB)
 	if err != nil {
 		erreurInterne(w, err)

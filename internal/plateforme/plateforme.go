@@ -82,6 +82,21 @@ CREATE TABLE deux_facteurs (
 );
 ALTER TABLE utilisateurs ADD COLUMN echecs_code INTEGER NOT NULL DEFAULT 0;
 `,
+	// 4 : accès des directeurs à distance (serveur en ligne) : code de
+	// leur téléphone et essais faux. Gardé ici, jamais dans la copie de
+	// la clinique, que chaque envoi peut réécrire.
+	`
+CREATE TABLE acces_distance (
+	clinique       TEXT NOT NULL,
+	utilisateur_id INTEGER NOT NULL,
+	secret         TEXT NOT NULL DEFAULT '',
+	dernier_pas    INTEGER NOT NULL DEFAULT 0,
+	active_le      TEXT NOT NULL DEFAULT '',
+	echecs         INTEGER NOT NULL DEFAULT 0,
+	bloque_jusqua  TEXT,
+	PRIMARY KEY (clinique, utilisateur_id)
+);
+`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant
