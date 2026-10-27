@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { api, initiales } from './lib/api.js';
+  import { api, dateHeure, initiales } from './lib/api.js';
   import Marque from './lib/Marque.svelte';
   import Connexion from './pages/Connexion.svelte';
   import Installation from './pages/Installation.svelte';
@@ -107,8 +107,7 @@
 {:else if route.page === 'patient'}
   <!-- L'espace patient a sa propre connexion, ici et sur le serveur en ligne. -->
   <EspacePatient codeClinique={route.code} {config} />
-{:else if route.page === 'admin' || config?.enLigne}
-  <!-- Le serveur en ligne n'a pas de connexion pour le personnel des cliniques. -->
+{:else if route.page === 'admin'}
   <EspaceAdmin enLigne={config?.enLigne} />
 {:else if !moi}
   <Connexion {message} onConnecte={connecte} />
@@ -145,7 +144,15 @@
         <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
-        {#if moi.utilisateur.role === 'directeur'}
+        {#if moi.distance}
+          <p class="bandeau-distance" role="status">
+            <Icone nom="internet" />
+            <span><strong>Consultation depuis internet, en lecture seule.</strong>
+              {moi.distance.copieDu
+                ? `Données envoyées par la clinique le ${dateHeure(moi.distance.copieDu)}.`
+                : "La clinique n'a encore rien envoyé."}</span>
+          </p>
+        {:else if moi.utilisateur.role === 'directeur'}
           <MiseAJour charger={api.miseAJour} installer={api.installerMiseAJour} />
         {/if}
         {#if route.page === 'module'}

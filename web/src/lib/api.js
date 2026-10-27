@@ -49,6 +49,7 @@ export const api = {
   pays: () => appel('GET', '/api/pays'),
   connexion: (clinique, identifiant, motDePasse) =>
     appel('POST', '/api/connexion', { clinique, identifiant, motDePasse }),
+  codeDistance: (jeton, code) => appel('POST', '/api/connexion/code', { jeton, code }),
   deconnexion: () => appel('POST', '/api/deconnexion', {}),
   moi: () => appel('GET', '/api/moi'),
   module: (id) => appel('GET', `/api/modules/${encodeURIComponent(id)}`),
@@ -203,6 +204,7 @@ export const api = {
     releve: (id, mois) => appel('GET', `/api/caisse/releves/${id}?mois=${mois}`),
   },
   remiseMax: (remiseMax) => appel('PUT', '/api/parametres/caisse', { remiseMax }),
+  accesDistance: (autorise) => appel('PUT', '/api/parametres/acces-distance', { autorise }),
 
   // Import des données existantes (directeur)
   champsImport: () => appel('GET', '/api/parametres/import'),
