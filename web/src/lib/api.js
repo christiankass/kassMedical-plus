@@ -244,6 +244,12 @@ export const api = {
     nouvelleCle: (code) => appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/cle`, {}),
     suspendre: (code, suspendue, motif = '') =>
       appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/suspension`, { suspendue, motif }),
+    rangerSite: (code, groupe) => appel('PUT', `/api/admin/abonnements/${encodeURIComponent(code)}/groupe`, { groupe }),
+    groupes: () => appel('GET', '/api/admin/groupes'),
+    creerGroupe: (g) => appel('POST', '/api/admin/groupes', g),
+    modifierGroupe: (id, g) => appel('PUT', `/api/admin/groupes/${id}`, g),
+    supprimerGroupe: (id) => appel('DELETE', `/api/admin/groupes/${id}`),
+    suspendreGroupe: (id, suspendue, motif = '') => appel('POST', `/api/admin/groupes/${id}/suspension`, { suspendue, motif }),
   },
 };
 

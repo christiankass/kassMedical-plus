@@ -26,6 +26,7 @@ type Abonnement struct {
 	DerniereSynchro string `json:"derniereSynchro"`
 	EnAttente       int    `json:"enAttente"`
 	LignesRecues    int64  `json:"lignesRecues"`
+	GroupeID        *int64 `json:"groupeId"`
 }
 
 // ErrAbonnement signale un abonnement inconnu.
@@ -78,7 +79,7 @@ func (p *Plateforme) NouvelleCle(code string) (string, error) {
 
 // Abonnements renvoie les cliniques clientes.
 func (p *Plateforme) Abonnements() ([]Abonnement, error) {
-	rows, err := p.DB.Query(`SELECT code, nom, suspendue, motif, cree_le, derniere_synchro, en_attente, lignes_recues
+	rows, err := p.DB.Query(`SELECT code, nom, suspendue, motif, cree_le, derniere_synchro, en_attente, lignes_recues, groupe_id
 		FROM abonnements ORDER BY nom`)
 	if err != nil {
 		return nil, err
@@ -87,7 +88,7 @@ func (p *Plateforme) Abonnements() ([]Abonnement, error) {
 	l := []Abonnement{}
 	for rows.Next() {
 		var a Abonnement
-		if err := rows.Scan(&a.Code, &a.Nom, &a.Suspendue, &a.Motif, &a.CreeLe, &a.DerniereSynchro, &a.EnAttente, &a.LignesRecues); err != nil {
+		if err := rows.Scan(&a.Code, &a.Nom, &a.Suspendue, &a.Motif, &a.CreeLe, &a.DerniereSynchro, &a.EnAttente, &a.LignesRecues, &a.GroupeID); err != nil {
 			return nil, err
 		}
 		l = append(l, a)
@@ -98,8 +99,8 @@ func (p *Plateforme) Abonnements() ([]Abonnement, error) {
 // LireAbonnement renvoie l'abonnement d'une clinique.
 func (p *Plateforme) LireAbonnement(code string) (Abonnement, error) {
 	var a Abonnement
-	err := p.DB.QueryRow(`SELECT code, nom, suspendue, motif, cree_le, derniere_synchro, en_attente, lignes_recues
-		FROM abonnements WHERE code = ?`, code).Scan(&a.Code, &a.Nom, &a.Suspendue, &a.Motif, &a.CreeLe, &a.DerniereSynchro, &a.EnAttente, &a.LignesRecues)
+	err := p.DB.QueryRow(`SELECT code, nom, suspendue, motif, cree_le, derniere_synchro, en_attente, lignes_recues, groupe_id
+		FROM abonnements WHERE code = ?`, code).Scan(&a.Code, &a.Nom, &a.Suspendue, &a.Motif, &a.CreeLe, &a.DerniereSynchro, &a.EnAttente, &a.LignesRecues, &a.GroupeID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, ErrAbonnement
 	}

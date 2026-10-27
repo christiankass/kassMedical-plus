@@ -16,6 +16,18 @@
   // Action en cours sur une ligne : { code, type: 'suspendre' | 'cle', motif }
   let action = $state(null);
 
+  // Groupes : les sites d'un même propriétaire, avec un seul prix.
+  let groupes = $state([]);
+  const devises = ['USD', 'EUR', 'CDF', 'XAF', 'XOF'];
+  // { id?, nom, prix, devise } pendant la création ou la modification
+  let formGroupe = $state(null);
+  // { id, nom, type: 'suspendre' | 'supprimer', motif }
+  let actionGroupe = $state(null);
+
+  const nomDuSite = (code) => fiches.find((f) => f.code === code)?.nom ?? code;
+  const groupeSuspendu = (g) => g.sites.length > 0 && g.sites.every((c) => fiches.find((f) => f.code === c)?.suspendue);
+  const prix = (g) => `${g.prix.toLocaleString('fr-FR')} ${g.devise} par mois`;
+
   const adresse = location.origin;
   // Ouvert sur le serveur lui-même : la clinique, elle, doit utiliser
   // l'adresse IP publique du serveur (ou son nom de domaine).
@@ -27,7 +39,7 @@
 
   async function charger() {
     try {
-      fiches = await api.admin.abonnements();
+      [fiches, groupes] = await Promise.all([api.admin.abonnements(), api.admin.groupes()]);
     } catch (e) {
       gerer(e);
     }
@@ -38,11 +50,83 @@
     else erreur = e.message;
   }
 
-  function nouveau() {
+  function fermerTout() {
     erreur = '';
     cleMontree = null;
     action = null;
+    formulaire = null;
+    formGroupe = null;
+    actionGroupe = null;
+  }
+
+  function nouveau() {
+    fermerTout();
     formulaire = { nom: '', code: '' };
+  }
+
+  function editerGroupe(g) {
+    fermerTout();
+    formGroupe = g ? { id: g.id, nom: g.nom, prix: g.prix, devise: g.devise } : { nom: '', prix: 0, devise: 'USD' };
+  }
+
+  async function enregistrerGroupe(ev) {
+    ev.preventDefault();
+    erreur = '';
+    envoi = true;
+    try {
+      const { id, ...g } = formGroupe;
+      g.prix = Number(g.prix) || 0;
+      if (id) await api.admin.modifierGroupe(id, g);
+      else await api.admin.creerGroupe(g);
+      formGroupe = null;
+      await charger();
+    } catch (e) {
+      gerer(e);
+    } finally {
+      envoi = false;
+    }
+  }
+
+  function ouvrirGroupe(g, type) {
+    fermerTout();
+    actionGroupe = { id: g.id, nom: g.nom, type, motif: '' };
+  }
+
+  async function confirmerGroupe(ev) {
+    ev.preventDefault();
+    erreur = '';
+    envoi = true;
+    try {
+      if (actionGroupe.type === 'supprimer') await api.admin.supprimerGroupe(actionGroupe.id);
+      else await api.admin.suspendreGroupe(actionGroupe.id, true, actionGroupe.motif);
+      actionGroupe = null;
+      await charger();
+    } catch (e) {
+      gerer(e);
+    } finally {
+      envoi = false;
+    }
+  }
+
+  async function reactiverGroupe(g) {
+    erreur = '';
+    try {
+      await api.admin.suspendreGroupe(g.id, false);
+      await charger();
+    } catch (e) {
+      gerer(e);
+    }
+  }
+
+  async function ranger(f, valeur) {
+    erreur = '';
+    try {
+      await api.admin.rangerSite(f.code, valeur === '' ? null : Number(valeur));
+      await charger();
+    } catch (e) {
+      gerer(e);
+      await charger();
+    }
   }
 
   async function creer(ev) {
@@ -77,8 +161,7 @@
   }
 
   function ouvrir(f, type) {
-    erreur = '';
-    cleMontree = null;
+    fermerTout();
     action = { code: f.code, nom: f.nom, type, motif: '' };
   }
 
@@ -182,11 +265,107 @@
   </form>
 {/if}
 
+<section class="pile" aria-labelledby="titre-groupes">
+  <div class="entete">
+    <div class="pile">
+      <h2 id="titre-groupes">Groupes de sites</h2>
+      <p class="sous-titre">Les sites d'un même propriétaire (par exemple une clinique et son extension) paient un seul prix pour tout le groupe.</p>
+    </div>
+    {#if !formGroupe}<button class="secondaire" onclick={() => editerGroupe(null)}>Nouveau groupe</button>{/if}
+  </div>
+
+  {#if formGroupe}
+    <form class="panneau" onsubmit={enregistrerGroupe}>
+      <h2>{formGroupe.id ? `Modifier ${formGroupe.nom}` : 'Nouveau groupe'}</h2>
+      <div class="grille-champs">
+        <label class="champ">Nom du groupe <input id="g-nom" bind:value={formGroupe.nom} placeholder="Tshiamala" required /></label>
+        <label class="champ">
+          Prix par mois
+          <input id="g-prix" type="number" min="0" step="1" bind:value={formGroupe.prix} required />
+          <span class="aide">Pour tous les sites du groupe ensemble.</span>
+        </label>
+        <label class="champ">
+          Devise
+          <select id="g-devise" bind:value={formGroupe.devise}>
+            {#each devises as d}<option>{d}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <div class="rangee">
+        <button type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer le groupe'}</button>
+        <button type="button" class="discret" onclick={() => (formGroupe = null)}>Annuler</button>
+      </div>
+    </form>
+  {/if}
+
+  {#if actionGroupe}
+    <form class="panneau" onsubmit={confirmerGroupe}>
+      {#if actionGroupe.type === 'supprimer'}
+        <h2>Supprimer le groupe {actionGroupe.nom}</h2>
+        <p class="petit" style="margin:0">Ses sites redeviennent des cliniques seules. Leurs abonnements, leurs clés et leurs données ne bougent pas.</p>
+      {:else}
+        <h2>Suspendre tout le groupe {actionGroupe.nom}</h2>
+        <p class="petit" style="margin:0">Au prochain envoi, plus personne ne pourra se connecter dans aucun des sites du groupe. Le motif leur sera affiché.</p>
+        <label class="champ">
+          Motif
+          <input id="g-motif" bind:value={actionGroupe.motif} placeholder="Abonnement du groupe non réglé" required />
+        </label>
+      {/if}
+      <div class="rangee">
+        <button type="submit" class="danger" disabled={envoi}>
+          {actionGroupe.type === 'supprimer' ? 'Supprimer le groupe' : 'Suspendre le groupe'}
+        </button>
+        <button type="button" class="discret" onclick={() => (actionGroupe = null)}>Annuler</button>
+      </div>
+    </form>
+  {/if}
+
+  <div class="tableau">
+    <table>
+      <thead>
+        <tr><th>Groupe</th><th>Prix</th><th>Sites</th><th></th></tr>
+      </thead>
+      <tbody>
+        {#each groupes as g (g.id)}
+          <tr>
+            <td style="min-width:10rem">
+              <strong>{g.nom}</strong>
+              {#if groupeSuspendu(g)}<br /><span class="puce gravite-severe">Suspendu</span>{/if}
+            </td>
+            <td>{prix(g)}</td>
+            <td>
+              {#if g.sites.length}
+                {g.sites.map(nomDuSite).join(', ')}
+              {:else}
+                <span class="petit">Aucun site : rangez-les dans le tableau des cliniques ci-dessous.</span>
+              {/if}
+            </td>
+            <td>
+              <div class="rangee" style="flex-wrap:nowrap">
+                <button class="petit-bouton discret" onclick={() => editerGroupe(g)}>Modifier</button>
+                {#if groupeSuspendu(g)}
+                  <button class="petit-bouton" onclick={() => reactiverGroupe(g)}>Réactiver</button>
+                {:else if g.sites.length}
+                  <button class="petit-bouton danger" onclick={() => ouvrirGroupe(g, 'suspendre')}>Suspendre</button>
+                {/if}
+                <button class="petit-bouton discret" onclick={() => ouvrirGroupe(g, 'supprimer')}>Supprimer</button>
+              </div>
+            </td>
+          </tr>
+        {:else}
+          <tr><td colspan="4" class="vide">Aucun groupe. Une clinique seule n'en a pas besoin.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<h2>Cliniques</h2>
 <div class="tableau">
   <table>
     <thead>
       <tr>
-        <th>Clinique</th><th>État</th><th>Dernier envoi</th><th>Utilisation</th><th></th>
+        <th>Clinique</th><th>Groupe</th><th>État</th><th>Dernier envoi</th><th>Utilisation</th><th></th>
       </tr>
     </thead>
     <tbody>
@@ -194,6 +373,12 @@
         {@const u = f.utilisation}
         <tr>
           <td style="min-width:11rem"><strong>{f.nom}</strong><br /><span class="mono petit">{f.code}</span></td>
+          <td>
+            <select aria-label="Groupe de {f.nom}" value={f.groupeId ?? ''} onchange={(e) => ranger(f, e.currentTarget.value)}>
+              <option value="">Seule</option>
+              {#each groupes as g (g.id)}<option value={g.id}>{g.nom}</option>{/each}
+            </select>
+          </td>
           <td>
             {#if f.suspendue}
               <span class="puce gravite-severe" title={f.motif}>Suspendue</span>
@@ -231,7 +416,7 @@
           </td>
         </tr>
       {:else}
-        <tr><td colspan="5" class="vide">Aucun abonnement pour l'instant. Cliquez sur « Nouvel abonnement » pour relier la première clinique.</td></tr>
+        <tr><td colspan="6" class="vide">Aucun abonnement pour l'instant. Cliquez sur « Nouvel abonnement » pour relier la première clinique.</td></tr>
       {/each}
     </tbody>
   </table>

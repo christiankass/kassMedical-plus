@@ -223,6 +223,12 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/abonnements", s.administrateur(s.creerAbonnement))
 	mux.HandleFunc("POST /api/admin/abonnements/{code}/cle", s.administrateur(s.nouvelleCle))
 	mux.HandleFunc("POST /api/admin/abonnements/{code}/suspension", s.administrateur(s.suspendre))
+	mux.HandleFunc("PUT /api/admin/abonnements/{code}/groupe", s.administrateur(s.rangerSite))
+	mux.HandleFunc("GET /api/admin/groupes", s.administrateur(s.groupes))
+	mux.HandleFunc("POST /api/admin/groupes", s.administrateur(s.creerGroupe))
+	mux.HandleFunc("PUT /api/admin/groupes/{id}", s.administrateur(s.modifierGroupe))
+	mux.HandleFunc("DELETE /api/admin/groupes/{id}", s.administrateur(s.supprimerGroupe))
+	mux.HandleFunc("POST /api/admin/groupes/{id}/suspension", s.administrateur(s.suspendreGroupe))
 
 	// Espace administrateur kassMedical+
 	mux.HandleFunc("POST /api/installation", s.installation)
