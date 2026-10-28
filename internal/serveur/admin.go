@@ -447,4 +447,3 @@ func (s *Serveur) supprimerClinique(w http.ResponseWriter, r *http.Request) {
 	s.noterAdmin(r, audit.SuppressionClinique, code, nom+", fichier rangé dans "+fichier)
 	w.WriteHeader(http.StatusNoContent)
 }
-
