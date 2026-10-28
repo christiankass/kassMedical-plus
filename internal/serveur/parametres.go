@@ -77,6 +77,28 @@ func (s *Serveur) modifierRemiseMax(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// modifierMarqueSite fixe la marque placée devant les nouveaux numéros
+// de dossiers, d'examens et de séjours.
+func (s *Serveur) modifierMarqueSite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Marque string `json:"marque"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	db := sessionDe(r).clinique.DB
+	if !s.resultat(w, parametres.DefinirMarqueSite(db, req.Marque)) {
+		return
+	}
+	marque, _ := parametres.MarqueSite(db)
+	if marque == "" {
+		s.tracer(r, "clinique", "marque du site retirée")
+	} else {
+		s.tracer(r, "clinique", "marque du site : "+marque)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Serveur) modifierLogo(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Image string `json:"image"` // base64 ; vide pour retirer le logo

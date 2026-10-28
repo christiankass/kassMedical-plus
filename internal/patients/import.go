@@ -247,13 +247,10 @@ func Importer(db *sql.DB, contenu []byte, auteur string, essai bool) (*tableur.R
 		return nil, err
 	}
 	defer tx.Rollback()
-	numero, err := prochainNumero(tx, maintenant.Year())
+	prefixe, n, err := prochainRang(tx, maintenant.Year())
 	if err != nil {
 		return nil, err
 	}
-	prefixe := fmt.Sprintf("KM-%d-", maintenant.Year())
-	var n int
-	fmt.Sscanf(strings.TrimPrefix(numero, prefixe), "%d", &n)
 	m := horodatage(maintenant)
 	insertion, err := tx.Prepare(`INSERT INTO patients (numero, ancien_numero, nom, post_nom, prenom, sexe, date_naissance,
 		lieu_naissance, nationalite, telephone1, telephone2, telephone3, email, profession, etat_civil, ville, commune,

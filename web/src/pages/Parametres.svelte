@@ -44,6 +44,25 @@
     }
   }
 
+  // Marque du site, placée devant les nouveaux numéros (TS1-2026-00001).
+  let marque = $state('');
+  let messageMarque = $state('');
+  let erreurMarque = $state('');
+  const annee = new Date().getFullYear();
+  let apercuMarque = $derived(marque.trim().toUpperCase() || 'KM');
+
+  async function enregistrerMarque(ev) {
+    ev.preventDefault();
+    messageMarque = erreurMarque = '';
+    try {
+      await api.marqueSite(marque);
+      await charger();
+      messageMarque = marque ? 'Marque du site enregistrée.' : 'Marque du site retirée.';
+    } catch (e) {
+      if (!gerer(e)) erreurMarque = e.message;
+    }
+  }
+
   // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
   let copie = $state(null);
   let accesDistance = $state(false);
@@ -77,6 +96,7 @@
       coord = { nom: c.nom, adresse: c.adresse, telephone: c.telephone };
       remiseMax = c.remiseMax;
       accesDistance = c.accesDistance;
+      marque = c.marqueSite;
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
     }
@@ -189,6 +209,29 @@
         </dl>
         <p class="petit">Le pays et la monnaie sont fixés par kassMedical+ à l'ouverture de la clinique.</p>
       </div>
+      <form class="carte pile" onsubmit={enregistrerMarque}>
+        <h2>Numéros des dossiers</h2>
+        <p class="petit">
+          Si votre clinique a plusieurs sites, donnez à chacun sa marque (TS1, TS2…). Elle est placée devant les numéros
+          des nouveaux dossiers, examens et séjours, pour qu'ils ne se mélangent jamais d'un site à l'autre. Les numéros
+          déjà donnés ne changent pas.
+        </p>
+        {#if messageMarque}<p class="succes" role="status">{messageMarque}</p>{/if}
+        {#if erreurMarque}<p class="alerte" role="alert">{erreurMarque}</p>{/if}
+        <label class="champ">
+          Marque du site
+          <input id="p-marque" bind:value={marque} maxlength="5" placeholder="TS1" autocapitalize="characters" spellcheck="false" class="mono" />
+          <span class="aide">2 à 5 lettres ou chiffres, en commençant par une lettre. Laissez vide si la clinique n'a qu'un site.</span>
+        </label>
+        <dl class="pile" style="gap:0.4rem;margin:0">
+          <div><dt class="etiquette">Exemple de dossier</dt><dd class="mono" style="margin:0">{apercuMarque}-{annee}-00001</dd></div>
+          <div>
+            <dt class="etiquette">Exemples d'examen et de séjour</dt>
+            <dd class="mono" style="margin:0">{apercuMarque === 'KM' ? '' : apercuMarque + '-'}L{String(annee).slice(2)}-0001, {apercuMarque === 'KM' ? '' : apercuMarque + '-'}H{String(annee).slice(2)}-0001</dd>
+          </div>
+        </dl>
+        {#if !moi.distance}<div><button type="submit">Enregistrer</button></div>{/if}
+      </form>
       {#if copie && !moi.distance}
         <div class="carte pile">
           <h2>Copie en ligne</h2>
