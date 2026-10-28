@@ -854,3 +854,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bandeau-distance .icone { color: var(--info); flex: none; }
 .case-texte { align-items: flex-start; font-weight: 400; line-height: 1.4; }
 .case-texte input { margin-top: 0.2rem; }
+
+/* Tableau de bord sans gras (choix de christian du 28/10/2026) : titres,
+   compteurs et tuiles en graisse normale. */
+.bienvenue h1,
+.chiffres-jour h2,
+.chiffres-jour .compteur .titre,
+.chiffres-jour .compteur .chiffre,
+.grille .tuile h3 { font-weight: 400; }
