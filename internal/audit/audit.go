@@ -28,11 +28,13 @@ const (
 	MiseAJour              = "mise_a_jour"
 
 	// Étape 6
-	LiaisonEnLigne       = "liaison_en_ligne"
-	CreationAbonnement   = "creation_abonnement"
-	NouvelleCleLiaison   = "nouvelle_cle_liaison"
-	SuspensionClinique   = "suspension_clinique"
-	ReactivationClinique = "reactivation_clinique"
+	LiaisonEnLigne        = "liaison_en_ligne"
+	CreationAbonnement    = "creation_abonnement"
+	NouvelleCleLiaison    = "nouvelle_cle_liaison"
+	SuspensionClinique    = "suspension_clinique"
+	ReactivationClinique  = "reactivation_clinique"
+	DesactivationClinique = "desactivation_clinique"
+	SuppressionClinique   = "suppression_clinique"
 
 	// Étape 3
 	CreationPatient      = "creation_patient"

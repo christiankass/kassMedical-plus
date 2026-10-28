@@ -223,7 +223,8 @@ func (s *Serveur) moiAdmin(w http.ResponseWriter, r *http.Request) {
 // FicheClinique est ce que l'administrateur voit d'une clinique cliente.
 type FicheClinique struct {
 	parametres.Coordonnees
-	Comptes int `json:"comptes"` // comptes actifs
+	Comptes    int  `json:"comptes"` // comptes actifs
+	Desactivee bool `json:"desactivee"`
 }
 
 func (s *Serveur) cliniquesAdmin(w http.ResponseWriter, r *http.Request) {
@@ -245,6 +246,7 @@ func (s *Serveur) cliniquesAdmin(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		c.DB.QueryRow(`SELECT count(*) FROM utilisateurs WHERE actif = 1`).Scan(&f.Comptes)
+		f.Desactivee, _ = clinique.Desactivee(c.DB)
 		fiches = append(fiches, f)
 	}
 	envoyer(w, fiches)
@@ -383,3 +385,66 @@ func (s *Serveur) logo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(image)
 }
+
+// activerClinique désactive ou réactive une clinique sur son serveur.
+// Désactivée, plus personne ne peut s'y connecter ; ses données restent.
+func (s *Serveur) activerClinique(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Desactivee bool `json:"desactivee"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	c, ok := s.cliniqueAdmin(w, r)
+	if !ok {
+		return
+	}
+	if err := clinique.Desactiver(c.DB, req.Desactivee); err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	admin := adminDe(r)
+	action := audit.ReactivationClinique
+	if req.Desactivee {
+		action = audit.DesactivationClinique
+	}
+	audit.Enregistrer(c.DB, audit.Entree{Identifiant: "admin:" + admin.Identifiant, Action: action, Cible: c.Code, AdresseIP: ip(r)})
+	s.noterAdmin(r, action, c.Code, c.Nom)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// supprimerClinique retire une clinique désactivée de la liste. Son
+// fichier est rangé dans la corbeille, pas effacé.
+func (s *Serveur) supprimerClinique(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Confirmation string `json:"confirmation"` // le code de la clinique, retapé
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	c, ok := s.cliniqueAdmin(w, r)
+	if !ok {
+		return
+	}
+	if desactivee, err := clinique.Desactivee(c.DB); err != nil || !desactivee {
+		if err != nil {
+			erreurInterne(w, err)
+		} else {
+			erreur(w, http.StatusBadRequest, "Désactivez d'abord la clinique, puis supprimez-la.")
+		}
+		return
+	}
+	if strings.ToLower(strings.TrimSpace(req.Confirmation)) != c.Code {
+		erreur(w, http.StatusBadRequest, "Tapez le code de la clinique pour confirmer la suppression.")
+		return
+	}
+	code, nom := c.Code, c.Nom
+	fichier, err := s.Cliniques.Supprimer(code)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	s.noterAdmin(r, audit.SuppressionClinique, code, nom+", fichier rangé dans "+fichier)
+	w.WriteHeader(http.StatusNoContent)
+}
+

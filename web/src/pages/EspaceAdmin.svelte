@@ -38,6 +38,35 @@
   let codeModifie = false;
   let reglee = $state(null); // clinique dont on règle la liaison
   let comptesDe = $state(null); // clinique dont on gère les comptes
+  let aSupprimer = $state(null); // { clinique, confirmation, erreur }
+  let messageCliniques = $state('');
+  let erreurCliniques = $state('');
+
+  async function changerActivation(c, desactivee) {
+    messageCliniques = erreurCliniques = '';
+    try {
+      await api.admin.activerClinique(c.code, desactivee);
+      await charger();
+      messageCliniques = desactivee
+        ? `${c.nom} est désactivée : plus personne ne peut s'y connecter. Ses données sont gardées.`
+        : `${c.nom} est réactivée.`;
+    } catch (e) {
+      if (!perdue(e)) erreurCliniques = e.message;
+    }
+  }
+
+  async function supprimer(ev) {
+    ev.preventDefault();
+    const c = aSupprimer.clinique;
+    try {
+      await api.admin.supprimerClinique(c.code, aSupprimer.confirmation);
+      aSupprimer = null;
+      await charger();
+      messageCliniques = `${c.nom} est supprimée. Son fichier est rangé dans le dossier « corbeille » du serveur.`;
+    } catch (e) {
+      if (!perdue(e)) aSupprimer.erreur = e.message;
+    }
+  }
 
   onMount(async () => {
     try {
@@ -323,6 +352,29 @@
             {/key}
           {/if}
 
+          {#if messageCliniques}<p class="succes" role="status">{messageCliniques}</p>{/if}
+          {#if erreurCliniques}<p class="alerte" role="alert">{erreurCliniques}</p>{/if}
+
+          {#if aSupprimer}
+            <form class="panneau" onsubmit={supprimer}>
+              <h2>Supprimer {aSupprimer.clinique.nom}</h2>
+              <p class="petit" style="margin:0">
+                La clinique disparaît de la liste et son code ne marche plus. Son fichier de données n'est pas effacé : il
+                est rangé dans le dossier « corbeille » du serveur, pour rattraper une erreur. La copie gardée sur le
+                serveur en ligne n'est pas touchée.
+              </p>
+              {#if aSupprimer.erreur}<p class="alerte" role="alert">{aSupprimer.erreur}</p>{/if}
+              <label class="champ">
+                Pour confirmer, tapez le code de la clinique : <strong class="mono">{aSupprimer.clinique.code}</strong>
+                <input id="s-confirmation" class="mono" bind:value={aSupprimer.confirmation} autocomplete="off" required />
+              </label>
+              <div class="rangee">
+                <button type="submit" class="danger">Supprimer la clinique</button>
+                <button type="button" class="discret" onclick={() => (aSupprimer = null)}>Annuler</button>
+              </div>
+            </form>
+          {/if}
+
           {#if reglee}
             {#key reglee.code}
               <Liaison clinique={reglee} onFermer={() => (reglee = null)} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
@@ -337,7 +389,7 @@
               <tbody>
                 {#each cliniques as c (c.code)}
                   <tr>
-                    <td><strong>{c.nom}</strong></td>
+                    <td><strong>{c.nom}</strong>{#if c.desactivee} <span class="puce">Désactivée</span>{/if}</td>
                     <td class="mono">{c.code}</td>
                     <td>{c.nomPays || '—'}</td>
                     <td>{monnaieCourte(c.monnaie)}{c.monnaieSecondaire ? ` + ${monnaieCourte(c.monnaieSecondaire)}` : ''}</td>
@@ -349,6 +401,14 @@
                       <button class="petit-bouton discret" aria-expanded={reglee?.code === c.code} onclick={() => { formulaire = null; comptesDe = null; reglee = c; }}>
                         Serveur en ligne
                       </button>
+                      {#if c.desactivee}
+                        <button class="petit-bouton" onclick={() => changerActivation(c, false)}>Réactiver</button>
+                        <button class="petit-bouton danger" onclick={() => { formulaire = comptesDe = reglee = null; aSupprimer = { clinique: c, confirmation: '', erreur: '' }; }}>
+                          Supprimer
+                        </button>
+                      {:else}
+                        <button class="petit-bouton discret" onclick={() => changerActivation(c, true)}>Désactiver</button>
+                      {/if}
                     </td>
                   </tr>
                 {:else}

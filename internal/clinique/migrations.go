@@ -490,6 +490,10 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 	// nouveaux dossiers, examens et séjours, pour qu'ils ne se mélangent
 	// pas entre les sites d'un même groupe
 	`ALTER TABLE clinique ADD COLUMN marque_site TEXT NOT NULL DEFAULT '';`,
+
+	// 16 : clinique désactivée par l'administrateur kassMedical+ sur son
+	// serveur (plus de connexion, données gardées)
+	`ALTER TABLE clinique ADD COLUMN desactivee INTEGER NOT NULL DEFAULT 0;`,
 }
 
 const migrationLaboratoire = `

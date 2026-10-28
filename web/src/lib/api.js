@@ -226,6 +226,10 @@ export const api = {
     moi: () => appel('GET', '/api/admin/moi'),
     cliniques: () => appel('GET', '/api/admin/cliniques'),
     creerClinique: (d) => appel('POST', '/api/admin/cliniques', d),
+    activerClinique: (code, desactivee) =>
+      appel('PUT', `/api/admin/cliniques/${encodeURIComponent(code)}/activation`, { desactivee }),
+    supprimerClinique: (code, confirmation) =>
+      appel('DELETE', `/api/admin/cliniques/${encodeURIComponent(code)}`, { confirmation }),
     journal: () => appel('GET', '/api/admin/journal'),
     monMotDePasse: (actuel, nouveau) => appel('PUT', '/api/admin/mot-de-passe', { actuel, nouveau }),
     // Comptes d'une clinique : nouveau mot de passe en cas d'oubli
