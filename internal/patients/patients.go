@@ -240,17 +240,33 @@ func Creer(db *sql.DB, i Identite, auteur string, forcer bool) (*Patient, error)
 }
 
 // prochainNumero donne le numéro suivant de l'année : KM-2026-00001, …
+// ou, pour un site qui a une marque, TS1-2026-00001, …
 func prochainNumero(tx *sql.Tx, annee int) (string, error) {
-	prefixe := fmt.Sprintf("KM-%d-", annee)
-	var dernier sql.NullString
-	if err := tx.QueryRow(`SELECT max(numero) FROM patients WHERE numero LIKE ?`, prefixe+"%").Scan(&dernier); err != nil {
+	prefixe, n, err := prochainRang(tx, annee)
+	if err != nil {
 		return "", err
 	}
-	n := 0
-	if dernier.Valid {
-		fmt.Sscanf(strings.TrimPrefix(dernier.String, prefixe), "%d", &n)
+	return fmt.Sprintf("%s%05d", prefixe, n), nil
+}
+
+// prochainRang donne le début des numéros de l'année (KM-2026- ou
+// TS1-2026-) et le rang du prochain numéro.
+func prochainRang(tx *sql.Tx, annee int) (string, int, error) {
+	marque, err := parametres.MarqueSite(tx)
+	if err != nil {
+		return "", 0, err
 	}
-	return fmt.Sprintf("%s%05d", prefixe, n+1), nil
+	if marque == "" {
+		marque = "KM"
+	}
+	prefixe := fmt.Sprintf("%s-%d-", marque, annee)
+	var n sql.NullInt64
+	err = tx.QueryRow(`SELECT max(CAST(substr(numero, ?) AS INTEGER)) FROM patients WHERE substr(numero, 1, ?) = ?`,
+		len(prefixe)+1, len(prefixe), prefixe).Scan(&n)
+	if err != nil {
+		return "", 0, err
+	}
+	return prefixe, int(n.Int64) + 1, nil
 }
 
 // Modifier change l'identité d'un patient (le numéro ne change jamais).

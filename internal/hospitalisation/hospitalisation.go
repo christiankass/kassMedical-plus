@@ -439,11 +439,16 @@ func sejourEnCours(tx *sql.Tx, id int64) (int64, error) {
 	return lit, nil
 }
 
-// nouveauNumero donne le numéro de séjour suivant de l'année : H26-0001.
+// nouveauNumero donne le numéro de séjour suivant de l'année : H26-0001,
+// précédé de la marque du site s'il en a une (TS1-H26-0001).
 func nouveauNumero(tx *sql.Tx) (string, error) {
-	prefixe := "H" + maintenant().Format("06") + "-"
+	marque, err := parametres.MarqueSite(tx)
+	if err != nil {
+		return "", err
+	}
+	prefixe := parametres.AvecMarque(marque, "H"+maintenant().Format("06")+"-")
 	var n sql.NullInt64
-	err := tx.QueryRow(`SELECT max(CAST(substr(numero, ?) AS INTEGER)) FROM sejours WHERE substr(numero, 1, ?) = ?`,
+	err = tx.QueryRow(`SELECT max(CAST(substr(numero, ?) AS INTEGER)) FROM sejours WHERE substr(numero, 1, ?) = ?`,
 		len(prefixe)+1, len(prefixe), prefixe).Scan(&n)
 	if err != nil {
 		return "", err

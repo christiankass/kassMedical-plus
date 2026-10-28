@@ -205,6 +205,7 @@ export const api = {
   },
   remiseMax: (remiseMax) => appel('PUT', '/api/parametres/caisse', { remiseMax }),
   accesDistance: (autorise) => appel('PUT', '/api/parametres/acces-distance', { autorise }),
+  marqueSite: (marque) => appel('PUT', '/api/parametres/marque-site', { marque }),
 
   // Import des données existantes (directeur)
   champsImport: () => appel('GET', '/api/parametres/import'),

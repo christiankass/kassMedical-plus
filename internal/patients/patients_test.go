@@ -260,3 +260,38 @@ func TestDocuments(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestNumerosAvecMarqueDuSite(t *testing.T) {
+	db := base(t)
+	annee := time.Now().Year()
+	ancien, err := Creer(db, josephine(), "accueil", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parametres.DefinirMarqueSite(db, " ts1 "); err != nil {
+		t.Fatal(err)
+	}
+	p1, err := Creer(db, Identite{Nom: "Nzuzi", Prenom: "Patrick", Sexe: "M"}, "accueil", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := Creer(db, Identite{Nom: "Lukusa", Prenom: "Aimée", Sexe: "F"}, "accueil", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.Numero != fmt.Sprintf("TS1-%d-00001", annee) || p2.Numero != fmt.Sprintf("TS1-%d-00002", annee) {
+		t.Fatalf("numéros avec marque : %s, %s", p1.Numero, p2.Numero)
+	}
+	// L'ancien dossier garde son numéro, et on le retrouve toujours.
+	if p, err := Lire(db, ancien.ID); err != nil || p.Numero != fmt.Sprintf("KM-%d-00001", annee) {
+		t.Fatalf("ancien dossier : %v %+v", err, p)
+	}
+	// Sans marque, la suite des anciens numéros reprend.
+	if err := parametres.DefinirMarqueSite(db, ""); err != nil {
+		t.Fatal(err)
+	}
+	p3, err := Creer(db, Identite{Nom: "Kabeya", Prenom: "Jean", Sexe: "M"}, "accueil", false)
+	if err != nil || p3.Numero != fmt.Sprintf("KM-%d-00002", annee) {
+		t.Fatalf("retour sans marque : %v %+v", err, p3)
+	}
+}

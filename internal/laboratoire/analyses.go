@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 )
 
@@ -309,15 +310,20 @@ func LireBon(db *sql.DB, consultationID int64, t string) (*Bon, error) {
 }
 
 // nouveauNumero donne le numéro suivant de l'année : L26-0001 pour le
-// laboratoire, I26-0001 pour l'imagerie.
+// laboratoire, I26-0001 pour l'imagerie, précédés de la marque du site
+// s'il en a une (TS1-L26-0001).
 func nouveauNumero(tx *sql.Tx, t string) (string, error) {
 	prefixe := "L"
 	if t == "imagerie" {
 		prefixe = "I"
 	}
-	prefixe += maintenant().Format("06") + "-"
+	marque, err := parametres.MarqueSite(tx)
+	if err != nil {
+		return "", err
+	}
+	prefixe = parametres.AvecMarque(marque, prefixe+maintenant().Format("06")+"-")
 	var n sql.NullInt64
-	err := tx.QueryRow(`SELECT max(CAST(substr(numero, ?) AS INTEGER)) FROM analyses WHERE substr(numero, 1, ?) = ?`,
+	err = tx.QueryRow(`SELECT max(CAST(substr(numero, ?) AS INTEGER)) FROM analyses WHERE substr(numero, 1, ?) = ?`,
 		len(prefixe)+1, len(prefixe), prefixe).Scan(&n)
 	if err != nil {
 		return "", err

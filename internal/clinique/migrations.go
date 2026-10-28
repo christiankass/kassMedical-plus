@@ -485,6 +485,11 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 	// 14 : accès du directeur à distance, en lecture seule (choix fait
 	// sur le serveur de la clinique, recopié sur le serveur en ligne)
 	`ALTER TABLE clinique ADD COLUMN acces_distance INTEGER NOT NULL DEFAULT 0;`,
+
+	// 15 : marque du site (TS1, TS2…) placée devant les numéros des
+	// nouveaux dossiers, examens et séjours, pour qu'ils ne se mélangent
+	// pas entre les sites d'un même groupe
+	`ALTER TABLE clinique ADD COLUMN marque_site TEXT NOT NULL DEFAULT '';`,
 }
 
 const migrationLaboratoire = `

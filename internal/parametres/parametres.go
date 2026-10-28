@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -45,15 +46,18 @@ type Coordonnees struct {
 	// AccesDistance : le directeur peut consulter la copie en ligne
 	// depuis internet (lecture seule).
 	AccesDistance bool `json:"accesDistance"`
+	// MarqueSite (TS1, TS2…) est placée devant les numéros des nouveaux
+	// dossiers, examens et séjours. Vide : les numéros restent KM-2026-…
+	MarqueSite string `json:"marqueSite"`
 }
 
 // LireCoordonnees renvoie les coordonnées de la clinique.
 func LireCoordonnees(db *sql.DB) (Coordonnees, error) {
 	var c Coordonnees
 	err := db.QueryRow(`SELECT code, nom, pays, monnaie, monnaie_secondaire, adresse, telephone, logo IS NOT NULL,
-		remise_max, acces_distance FROM clinique LIMIT 1`).
+		remise_max, acces_distance, marque_site FROM clinique LIMIT 1`).
 		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo, &c.RemiseMax,
-			&c.AccesDistance)
+			&c.AccesDistance, &c.MarqueSite)
 	if p, ok := pays.Trouver(c.Pays); ok {
 		c.NomPays = p.Nom
 	}
@@ -102,6 +106,48 @@ func DefinirRemiseMax(db *sql.DB, pourcentage int) error {
 func DefinirAccesDistance(db *sql.DB, autorise bool) error {
 	_, err := db.Exec(`UPDATE clinique SET acces_distance = ?`, autorise)
 	return err
+}
+
+// formatMarque : une lettre puis 1 à 4 lettres ou chiffres (TS1, BB2…).
+var formatMarque = regexp.MustCompile(`^[A-Z][A-Z0-9]{1,4}$`)
+
+// DefinirMarqueSite fixe la marque du site placée devant les nouveaux
+// numéros. Les numéros déjà donnés ne changent pas. Une marque vide
+// revient aux numéros sans marque (KM-2026-…).
+func DefinirMarqueSite(db *sql.DB, marque string) error {
+	marque = strings.ToUpper(strings.TrimSpace(marque))
+	if marque != "" && !formatMarque.MatchString(marque) {
+		return ErreurSaisie("La marque du site doit commencer par une lettre et compter 2 à 5 lettres ou chiffres, sans espace (par exemple TS1).")
+	}
+	if marque == "KM" {
+		return ErreurSaisie("KM est déjà le début des numéros sans marque : choisissez une autre marque.")
+	}
+	_, err := db.Exec(`UPDATE clinique SET marque_site = ?`, marque)
+	return err
+}
+
+// Requeteur est une base ou une transaction.
+type Requeteur interface {
+	QueryRow(requete string, args ...any) *sql.Row
+}
+
+// MarqueSite renvoie la marque du site, vide s'il n'en a pas.
+func MarqueSite(q Requeteur) (string, error) {
+	var marque string
+	err := q.QueryRow(`SELECT marque_site FROM clinique LIMIT 1`).Scan(&marque)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return marque, err
+}
+
+// AvecMarque place la marque du site devant un début de numéro
+// (L26- devient TS1-L26-).
+func AvecMarque(marque, prefixe string) string {
+	if marque == "" {
+		return prefixe
+	}
+	return marque + "-" + prefixe
 }
 
 // DefinirLogo enregistre le logo. Le format est reconnu d'après le contenu

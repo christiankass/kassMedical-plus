@@ -129,8 +129,12 @@ func TestParcoursComplet(t *testing.T) {
 	if l, err := ChangerStatutLit(k.db, k.mat1, "libre", ""); err != nil || l.Statut != "libre" {
 		t.Fatalf("remise à libre : %v %+v", err, l)
 	}
+	// Un site qui a une marque la place devant les nouveaux numéros.
+	if err := parametres.DefinirMarqueSite(k.db, "TS1"); err != nil {
+		t.Fatal(err)
+	}
 	s2, err := Admettre(k.db, Admission{PatientID: k.josephine, LitID: k.mat1, MedecinID: k.medecin, Motif: "Accouchement"}, "dr.tshibanda")
-	if err != nil || s2.Numero != "H26-0002" {
+	if err != nil || s2.Numero != "TS1-H26-0001" {
 		t.Fatalf("réadmission : %v %+v", err, s2)
 	}
 	l, err := SejoursDuPatient(k.db, k.josephine)

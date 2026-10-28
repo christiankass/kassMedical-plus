@@ -128,3 +128,23 @@ func TestListes(t *testing.T) {
 		t.Fatalf("type de consultation : %+v", tc)
 	}
 }
+
+func TestMarqueSite(t *testing.T) {
+	db := nouvelleClinique(t)
+	if m, err := MarqueSite(db); err != nil || m != "" {
+		t.Fatalf("marque au départ : %q %v", m, err)
+	}
+	if err := DefinirMarqueSite(db, " ts2 "); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := LireCoordonnees(db)
+	if c.MarqueSite != "TS2" {
+		t.Fatalf("marque lue : %q", c.MarqueSite)
+	}
+	for _, mauvaise := range []string{"T", "1TS", "TS 1", "TS-1", "ABCDEF", "KM", "km"} {
+		saisie(t, DefinirMarqueSite(db, mauvaise))
+	}
+	if AvecMarque("TS2", "L26-") != "TS2-L26-" || AvecMarque("", "H26-") != "H26-" {
+		t.Fatal("AvecMarque")
+	}
+}
