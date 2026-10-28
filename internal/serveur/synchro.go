@@ -74,6 +74,14 @@ func (s *Serveur) SynchroniserEnBoucle(ctx context.Context) {
 // cliniqueFermee répond à la place de la page quand kassMedical+ a
 // suspendu la clinique. Sur le serveur en ligne, c'est distanceFermee.
 func (s *Serveur) cliniqueFermee(w http.ResponseWriter, c *clinique.Clinique) bool {
+	if desactivee, err := clinique.Desactivee(c.DB); err != nil || desactivee {
+		if err != nil {
+			erreurInterne(w, err)
+		} else {
+			erreur(w, http.StatusForbidden, "Cette clinique est désactivée. Contactez kassMedical+.")
+		}
+		return true
+	}
 	suspendue, motif, err := synchro.Suspendue(c.DB)
 	if err != nil {
 		erreurInterne(w, err)

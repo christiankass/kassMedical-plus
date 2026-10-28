@@ -59,6 +59,12 @@ func (s *Serveur) espaceFerme(w http.ResponseWriter, c *clinique.Clinique) bool 
 			erreurInterne(w, err)
 			return true
 		}
+		if !suspendue {
+			if suspendue, err = clinique.Desactivee(c.DB); err != nil {
+				erreurInterne(w, err)
+				return true
+			}
+		}
 	}
 	if suspendue {
 		erreur(w, http.StatusForbidden, "L'espace patient de cette clinique est fermé pour le moment. Renseignez-vous auprès de la clinique.")

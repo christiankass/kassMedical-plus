@@ -239,6 +239,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/admin/moi", s.administrateur(s.moiAdmin))
 	mux.HandleFunc("GET /api/admin/cliniques", s.administrateur(s.cliniquesAdmin))
 	mux.HandleFunc("POST /api/admin/cliniques", s.administrateur(s.creerClinique))
+	mux.HandleFunc("PUT /api/admin/cliniques/{code}/activation", s.administrateur(s.activerClinique))
+	mux.HandleFunc("DELETE /api/admin/cliniques/{code}", s.administrateur(s.supprimerClinique))
 	mux.HandleFunc("GET /api/admin/journal", s.administrateur(s.journalAdmin))
 	mux.HandleFunc("PUT /api/admin/mot-de-passe", s.administrateur(s.monMotDePasseAdmin))
 	mux.HandleFunc("GET /api/admin/cliniques/{code}/comptes", s.administrateur(s.comptesAdmin))

@@ -19,6 +19,8 @@
     creation_compte: 'Création de compte',
     installation: 'Installation',
     creation_clinique: 'Création de la clinique',
+    desactivation_clinique: 'Clinique désactivée',
+    suppression_clinique: 'Clinique supprimée',
     modification_parametres: 'Paramètres modifiés',
     modification_compte: 'Compte modifié',
     changement_mot_de_passe: 'Nouveau mot de passe',

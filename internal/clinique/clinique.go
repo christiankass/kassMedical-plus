@@ -176,6 +176,60 @@ func (r *Registre) Annuler(code string) error {
 	return nil
 }
 
+// Desactivee dit si l'administrateur a désactivé la clinique.
+func Desactivee(db *sql.DB) (bool, error) {
+	var d bool
+	err := db.QueryRow(`SELECT desactivee FROM clinique LIMIT 1`).Scan(&d)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return d, err
+}
+
+// Desactiver désactive (ou réactive) la clinique : plus personne ne peut
+// s'y connecter, mais rien n'est effacé.
+func Desactiver(db *sql.DB, desactivee bool) error {
+	_, err := db.Exec(`UPDATE clinique SET desactivee = ?`, desactivee)
+	return err
+}
+
+// Corbeille est le sous-dossier où vont les cliniques supprimées.
+const Corbeille = "corbeille"
+
+// Supprimer ferme la base d'une clinique et la range dans la corbeille
+// (donnees/cliniques/corbeille/<code>-<date>.db) : elle disparaît de la
+// liste, mais son fichier reste là pour rattraper une erreur. Renvoie le
+// chemin du fichier rangé.
+func (r *Registre) Supprimer(code string) (string, error) {
+	if !CodeValide(code) {
+		return "", ErrInconnue
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, err := os.Stat(r.chemin(code)); err != nil {
+		return "", ErrInconnue
+	}
+	// Fermer la base écrit le journal -wal dans le fichier principal.
+	if c, ok := r.ouvertes[code]; ok {
+		c.DB.Close()
+		delete(r.ouvertes, code)
+	}
+	dossier := filepath.Join(r.dossier, Corbeille)
+	if err := os.MkdirAll(dossier, 0o700); err != nil {
+		return "", err
+	}
+	destination := filepath.Join(dossier, code+"-"+time.Now().Format("2006-01-02-150405")+".db")
+	if err := os.Rename(r.chemin(code), destination); err != nil {
+		return "", err
+	}
+	for _, suffixe := range []string{"-wal", "-shm"} {
+		if err := os.Rename(r.chemin(code)+suffixe, destination+suffixe); err != nil && !os.IsNotExist(err) {
+			return destination, err
+		}
+	}
+	return destination, nil
+}
+
 // ouvrirFichier ouvre (ou crée) le fichier SQLite et le met à jour.
 // r.mu doit être verrouillé.
 func (r *Registre) ouvrirFichier(code string) (*Clinique, error) {
