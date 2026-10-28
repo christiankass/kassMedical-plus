@@ -862,3 +862,44 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .chiffres-jour .compteur .titre,
 .chiffres-jour .compteur .chiffre,
 .grille .tuile h3 { font-weight: 400; }
+
+/* ---------- Style clair dans toute l'application (choix de christian, 28/10/2026) ----------
+   Le style du tableau de bord partout : cartes claires, une seule couleur
+   d'accent bleue (contraste blanc 4,9:1), boutons unis. Le menu turquoise et
+   le fond gris-bleu restent. Les couleurs d'état (succès, attention,
+   critique, imagerie, réservé…) gardent leur sens. Remplace les cartes vives
+   du 24/10/2026 : ne pas y revenir. */
+:root {
+  --accent: #1f6fd6;
+  --accent-fort: #1a5cb4;
+  --bleu-medical: var(--accent);
+  --carte: var(--surface);
+  --trait-carte: var(--trait);
+  --degrade: var(--accent);
+  --degrade-fort: var(--accent-fort);
+}
+.carte { border-radius: 18px; }
+button.secondaire, .bouton.secondaire { color: var(--accent); border-color: var(--accent); }
+th { color: var(--encre-2); }
+.onglets button.actif { color: var(--accent); border-bottom-color: var(--accent); }
+.onglets-patient button.actif { color: var(--accent); background: var(--bleu-pale); }
+.avatar { background: var(--bleu-pale); color: var(--accent); }
+.tuile:hover { border-color: var(--accent); }
+.tuile .pastille { color: var(--accent); }
+.compteur:hover { background: var(--bleu-pale); }
+.attendu .heure, .rdv-patient .heure { color: var(--accent); }
+.classement .jauge span { background: var(--accent); }
+
+/* Les anciennes cartes vives deviennent des cartes claires. */
+.vif, .vif[class*='vif-'] {
+  background: var(--surface); color: var(--encre); border: 1px solid var(--trait);
+  box-shadow: var(--ombre); filter: none;
+}
+.vif .titre, .vif .chiffre, .vif h3 { color: var(--encre); }
+.vif p, .vif .petit, .vif .chiffre small { color: var(--encre-2); }
+.compteur.vif:hover, .tuile.vif:hover { border-color: var(--accent); background: var(--surface); filter: none; }
+.tuile.vif .pastille { color: var(--accent); }
+/* Chiffres des compteurs comme ceux du tableau de bord : grands et fins. */
+.compteur .chiffre { font: 400 2.1rem/1.1 var(--f-titre); }
+.compteur .chiffre.montant-stat { font-size: 1.7rem; }
+.compteur .titre { font-weight: 500; }
