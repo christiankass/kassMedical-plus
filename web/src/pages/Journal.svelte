@@ -50,6 +50,8 @@
     modification_groupe: 'Groupe modifié',
     suppression_groupe: 'Groupe supprimé',
     rangement_site: 'Site rangé dans un groupe',
+    reprise_dossier: 'Dossier d\'un autre site ouvert ici',
+    fusion_dossier: 'Information prise d\'un autre site (plus récente)',
     redaction_ordonnance: 'Ordonnance rédigée',
     delivrance_ordonnance: 'Ordonnance délivrée',
     vente_comptoir: 'Vente au comptoir',

@@ -32,6 +32,7 @@ var exclues = map[string]bool{
 	"partage_sites":       true,
 	"partage_lignes":      true,
 	"groupe_journal":      true,
+	"fusion_en_cours":     true,
 }
 
 // Synchronisee dit si la table est recopiée sur le serveur en ligne.

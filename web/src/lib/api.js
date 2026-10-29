@@ -73,6 +73,9 @@ export const api = {
       appel('GET', `/api/patients?q=${encodeURIComponent(q)}${inactifs ? '&inactifs=1' : ''}`),
     creer: (identite, forcer = false) => appel('POST', '/api/patients', { ...identite, forcer }),
     lire: (id) => appel('GET', `/api/patients/${id}`),
+    // Patients des autres sites du groupe (multi-sites).
+    groupe: (q) => appel('GET', `/api/patients/groupe?q=${encodeURIComponent(q)}`),
+    reprendre: (site, ligne) => appel('POST', '/api/patients/groupe/reprendre', { site, ligne }),
     modifier: (id, identite) => appel('PUT', `/api/patients/${id}`, identite),
     activer: (id, actif) => appel('PUT', `/api/patients/${id}/actif`, { actif }),
     priseEnCharge: (id, organismeId, matricule) =>

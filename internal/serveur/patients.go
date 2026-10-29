@@ -16,6 +16,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
+	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
 // Les adresses /api/patients/... sont réservées au module « patients »
@@ -437,4 +438,45 @@ func envoyerStatut(w http.ResponseWriter, statut int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(statut)
 	json.NewEncoder(w).Encode(v)
+}
+
+// chercherDansLeGroupe cherche les patients des autres sites du groupe
+// (multi-sites) que ce site n'a pas encore ouverts chez lui.
+func (s *Serveur) chercherDansLeGroupe(w http.ResponseWriter, r *http.Request) {
+	l, err := synchro.ChercherDansLeGroupe(sessionDe(r).clinique.DB, r.URL.Query().Get("q"))
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, l)
+}
+
+// reprendreDossier ouvre ici le dossier d'un patient venu d'un autre site
+// du groupe. Il garde son numéro ; les modifications faites dans un site
+// ou dans l'autre se rejoignent ensuite.
+func (s *Serveur) reprendreDossier(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Site  string `json:"site"`
+		Ligne int64  `json:"ligne"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	se := sessionDe(r)
+	id, err := synchro.Reprendre(se.clinique.DB, req.Site, req.Ligne, se.utilisateur.Identifiant)
+	if errors.Is(err, synchro.ErrDossierInconnu) {
+		erreur(w, http.StatusNotFound, "Ce dossier n'est pas (ou plus) dans le groupe.")
+		return
+	}
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	p, err := patients.Lire(se.clinique.DB, id)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	s.tracerPatient(r, audit.RepriseDossier, p.Numero, "dossier venu du site "+req.Site)
+	envoyer(w, map[string]any{"id": id, "numero": p.Numero})
 }

@@ -471,7 +471,15 @@ func (s *Serveur) envoyerAuGroupe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		marque, _ := parametres.MarqueSite(c.DB)
-		rep.Sites = append(rep.Sites, synchro.SiteDuGroupe{Code: code, Nom: c.Nom, Marque: marque})
+		// c.Nom est vide si la copie a été ouverte avant de recevoir quoi
+		// que ce soit : on relit le nom reçu, ou celui de l'abonnement.
+		var nom string
+		c.DB.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nom)
+		if nom == "" {
+			a, _ := s.Plateforme.LireAbonnement(code)
+			nom = a.Nom
+		}
+		rep.Sites = append(rep.Sites, synchro.SiteDuGroupe{Code: code, Nom: nom, Marque: marque})
 		if reste == 0 {
 			rep.Suite = true
 			continue

@@ -515,6 +515,187 @@ CREATE TABLE partage_lignes (
 );
 ALTER TABLE synchro_etat ADD COLUMN groupe TEXT NOT NULL DEFAULT '';
 `,
+	// 18 : modifications d'un même dossier dans plusieurs sites du groupe
+	// (multi-sites, étape 4). champs_modifies garde l'heure de la dernière
+	// modification de chaque information de l'identité et des antécédents,
+	// pour que la plus récente gagne, information par information.
+	// fusion_en_cours donne l'heure à noter quand la modification vient
+	// d'un autre site (elle garde alors l'heure de ce site).
+	`
+CREATE TABLE champs_modifies (
+	id         INTEGER PRIMARY KEY,
+	tableau    TEXT NOT NULL,
+	numero     TEXT NOT NULL,
+	colonne    TEXT NOT NULL,
+	modifie_le TEXT NOT NULL,
+	UNIQUE (tableau, numero, colonne)
+);
+CREATE TABLE fusion_en_cours (horodatage TEXT NOT NULL);
+ALTER TABLE partage_lignes ADD COLUMN numero TEXT NOT NULL DEFAULT '';
+ALTER TABLE partage_lignes ADD COLUMN recherche TEXT NOT NULL DEFAULT '';
+CREATE INDEX partage_lignes_numero ON partage_lignes (tableau, numero);
+-- Les dossiers déjà reçus (étape 3) prennent leur numéro et leur texte de recherche.
+UPDATE partage_lignes SET
+	numero = coalesce((SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'numero'), ''),
+	recherche = coalesce((SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'recherche'), '')
+	WHERE tableau = 'patients';
+CREATE TRIGGER champs_patients_nom AFTER UPDATE OF nom ON patients WHEN OLD.nom IS NOT NEW.nom BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'nom', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_post_nom AFTER UPDATE OF post_nom ON patients WHEN OLD.post_nom IS NOT NEW.post_nom BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'post_nom', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_prenom AFTER UPDATE OF prenom ON patients WHEN OLD.prenom IS NOT NEW.prenom BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'prenom', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_sexe AFTER UPDATE OF sexe ON patients WHEN OLD.sexe IS NOT NEW.sexe BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'sexe', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_date_naissance AFTER UPDATE OF date_naissance ON patients WHEN OLD.date_naissance IS NOT NEW.date_naissance BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'date_naissance', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_lieu_naissance AFTER UPDATE OF lieu_naissance ON patients WHEN OLD.lieu_naissance IS NOT NEW.lieu_naissance BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'lieu_naissance', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_nationalite AFTER UPDATE OF nationalite ON patients WHEN OLD.nationalite IS NOT NEW.nationalite BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'nationalite', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_telephone1 AFTER UPDATE OF telephone1 ON patients WHEN OLD.telephone1 IS NOT NEW.telephone1 BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'telephone1', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_telephone2 AFTER UPDATE OF telephone2 ON patients WHEN OLD.telephone2 IS NOT NEW.telephone2 BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'telephone2', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_telephone3 AFTER UPDATE OF telephone3 ON patients WHEN OLD.telephone3 IS NOT NEW.telephone3 BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'telephone3', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_email AFTER UPDATE OF email ON patients WHEN OLD.email IS NOT NEW.email BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'email', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_profession AFTER UPDATE OF profession ON patients WHEN OLD.profession IS NOT NEW.profession BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'profession', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_etat_civil AFTER UPDATE OF etat_civil ON patients WHEN OLD.etat_civil IS NOT NEW.etat_civil BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'etat_civil', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_ville AFTER UPDATE OF ville ON patients WHEN OLD.ville IS NOT NEW.ville BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'ville', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_commune AFTER UPDATE OF commune ON patients WHEN OLD.commune IS NOT NEW.commune BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'commune', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_adresse AFTER UPDATE OF adresse ON patients WHEN OLD.adresse IS NOT NEW.adresse BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'adresse', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_contact_nom AFTER UPDATE OF contact_nom ON patients WHEN OLD.contact_nom IS NOT NEW.contact_nom BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'contact_nom', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_contact_telephone AFTER UPDATE OF contact_telephone ON patients WHEN OLD.contact_telephone IS NOT NEW.contact_telephone BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'contact_telephone', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_patients_numero_fosa AFTER UPDATE OF numero_fosa ON patients WHEN OLD.numero_fosa IS NOT NEW.numero_fosa BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le) VALUES ('patients', NEW.numero, 'numero_fosa', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_groupe_sanguin AFTER UPDATE OF groupe_sanguin ON dossiers_medicaux WHEN OLD.groupe_sanguin IS NOT NEW.groupe_sanguin BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'groupe_sanguin', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_groupe_sanguin_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.groupe_sanguin <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'groupe_sanguin', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_electrophorese AFTER UPDATE OF electrophorese ON dossiers_medicaux WHEN OLD.electrophorese IS NOT NEW.electrophorese BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'electrophorese', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_electrophorese_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.electrophorese <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'electrophorese', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_medecin_traitant AFTER UPDATE OF medecin_traitant ON dossiers_medicaux WHEN OLD.medecin_traitant IS NOT NEW.medecin_traitant BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'medecin_traitant', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_medecin_traitant_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.medecin_traitant <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'medecin_traitant', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_medicaux AFTER UPDATE OF antecedents_medicaux ON dossiers_medicaux WHEN OLD.antecedents_medicaux IS NOT NEW.antecedents_medicaux BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_medicaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_medicaux_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.antecedents_medicaux <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_medicaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_chirurgicaux AFTER UPDATE OF antecedents_chirurgicaux ON dossiers_medicaux WHEN OLD.antecedents_chirurgicaux IS NOT NEW.antecedents_chirurgicaux BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_chirurgicaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_chirurgicaux_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.antecedents_chirurgicaux <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_chirurgicaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_familiaux AFTER UPDATE OF antecedents_familiaux ON dossiers_medicaux WHEN OLD.antecedents_familiaux IS NOT NEW.antecedents_familiaux BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_familiaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_familiaux_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.antecedents_familiaux <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_familiaux', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_gyneco AFTER UPDATE OF antecedents_gyneco ON dossiers_medicaux WHEN OLD.antecedents_gyneco IS NOT NEW.antecedents_gyneco BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_gyneco', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_antecedents_gyneco_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.antecedents_gyneco <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'antecedents_gyneco', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_mode_de_vie AFTER UPDATE OF mode_de_vie ON dossiers_medicaux WHEN OLD.mode_de_vie IS NOT NEW.mode_de_vie BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'mode_de_vie', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+CREATE TRIGGER champs_dossiers_mode_de_vie_ajout AFTER INSERT ON dossiers_medicaux WHEN NEW.mode_de_vie <> '' BEGIN
+	INSERT INTO champs_modifies (tableau, numero, colonne, modifie_le)
+	SELECT 'dossiers_medicaux', numero, 'mode_de_vie', coalesce((SELECT horodatage FROM fusion_en_cours LIMIT 1), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) FROM patients WHERE id = NEW.patient_id
+	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
+END;
+`,
 }
 
 const migrationLaboratoire = `

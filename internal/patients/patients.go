@@ -453,3 +453,20 @@ func echapper(s string) string {
 }
 
 func horodatage(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// Requeteur est une base ou une transaction.
+type Requeteur interface {
+	QueryRow(string, ...any) *sql.Row
+	Exec(string, ...any) (sql.Result, error)
+}
+
+// RecalculerRecherche refait le texte de recherche d'un patient, après
+// une modification venue d'un autre site du groupe.
+func RecalculerRecherche(q Requeteur, id int64) error {
+	p, err := scanner(q.QueryRow(`SELECT `+colonnesPatient+` FROM patients WHERE id = ?`, id))
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(`UPDATE patients SET recherche = ? WHERE id = ?`, texteRecherche(p.Numero, p.AncienNumero, p.Identite), id)
+	return err
+}

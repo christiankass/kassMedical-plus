@@ -51,6 +51,7 @@ var partagees = map[string][]string{
 	"administrations":            nil,
 	"observations_sejour":        nil,
 	"comptes_rendus_operatoires": nil,
+	"champs_modifies":            nil, // heure de chaque modification (étape 4)
 	// Références : jamais le mot de passe ni les essais de connexion.
 	"utilisateurs":      {"id", "nom_complet", "role", "actif"},
 	"services":          nil,
@@ -257,6 +258,7 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 	if _, err := tx.Exec(`DELETE FROM partage_sites WHERE code IN (`+absents+`)`, presents...); err != nil {
 		return err
 	}
+	aFusionner := map[string]bool{}
 	for _, l := range r.Lignes {
 		if len(l.Colonnes) == 0 {
 			if _, err := tx.Exec(`DELETE FROM partage_lignes WHERE site = ? AND tableau = ? AND ligne = ?`,
@@ -274,13 +276,24 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`INSERT OR REPLACE INTO partage_lignes (site, tableau, ligne, donnees) VALUES (?, ?, ?, ?)`,
-				l.Site, l.Table, l.ID, string(donnees)); err != nil {
+			numero, recherche := cleDeLigne(l.Ligne)
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO partage_lignes (site, tableau, ligne, donnees, numero, recherche)
+				VALUES (?, ?, ?, ?, ?, ?)`, l.Site, l.Table, l.ID, string(donnees), numero, recherche); err != nil {
 				return err
+			}
+			if numero != "" {
+				aFusionner[numero] = true
 			}
 		}
 		if _, err := tx.Exec(`UPDATE partage_sites SET curseur = max(curseur, ?) WHERE code = ?`, l.Seq, l.Site); err != nil {
 			return err
+		}
+	}
+	// Les dossiers que ce site a aussi ouverts chez lui prennent les
+	// modifications les plus récentes des autres sites.
+	for numero := range aFusionner {
+		if err := fusionner(tx, numero); err != nil {
+			return fmt.Errorf("fusion du dossier %s : %w", numero, err)
 		}
 	}
 	return tx.Commit()
