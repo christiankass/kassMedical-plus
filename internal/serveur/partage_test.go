@@ -324,4 +324,3 @@ func TestDossierVuDuGroupe(t *testing.T) {
 		t.Fatalf("allergie : %+v", s.Allergies)
 	}
 }
-
