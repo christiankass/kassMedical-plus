@@ -20,8 +20,9 @@ func serveurDeTest(t *testing.T, enLigne bool) (*Serveur, *httptest.Server, *htt
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !enLigne {
-		reg.Preparer = synchro.Preparer
+	reg.Preparer = synchro.Preparer
+	if enLigne {
+		reg.Preparer = synchro.PreparerGroupe
 	}
 	t.Cleanup(reg.Fermer)
 	plat, err := plateforme.Ouvrir(dossier)

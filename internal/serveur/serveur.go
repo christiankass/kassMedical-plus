@@ -220,6 +220,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/cliniques/{code}/liaison", s.administrateur(s.delierClinique))
 	mux.HandleFunc("POST /api/admin/cliniques/{code}/liaison/envoi", s.administrateur(s.envoyerClinique))
 	mux.HandleFunc("POST /api/synchro/envoi", s.recevoir)
+	mux.HandleFunc("POST /api/synchro/groupe", s.envoyerAuGroupe)
 	mux.HandleFunc("GET /api/admin/abonnements", s.administrateur(s.abonnements))
 	mux.HandleFunc("POST /api/admin/abonnements", s.administrateur(s.creerAbonnement))
 	mux.HandleFunc("POST /api/admin/abonnements/{code}/cle", s.administrateur(s.nouvelleCle))

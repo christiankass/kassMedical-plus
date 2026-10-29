@@ -249,6 +249,10 @@ func executer(o *options, arret <-chan struct{}) {
 	if !o.enLigne {
 		// Chaque changement est noté pour partir vers le serveur en ligne.
 		registre.Preparer = synchro.Preparer
+	} else {
+		// Les lignes du dossier médical sont notées pour partir vers
+		// les autres sites du même groupe.
+		registre.Preparer = synchro.PreparerGroupe
 	}
 	defer registre.Fermer()
 

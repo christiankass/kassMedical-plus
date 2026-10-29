@@ -29,6 +29,9 @@ var exclues = map[string]bool{
 	"connexions_patients": true,
 	"synchro_journal":     true,
 	"synchro_etat":        true,
+	"partage_sites":       true,
+	"partage_lignes":      true,
+	"groupe_journal":      true,
 }
 
 // Synchronisee dit si la table est recopiée sur le serveur en ligne.

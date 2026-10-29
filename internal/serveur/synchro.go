@@ -12,6 +12,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
+	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
@@ -413,4 +414,76 @@ func (s *Serveur) suspendre(w http.ResponseWriter, r *http.Request) {
 		Action: action, Cible: code, Details: req.Motif, AdresseIP: ip(r)})
 	a, _ := s.Plateforme.LireAbonnement(code)
 	envoyer(w, FicheAbonnement{Abonnement: a, Utilisation: s.utilisation(code)})
+}
+
+// envoyerAuGroupe renvoie à un site les dossiers médicaux des autres
+// sites de son groupe (multi-sites, étape 3). Le site dit où il en est
+// pour chacun ; on lui envoie la suite, par paquets.
+func (s *Serveur) envoyerAuGroupe(w http.ResponseWriter, r *http.Request) {
+	if !s.EnLigne {
+		erreur(w, http.StatusNotFound, "Adresse inconnue.")
+		return
+	}
+	cle, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	ab, err := s.Plateforme.VerifierCle(cle)
+	if errors.Is(err, plateforme.ErrCleRefusee) {
+		erreur(w, http.StatusUnauthorized, "Clé de liaison refusée. Vérifiez-la dans l'espace administrateur de la clinique.")
+		return
+	}
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	var d synchro.DemandeGroupe
+	if !lireJSON(w, r, &d) {
+		return
+	}
+	if d.Clinique != ab.Code {
+		erreur(w, http.StatusForbidden, "Cette clé de liaison n'est pas celle de cette clinique.")
+		return
+	}
+	if ab.Suspendue {
+		erreur(w, http.StatusForbidden, "L'accès à kassMedical+ est suspendu pour cette clinique.")
+		return
+	}
+	rep := synchro.ReponseGroupe{Sites: []synchro.SiteDuGroupe{}, Lignes: []synchro.LignePartagee{}}
+	if ab.GroupeID == nil {
+		envoyer(w, rep) // pas de groupe : rien à partager
+		return
+	}
+	g, err := s.Plateforme.LireGroupe(*ab.GroupeID)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	rep.Groupe = g.Nom
+	reste := synchro.LignesMax
+	for _, code := range g.Sites {
+		if code == ab.Code {
+			continue
+		}
+		if _, err := os.Stat(s.Cliniques.Chemin(code)); err != nil {
+			continue // ce site n'a encore rien envoyé
+		}
+		c, err := s.Cliniques.Copie(code)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
+		marque, _ := parametres.MarqueSite(c.DB)
+		rep.Sites = append(rep.Sites, synchro.SiteDuGroupe{Code: code, Nom: c.Nom, Marque: marque})
+		if reste == 0 {
+			rep.Suite = true
+			continue
+		}
+		l, suite, err := synchro.LignesDuGroupe(c.DB, code, d.Curseurs[code], reste, synchro.TailleMax)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
+		rep.Lignes = append(rep.Lignes, l...)
+		reste -= len(l)
+		rep.Suite = rep.Suite || suite
+	}
+	envoyer(w, rep)
 }
