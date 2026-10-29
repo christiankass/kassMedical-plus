@@ -109,8 +109,10 @@ const (
 	ModificationGroupe = "modification_groupe"
 	SuppressionGroupe  = "suppression_groupe"
 	RangementSite      = "rangement_site"
-	RepriseDossier     = "reprise_dossier" // dossier d'un autre site ouvert ici
-	FusionDossier      = "fusion_dossier"  // information prise d'un autre site, plus récente
+	RepriseDossier     = "reprise_dossier"     // dossier d'un autre site ouvert ici
+	FusionDossier      = "fusion_dossier"      // information prise d'un autre site, plus récente
+	AccesGroupe        = "acces_groupe"        // compte d'un autre site ouvert ici
+	MotDePasseGroupe   = "mot_de_passe_groupe" // mot de passe changé dans un autre site
 )
 
 // Entree est une ligne du journal.

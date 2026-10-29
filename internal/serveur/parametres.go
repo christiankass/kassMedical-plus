@@ -13,6 +13,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
+	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
 // Les adresses /api/parametres/... sont réservées au module « parametres »
@@ -353,4 +354,45 @@ func majuscule(s string) string {
 	}
 	r, n := utf8.DecodeRuneInString(s)
 	return strings.ToUpper(string(r)) + s[n:]
+}
+
+// personnelDuGroupe liste les comptes des autres sites du groupe qui
+// n'ont pas encore accès à ce site (multi-sites, étape 7).
+func (s *Serveur) personnelDuGroupe(w http.ResponseWriter, r *http.Request) {
+	l, err := synchro.PersonnelDuGroupe(sessionDe(r).clinique.DB)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, l)
+}
+
+// donnerAccesAuSite ouvre ici le compte d'un autre site du groupe : même
+// identifiant, même mot de passe, rôle choisi ici.
+func (s *Serveur) donnerAccesAuSite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Site  string     `json:"site"`
+		Ligne int64      `json:"ligne"`
+		Role  roles.Role `json:"role"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	if !roles.EstPersonnel(req.Role) {
+		erreur(w, http.StatusBadRequest, "Choisissez un rôle dans la liste.")
+		return
+	}
+	se := sessionDe(r)
+	id, err := synchro.DonnerAcces(se.clinique.DB, req.Site, req.Ligne, req.Role, se.utilisateur.Identifiant)
+	switch {
+	case errors.Is(err, synchro.ErrCompteInconnu):
+		erreur(w, http.StatusNotFound, "Ce compte n'a pas été reçu des autres sites du groupe.")
+	case errors.Is(err, synchro.ErrIdentifiantPris):
+		erreur(w, http.StatusConflict, "Un autre compte de votre clinique porte déjà cet identifiant.")
+	case err != nil:
+		erreurInterne(w, err)
+	default:
+		w.WriteHeader(http.StatusCreated)
+		envoyer(w, map[string]int64{"id": id})
+	}
 }

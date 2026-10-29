@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -11,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
+	"github.com/christiankass/kassmedical-plus/internal/roles"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
@@ -90,11 +93,12 @@ func TestPartageEntreSitesDuGroupe(t *testing.T) {
 	if !trouve {
 		t.Fatalf("numéro du patient absent : %s", donnees)
 	}
-	// Les mots de passe ne partent jamais, ni la caisse.
+	// Les essais de connexion ne partent jamais, ni la caisse. (Depuis
+	// l'étape 7, l'empreinte du mot de passe part, pour le compte unique.)
 	var n int
-	ts2.DB.QueryRow(`SELECT count(*) FROM partage_lignes WHERE donnees LIKE '%secret-a-ne-pas-partager%'`).Scan(&n)
+	ts2.DB.QueryRow(`SELECT count(*) FROM partage_lignes WHERE donnees LIKE '%echecs_connexion%' OR donnees LIKE '%bloque_jusqua%'`).Scan(&n)
 	if n != 0 {
-		t.Fatal("mot de passe envoyé à un autre site")
+		t.Fatal("essais de connexion envoyés à un autre site")
 	}
 	ts2.DB.QueryRow(`SELECT count(*) FROM partage_lignes WHERE tableau IN ('factures', 'produits', 'lots', 'clinique')`).Scan(&n)
 	if n != 0 {
@@ -410,4 +414,76 @@ func TestStatistiquesDuGroupe(t *testing.T) {
 		t.Fatalf("en ligne : %d %s", rec.Code, rec.Body)
 	}
 	verifier("serveur en ligne", r, "Clinique Tshiamala")
+}
+
+// Multi-sites, étape 7 : un seul compte par personne pour le groupe. Le
+// compte créé à Tshiamala est ouvert à Tshiamala 2 avec le même mot de
+// passe ; un mot de passe changé dans un site vaut ensuite partout.
+func TestCompteUniqueDuGroupe(t *testing.T) {
+	ts1, ts2, synchroniser := groupeDeTest(t)
+	id1, err := auth.CreerUtilisateur(ts1, "dr.ilunga", "Dr Ilunga Mbayo", roles.Medecin, "ilunga2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Deux personnes différentes avec le même identifiant, une dans chaque site.
+	auth.CreerUtilisateur(ts1, "caisse", "B. Kalala", roles.Caissier, "kalala2026")
+	auth.CreerUtilisateur(ts2, "caisse", "M. Ngoy", roles.Caissier, "ngoy20266")
+	synchroniser()
+
+	l, err := synchro.PersonnelDuGroupe(ts2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ilunga, caisse *synchro.CompteDuGroupe
+	for i := range l {
+		switch l[i].Identifiant {
+		case "dr.ilunga":
+			ilunga = &l[i]
+		case "caisse":
+			caisse = &l[i]
+		}
+	}
+	if ilunga == nil || caisse == nil || ilunga.SiteNom != "Clinique Tshiamala" || ilunga.IdentifiantPris || !caisse.IdentifiantPris {
+		t.Fatalf("personnel du groupe : %+v", l)
+	}
+	if _, err := synchro.DonnerAcces(ts2, caisse.Site, caisse.Ligne, roles.Caissier, "directeur"); !errors.Is(err, synchro.ErrIdentifiantPris) {
+		t.Fatalf("identifiant pris : %v", err)
+	}
+	id2, err := synchro.DonnerAcces(ts2, ilunga.Site, ilunga.Ligne, roles.Medecin, "directeur")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := auth.Authentifier(ts2, "dr.ilunga", "ilunga2026"); err != nil {
+		t.Fatalf("même mot de passe à Tshiamala 2 : %v", err)
+	}
+	if l, _ := synchro.PersonnelDuGroupe(ts2); len(l) != 1 {
+		t.Fatalf("compte encore proposé après l'accès : %+v", l)
+	}
+
+	// Mot de passe changé à Tshiamala 2 : il vaut aussi à Tshiamala, dont
+	// les sessions ouvertes sont fermées.
+	jeton, _ := auth.OuvrirSession(ts1, id1)
+	if err := auth.ChangerMotDePasse(ts2, id2, "nouveau2027"); err != nil {
+		t.Fatal(err)
+	}
+	synchroniser()
+	if _, err := auth.Authentifier(ts1, "dr.ilunga", "nouveau2027"); err != nil {
+		t.Fatalf("nouveau mot de passe à Tshiamala : %v", err)
+	}
+	if _, err := auth.Authentifier(ts1, "dr.ilunga", "ilunga2026"); err == nil {
+		t.Fatal("ancien mot de passe encore accepté")
+	}
+	if _, err := auth.Session(ts1, jeton); err == nil {
+		t.Fatal("session ouverte avec l'ancien mot de passe")
+	}
+	// Et dans l'autre sens.
+	auth.ChangerMotDePasse(ts1, id1, "retour2028")
+	synchroniser()
+	if _, err := auth.Authentifier(ts2, "dr.ilunga", "retour2028"); err != nil {
+		t.Fatalf("retour du mot de passe à Tshiamala 2 : %v", err)
+	}
+	// Les comptes non reliés ne bougent pas.
+	if _, err := auth.Authentifier(ts2, "caisse", "ngoy20266"); err != nil {
+		t.Fatalf("caissier de Tshiamala 2 touché : %v", err)
+	}
 }
