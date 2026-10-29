@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { api } from '../lib/api.js';
 
   let { comptes, roles, moiId, codeClinique, onModifie, onErreur } = $props();
@@ -36,6 +37,32 @@
       if (!onErreur(e)) erreur = e.message;
     } finally {
       envoi = false;
+    }
+  }
+
+  // Multi-sites : comptes des autres sites du groupe, à ouvrir ici.
+  let duGroupe = $state([]);
+  let choix = $state({}); // rôle choisi pour chaque compte proposé
+  const cleGroupe = (g) => `${g.site}:${g.ligne}`;
+  async function lireGroupe() {
+    try {
+      duGroupe = await api.personnelGroupe();
+      for (const g of duGroupe) choix[cleGroupe(g)] ??= g.role;
+    } catch {
+      duGroupe = []; // serveur plus ancien ou pas de groupe
+    }
+  }
+  onMount(lireGroupe);
+
+  async function donnerAcces(g) {
+    erreur = message = '';
+    try {
+      await api.donnerAcces({ site: g.site, ligne: g.ligne, role: choix[cleGroupe(g)] });
+      message = `${g.nomComplet} peut maintenant se connecter ici avec son identifiant ${g.identifiant} et le même mot de passe (code clinique ${codeClinique}).`;
+      await onModifie();
+      await lireGroupe();
+    } catch (e) {
+      if (!onErreur(e)) erreur = e.message;
     }
   }
 
@@ -105,7 +132,10 @@
       <tbody>
         {#each comptes as c (c.id)}
           <tr class:inactive={!c.actif}>
-            <td><strong>{c.nomComplet}</strong>{#if c.id === moiId} <span class="petit">(vous)</span>{/if}</td>
+            <td>
+              <strong>{c.nomComplet}</strong>{#if c.id === moiId}&nbsp;<span class="petit">(vous)</span>{/if}
+              {#if c.groupe}<span class="puce" title="Même compte que dans un autre site du groupe">Compte du groupe</span>{/if}
+            </td>
             <td class="mono">{c.identifiant}</td>
             <td>{libelle(c.role)}</td>
             <td>{format.format(new Date(c.creeLe))}</td>
@@ -121,4 +151,44 @@
       </tbody>
     </table>
   </div>
+
+  {#if duGroupe.length}
+    <div class="pile groupe-personnel">
+      <h3>Personnel des autres sites du groupe</h3>
+      <p class="petit">
+        Une personne qui travaille aussi ici garde son compte : même identifiant, même mot de passe. Choisissez son rôle
+        dans votre clinique. Si son mot de passe change dans un site, il change aussi ici.
+      </p>
+      <div class="tableau">
+        <table>
+          <thead><tr><th>Nom</th><th>Identifiant</th><th>Site</th><th>Rôle ici</th><th></th></tr></thead>
+          <tbody>
+            {#each duGroupe as g (cleGroupe(g))}
+              <tr>
+                <td><strong>{g.nomComplet}</strong></td>
+                <td class="mono">{g.identifiant}</td>
+                <td>{g.siteNom}</td>
+                <td>
+                  <select aria-label="Rôle de {g.nomComplet} ici" bind:value={choix[cleGroupe(g)]} disabled={g.identifiantPris}>
+                    {#each roles as r (r.id)}<option value={r.id}>{r.libelle}</option>{/each}
+                  </select>
+                </td>
+                <td class="actions">
+                  {#if g.identifiantPris}
+                    <span class="petit">Identifiant déjà pris ici</span>
+                  {:else}
+                    <button class="discret petit-bouton" onclick={() => donnerAcces(g)}>Donner accès à ce site</button>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {/if}
 </section>
+
+<style>
+  .groupe-personnel { margin-top: 1rem; }
+</style>

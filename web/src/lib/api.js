@@ -67,6 +67,8 @@ export const api = {
       : appel('POST', `/api/parametres/${liste}`, element),
   creerCompte: (c) => appel('POST', '/api/parametres/personnel', c),
   modifierCompte: (id, c) => appel('PUT', `/api/parametres/personnel/${id}`, c),
+  personnelGroupe: () => appel('GET', '/api/parametres/personnel/groupe'),
+  donnerAcces: (c) => appel('POST', '/api/parametres/personnel/groupe', c),
 
   // Dossier patient
   patients: {

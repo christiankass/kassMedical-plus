@@ -52,6 +52,8 @@
     rangement_site: 'Site rangé dans un groupe',
     reprise_dossier: 'Dossier d\'un autre site ouvert ici',
     fusion_dossier: 'Information prise d\'un autre site (plus récente)',
+    acces_groupe: 'Compte d\'un autre site ouvert ici',
+    mot_de_passe_groupe: 'Mot de passe changé dans un autre site',
     redaction_ordonnance: 'Ordonnance rédigée',
     delivrance_ordonnance: 'Ordonnance délivrée',
     vente_comptoir: 'Vente au comptoir',
