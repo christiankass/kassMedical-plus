@@ -719,6 +719,13 @@ UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key
 UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'sejour_id') WHERE tableau = 'prescriptions_sejour';
 UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'sejour_id') WHERE tableau = 'observations_sejour';
 `,
+	// 20 : chiffres des autres sites du groupe (totaux du mois, sans aucun
+	// nom de patient) pour les statistiques du directeur (étape 6), et
+	// date de la dernière copie reçue de chacun par le serveur en ligne.
+	`
+ALTER TABLE partage_sites ADD COLUMN chiffres TEXT NOT NULL DEFAULT '';
+ALTER TABLE partage_sites ADD COLUMN copie_du TEXT NOT NULL DEFAULT '';
+`,
 }
 
 const migrationLaboratoire = `

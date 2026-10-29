@@ -480,3 +480,88 @@ func stock(db *sql.DB, s *Stock) error {
 	}
 	return nil
 }
+
+// Resume garde les grands chiffres d'un mois, ceux qu'on compare entre
+// les sites d'un groupe.
+type Resume struct {
+	Mois          string `json:"mois"` // AAAA-MM
+	Monnaie       string `json:"monnaie"`
+	Consultations int64  `json:"consultations"`
+	Passages      int64  `json:"passages"`
+	Nouveaux      int64  `json:"nouveaux"`
+	LitsActifs    int64  `json:"litsActifs"`
+	LitsOccupes   int64  `json:"litsOccupes"` // aujourd'hui
+	TauxLits      int64  `json:"tauxLits"`    // % moyen du mois
+	Admissions    int64  `json:"admissions"`
+	Encaisse      int64  `json:"encaisse"`
+	Facture       int64  `json:"facture"`
+	ResteAPayer   int64  `json:"resteAPayer"`
+	Ruptures      int64  `json:"ruptures"`
+}
+
+// Resumer calcule le résumé d'un mois (AAAA-MM, vide = ce mois-ci).
+func Resumer(db *sql.DB, mois string) (*Resume, error) {
+	t, err := Lire(db, mois)
+	if err != nil {
+		return nil, err
+	}
+	return &Resume{
+		Mois:          t.Mois,
+		Monnaie:       t.Monnaie,
+		Consultations: t.Consultations.Total,
+		Passages:      t.Patients.Passages,
+		Nouveaux:      t.Patients.Nouveaux,
+		LitsActifs:    t.Lits.Actifs,
+		LitsOccupes:   t.Lits.Occupes,
+		TauxLits:      t.Lits.TauxMois,
+		Admissions:    t.Lits.Admissions,
+		Encaisse:      t.Recettes.Encaisse,
+		Facture:       t.Recettes.Facture,
+		ResteAPayer:   t.Recettes.ResteAPayer,
+		Ruptures:      int64(len(t.Stock.Ruptures)),
+	}, nil
+}
+
+// MoisDuGroupe donne les mois dont les sites s'échangent les chiffres :
+// ce mois-ci et le précédent (utile les premiers jours du mois).
+func MoisDuGroupe() []string {
+	n := maintenant().In(time.Local)
+	d := time.Date(n.Year(), n.Month(), 1, 12, 0, 0, 0, time.Local)
+	return []string{d.Format("2006-01"), d.AddDate(0, -1, 0).Format("2006-01")}
+}
+
+// Additionner fait le total des résumés d'un même mois. Les montants ne
+// s'additionnent que si tous les sites comptent dans la même monnaie
+// (sinon Monnaie est vide et les montants restent à zéro).
+func Additionner(mois string, l []*Resume) *Resume {
+	t := &Resume{Mois: mois}
+	monnaie, memeMonnaie, joursLits := "", true, int64(0)
+	for i, r := range l {
+		if i == 0 {
+			monnaie = r.Monnaie
+		} else if r.Monnaie != monnaie {
+			memeMonnaie = false
+		}
+		t.Consultations += r.Consultations
+		t.Passages += r.Passages
+		t.Nouveaux += r.Nouveaux
+		t.LitsActifs += r.LitsActifs
+		t.LitsOccupes += r.LitsOccupes
+		joursLits += r.TauxLits * r.LitsActifs
+		t.Admissions += r.Admissions
+		t.Encaisse += r.Encaisse
+		t.Facture += r.Facture
+		t.ResteAPayer += r.ResteAPayer
+		t.Ruptures += r.Ruptures
+	}
+	if t.LitsActifs > 0 {
+		// Moyenne pondérée par le nombre de lits de chaque site.
+		t.TauxLits = (joursLits + t.LitsActifs/2) / t.LitsActifs
+	}
+	if memeMonnaie {
+		t.Monnaie = monnaie
+	} else {
+		t.Encaisse, t.Facture, t.ResteAPayer = 0, 0, 0
+	}
+	return t
+}
