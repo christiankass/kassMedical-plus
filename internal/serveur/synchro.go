@@ -14,6 +14,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
+	"github.com/christiankass/kassmedical-plus/internal/statistiques"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
 )
 
@@ -465,21 +466,20 @@ func (s *Serveur) envoyerAuGroupe(w http.ResponseWriter, r *http.Request) {
 		if _, err := os.Stat(s.Cliniques.Chemin(code)); err != nil {
 			continue // ce site n'a encore rien envoyé
 		}
-		c, err := s.Cliniques.Copie(code)
+		c, site, err := s.siteDuGroupe(code)
 		if err != nil {
 			erreurInterne(w, err)
 			return
 		}
-		marque, _ := parametres.MarqueSite(c.DB)
-		// c.Nom est vide si la copie a été ouverte avant de recevoir quoi
-		// que ce soit : on relit le nom reçu, ou celui de l'abonnement.
-		var nom string
-		c.DB.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nom)
-		if nom == "" {
-			a, _ := s.Plateforme.LireAbonnement(code)
-			nom = a.Nom
+		for _, mois := range statistiques.MoisDuGroupe() {
+			r, err := statistiques.Resumer(c.DB, mois)
+			if err != nil {
+				erreurInterne(w, err)
+				return
+			}
+			site.Chiffres = append(site.Chiffres, r)
 		}
-		rep.Sites = append(rep.Sites, synchro.SiteDuGroupe{Code: code, Nom: nom, Marque: marque})
+		rep.Sites = append(rep.Sites, site)
 		if reste == 0 {
 			rep.Suite = true
 			continue
@@ -494,4 +494,24 @@ func (s *Serveur) envoyerAuGroupe(w http.ResponseWriter, r *http.Request) {
 		rep.Suite = rep.Suite || suite
 	}
 	envoyer(w, rep)
+}
+
+// siteDuGroupe ouvre, sur le serveur en ligne, la copie d'un site et dit
+// qui il est.
+func (s *Serveur) siteDuGroupe(code string) (*clinique.Clinique, synchro.SiteDuGroupe, error) {
+	c, err := s.Cliniques.Copie(code)
+	if err != nil {
+		return nil, synchro.SiteDuGroupe{}, err
+	}
+	site := synchro.SiteDuGroupe{Code: code}
+	site.Marque, _ = parametres.MarqueSite(c.DB)
+	// c.Nom est vide si la copie a été ouverte avant de recevoir quoi que
+	// ce soit : on relit le nom reçu, ou celui de l'abonnement.
+	c.DB.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&site.Nom)
+	a, _ := s.Plateforme.LireAbonnement(code)
+	if site.Nom == "" {
+		site.Nom = a.Nom
+	}
+	site.CopieDu = a.DerniereSynchro
+	return c, site, nil
 }

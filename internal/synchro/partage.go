@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/christiankass/kassmedical-plus/internal/statistiques"
 )
 
 // Partage entre les sites d'un même groupe (multi-sites, étape 3).
@@ -136,6 +138,10 @@ type SiteDuGroupe struct {
 	Code   string `json:"code"`
 	Nom    string `json:"nom"`
 	Marque string `json:"marque"`
+	// Chiffres du site (ce mois-ci et le précédent) pour les statistiques
+	// du groupe, et date de sa dernière copie reçue par le serveur en ligne.
+	Chiffres []*statistiques.Resume `json:"chiffres,omitempty"`
+	CopieDu  string                 `json:"copieDu,omitempty"`
 }
 
 // DemandeGroupe est ce que le site demande au serveur en ligne : où il en
@@ -240,9 +246,18 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 	presents := []any{}
 	marques := []string{}
 	for _, s := range r.Sites {
-		if _, err := tx.Exec(`INSERT INTO partage_sites (code, nom, marque, recu_le) VALUES (?, ?, ?, ?)
-			ON CONFLICT (code) DO UPDATE SET nom = excluded.nom, marque = excluded.marque, recu_le = excluded.recu_le`,
-			s.Code, s.Nom, s.Marque, maintenant); err != nil {
+		chiffres := ""
+		if len(s.Chiffres) > 0 {
+			b, err := json.Marshal(s.Chiffres)
+			if err != nil {
+				return err
+			}
+			chiffres = string(b)
+		}
+		if _, err := tx.Exec(`INSERT INTO partage_sites (code, nom, marque, recu_le, chiffres, copie_du) VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT (code) DO UPDATE SET nom = excluded.nom, marque = excluded.marque, recu_le = excluded.recu_le,
+				chiffres = excluded.chiffres, copie_du = excluded.copie_du`,
+			s.Code, s.Nom, s.Marque, maintenant, chiffres, s.CopieDu); err != nil {
 			return err
 		}
 		presents = append(presents, s.Code)

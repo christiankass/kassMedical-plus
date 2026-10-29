@@ -8,6 +8,7 @@
   let { onSessionPerdue } = $props();
 
   let t = $state(null);
+  let groupe = $state(null); // chiffres des sites du groupe (multi-sites)
   let erreur = $state('');
   let chargement = $state(false);
 
@@ -22,7 +23,13 @@
     chargement = true;
     erreur = '';
     try {
-      t = await api.statistiques(mois);
+      const [tableau, g] = await Promise.all([
+        api.statistiques(mois),
+        // Sans groupe (ou serveur plus ancien), la section ne s'affiche pas.
+        api.statistiquesGroupe(mois).catch(() => null),
+      ]);
+      t = tableau;
+      groupe = g?.groupe ? g : null;
     } catch (e) {
       if (e.statut === 401) onSessionPerdue(e.message);
       else erreur = e.message;
@@ -51,6 +58,15 @@
   let maxMedecin = $derived(Math.max(1, ...(t?.consultations.parMedecin ?? []).map((d) => d.nombre)));
   let maxSource = $derived(Math.max(1, ...(t?.recettes.parSource ?? []).map((s) => s.montant)));
 
+  // Date de la dernière copie reçue d'un autre site.
+  function copieDu(s) {
+    if (!s.copieDu) return '—';
+    const d = new Date(s.copieDu);
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' ' +
+      d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  }
+  const argentDe = (n, monnaie) => (monnaie ? montant(n, monnaie) : '—');
+
   // Écart avec le mois précédent, en mots.
   function ecart(n, avant, unite = (v) => nombre.format(v)) {
     if (!avant) return n ? 'Rien le mois précédent' : '';
@@ -70,6 +86,66 @@
     {#if !t.enCours}<button class="discret petit-bouton" onclick={() => charger(ceMois())}>Ce mois-ci</button>{/if}
     {#if chargement}<span class="petit">Chargement…</span>{/if}
   </div>
+
+  {#if groupe}
+    <section class="carte pile" aria-labelledby="titre-groupe">
+      <h2 id="titre-groupe">Les sites du groupe {groupe.groupe}</h2>
+      <p class="petit sous-titre">
+        Chiffres de {libelleMois} pour chaque site, sans aucun nom de patient. Les autres sites sont vus tels
+        qu'à leur dernière copie reçue par le serveur en ligne.
+      </p>
+      <div class="tableau">
+        <table class="groupe">
+          <thead>
+            <tr>
+              <th>Site</th>
+              <th class="nombre">Consultations</th>
+              <th class="nombre">Patients reçus</th>
+              <th class="nombre">Nouvelles fiches</th>
+              <th class="nombre">Occupation</th>
+              <th class="nombre">Encaissé</th>
+              <th class="nombre">Reste à payer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each groupe.sites as s (s.code)}
+              {@const c = s.chiffres}
+              <tr class:ici={s.ici}>
+                <td>
+                  {s.nom}{#if s.marque}&nbsp;<span class="puce mono">{s.marque}</span>{/if}
+                  <span class="petit date-copie">{s.ici ? 'Ce site, chiffres du moment' : s.copieDu ? `Copie du ${copieDu(s)}` : 'Aucune copie reçue'}</span>
+                </td>
+                {#if c}
+                  <td class="nombre mono">{nombre.format(c.consultations)}</td>
+                  <td class="nombre mono">{nombre.format(c.passages)}</td>
+                  <td class="nombre mono">{nombre.format(c.nouveaux)}</td>
+                  <td class="nombre mono">{c.litsActifs ? `${c.tauxLits} %` : '—'}</td>
+                  <td class="nombre mono">{argentDe(c.encaisse, c.monnaie)}</td>
+                  <td class="nombre mono">{argentDe(c.resteAPayer, c.monnaie)}</td>
+                {:else}
+                  <td colspan="6" class="petit">Pas encore reçus pour ce mois</td>
+                {/if}
+              </tr>
+            {/each}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total du groupe</th>
+              <td class="nombre mono">{nombre.format(groupe.total.consultations)}</td>
+              <td class="nombre mono">{nombre.format(groupe.total.passages)}</td>
+              <td class="nombre mono">{nombre.format(groupe.total.nouveaux)}</td>
+              <td class="nombre mono">{groupe.total.litsActifs ? `${groupe.total.tauxLits} %` : '—'}</td>
+              <td class="nombre mono">{argentDe(groupe.total.encaisse, groupe.total.monnaie)}</td>
+              <td class="nombre mono">{argentDe(groupe.total.resteAPayer, groupe.total.monnaie)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {#if !groupe.total.monnaie && groupe.sites.some((s) => s.chiffres)}
+        <p class="petit">Les sites ne comptent pas dans la même monnaie : les montants ne sont pas additionnés.</p>
+      {/if}
+    </section>
+  {/if}
 
   {#if t.enCours}
     <section class="pile stat-section" aria-labelledby="titre-jour">
@@ -243,3 +319,11 @@
 {:else if !erreur}
   <p>Chargement…</p>
 {/if}
+
+<style>
+  .groupe tr.ici td { background: var(--surface, #f5f8fa); }
+  .groupe tfoot th,
+  .groupe tfoot td { border-top: 2px solid var(--trait, #cbd8e0); font-weight: 500; }
+  .groupe td:first-child { white-space: nowrap; }
+  .date-copie { display: block; }
+</style>

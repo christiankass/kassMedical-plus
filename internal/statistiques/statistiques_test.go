@@ -143,3 +143,19 @@ func TestTableau(t *testing.T) {
 		t.Fatal("un mois mal écrit est refusé")
 	}
 }
+
+// Le total du groupe : les montants ne s'additionnent que dans une même
+// monnaie ; l'occupation est pondérée par le nombre de lits.
+func TestAdditionner(t *testing.T) {
+	a := &Resume{Monnaie: "USD", Consultations: 10, Encaisse: 500, LitsActifs: 30, TauxLits: 50}
+	b := &Resume{Monnaie: "USD", Consultations: 4, Encaisse: 100, LitsActifs: 10, TauxLits: 90}
+	s := Additionner("2026-10", []*Resume{a, b})
+	if s.Consultations != 14 || s.Encaisse != 600 || s.Monnaie != "USD" || s.LitsActifs != 40 || s.TauxLits != 60 {
+		t.Fatalf("même monnaie : %+v", s)
+	}
+	b.Monnaie = "CDF"
+	s = Additionner("2026-10", []*Resume{a, b})
+	if s.Consultations != 14 || s.Encaisse != 0 || s.Monnaie != "" {
+		t.Fatalf("monnaies différentes : %+v", s)
+	}
+}

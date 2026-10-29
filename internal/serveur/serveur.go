@@ -200,6 +200,7 @@ func (s *Serveur) Handler() http.Handler {
 
 	// Tableau de bord du directeur (étape 15)
 	mux.HandleFunc("GET /api/statistiques", s.authentifie(s.autorise("statistiques", s.tableauDeBord)))
+	mux.HandleFunc("GET /api/statistiques/groupe", s.authentifie(s.autorise("statistiques", s.statistiquesDuGroupe)))
 
 	// Espace patient (étape 14), sur le serveur de la clinique et en ligne
 	mux.HandleFunc("POST /api/patient/connexion", s.connexionPatient)

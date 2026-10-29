@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -238,8 +239,15 @@ func TestDossierModifieDansDeuxSites(t *testing.T) {
 // au même serveur en ligne, et renvoie de quoi les synchroniser.
 func groupeDeTest(t *testing.T) (ts1, ts2 *sql.DB, synchroniser func()) {
 	t.Helper()
+	_, ts1, ts2, synchroniser = groupeEnLigneDeTest(t)
+	return
+}
+
+// groupeEnLigneDeTest est groupeDeTest, avec aussi le serveur en ligne.
+func groupeEnLigneDeTest(t *testing.T) (enLigne *Serveur, ts1, ts2 *sql.DB, synchroniser func()) {
+	t.Helper()
 	local, _, _ := serveurDeTest(t, false)
-	_, srvEnLigne, adminEnLigne := serveurDeTest(t, true)
+	enLigne, srvEnLigne, adminEnLigne := serveurDeTest(t, true)
 	var g map[string]any
 	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/groupes",
 		map[string]any{"nom": "Tshiamala", "prix": 100, "devise": "USD"}, &g)
@@ -258,7 +266,7 @@ func groupeDeTest(t *testing.T) (ts1, ts2 *sql.DB, synchroniser func()) {
 		envoyerJSON(t, adminEnLigne, "PUT", srvEnLigne.URL+"/api/admin/abonnements/"+code+"/groupe", map[string]any{"groupe": g["id"]}, nil)
 		dbs[code] = c.DB
 	}
-	return dbs["ts1"], dbs["ts2"], func() {
+	return enLigne, dbs["ts1"], dbs["ts2"], func() {
 		for range 2 {
 			local.Synchroniser(context.Background())
 		}
@@ -323,4 +331,83 @@ func TestDossierVuDuGroupe(t *testing.T) {
 	if s.Allergies[0].Substance != "Pénicilline" {
 		t.Fatalf("allergie : %+v", s.Allergies)
 	}
+}
+
+// Multi-sites, étape 6 : le directeur voit les chiffres de chaque site du
+// groupe et le total, sur le serveur de son site comme à distance.
+func TestStatistiquesDuGroupe(t *testing.T) {
+	enLigne, ts1, ts2, synchroniser := groupeEnLigneDeTest(t)
+	maintenant := time.Now().UTC().Format(time.RFC3339)
+	for db, n := range map[*sql.DB]int{ts1: 2, ts2: 1} {
+		p, err := patients.Creer(db, patients.Identite{Nom: "Kabeya", Prenom: "Aline", Sexe: "F"}, "accueil", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db.Exec(`INSERT INTO utilisateurs (id, identifiant, nom_complet, role, mot_de_passe_hash, cree_le) VALUES (50, 'dr', 'Dr Ilunga', 'medecin', 'x', '2026-10-29')`)
+		for i := range n {
+			if _, err := db.Exec(`INSERT INTO consultations (id, patient_id, medecin_id, statut, plainte, commence_le, modifie_le) VALUES (?, ?, 50, 'cloturee', 'Toux', ?, ?)`,
+				10+i, p.ID, maintenant, maintenant); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	synchroniser()
+
+	type reponse struct {
+		Groupe string `json:"groupe"`
+		Sites  []struct {
+			Nom      string `json:"nom"`
+			Ici      bool   `json:"ici"`
+			CopieDu  string `json:"copieDu"`
+			Chiffres *struct {
+				Consultations int64  `json:"consultations"`
+				Nouveaux      int64  `json:"nouveaux"`
+				Monnaie       string `json:"monnaie"`
+			} `json:"chiffres"`
+		} `json:"sites"`
+		Total struct {
+			Consultations int64 `json:"consultations"`
+			Nouveaux      int64 `json:"nouveaux"`
+		} `json:"total"`
+	}
+	verifier := func(quoi string, g reponse, ici string) {
+		t.Helper()
+		if g.Groupe != "Tshiamala" || len(g.Sites) != 2 || g.Total.Consultations != 3 || g.Total.Nouveaux != 2 {
+			t.Fatalf("%s : %+v", quoi, g)
+		}
+		for _, s := range g.Sites {
+			attendu := map[string]int64{"Clinique Tshiamala": 2, "Tshiamala 2": 1}[s.Nom]
+			if s.Chiffres == nil || s.Chiffres.Consultations != attendu || s.Ici != (s.Nom == ici) {
+				t.Fatalf("%s, site %s : %+v", quoi, s.Nom, s)
+			}
+			if !s.Ici && s.CopieDu == "" {
+				t.Fatalf("%s, site %s sans date de copie", quoi, s.Nom)
+			}
+		}
+	}
+
+	// Sur le serveur de Tshiamala 2 : ses chiffres du moment, ceux reçus de Tshiamala.
+	g, err := synchro.ChiffresDuGroupe(ts2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(g)
+	var r reponse
+	json.Unmarshal(b, &r)
+	verifier("serveur du site", r, "Tshiamala 2")
+
+	// Sur le serveur en ligne, pour le directeur de Tshiamala à distance.
+	copie, err := enLigne.Cliniques.Copie("ts1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "/api/statistiques/groupe", nil)
+	req = req.WithContext(context.WithValue(req.Context(), cleContexte{}, &session{clinique: copie}))
+	rec := httptest.NewRecorder()
+	enLigne.statistiquesDuGroupe(rec, req)
+	r = reponse{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &r); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("en ligne : %d %s", rec.Code, rec.Body)
+	}
+	verifier("serveur en ligne", r, "Clinique Tshiamala")
 }
