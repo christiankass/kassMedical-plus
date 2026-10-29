@@ -30,19 +30,26 @@ type Etat struct {
 	DerniereSynchro string `json:"derniereSynchro"` // dernier envoi complet réussi
 	DerniereErreur  string `json:"derniereErreur"`
 	EnAttente       int    `json:"enAttente"` // lignes pas encore envoyées
+	// Groupe est le nom du groupe de la clinique, et Sites les autres
+	// sites dont elle a reçu les dossiers (multi-sites).
+	Groupe string        `json:"groupe"`
+	Sites  []SitePartage `json:"sites"`
 }
 
 // LireEtat lit l'état de la liaison.
 func LireEtat(db *sql.DB) (Etat, error) {
 	var e Etat
 	var cle string
-	err := db.QueryRow(`SELECT adresse, cle, suspendue, motif_suspension, derniere_synchro, derniere_erreur
-		FROM synchro_etat WHERE id = 1`).Scan(&e.Adresse, &cle, &e.Suspendue, &e.Motif, &e.DerniereSynchro, &e.DerniereErreur)
+	err := db.QueryRow(`SELECT adresse, cle, suspendue, motif_suspension, derniere_synchro, derniere_erreur, groupe
+		FROM synchro_etat WHERE id = 1`).Scan(&e.Adresse, &cle, &e.Suspendue, &e.Motif, &e.DerniereSynchro, &e.DerniereErreur, &e.Groupe)
 	if err != nil {
 		return e, err
 	}
 	e.Liee = e.Adresse != "" && cle != ""
-	e.EnAttente, err = EnAttente(db)
+	if e.EnAttente, err = EnAttente(db); err != nil {
+		return e, err
+	}
+	e.Sites, err = SitesPartages(db)
 	return e, err
 }
 
@@ -222,9 +229,16 @@ func envoyerTout(ctx context.Context, client *http.Client, db *sql.DB, code stri
 			return err
 		}
 		if p.Vide() {
-			_, err := db.Exec(`UPDATE synchro_etat SET derniere_synchro = ? WHERE id = 1`,
-				time.Now().UTC().Format(time.RFC3339))
-			return err
+			if _, err := db.Exec(`UPDATE synchro_etat SET derniere_synchro = ? WHERE id = 1`,
+				time.Now().UTC().Format(time.RFC3339)); err != nil {
+				return err
+			}
+			// Tout est parti : on reçoit les dossiers des autres sites
+			// du groupe, s'il y en a.
+			if rep.Suspendue {
+				return nil
+			}
+			return recevoirGroupe(ctx, client, db, code, adresse, cle)
 		}
 		if err := p.Recue(db); err != nil {
 			return err

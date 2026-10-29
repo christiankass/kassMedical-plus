@@ -259,6 +259,27 @@
                 (avec le code de son téléphone).</span>
             </label>
             {#if erreurDistance}<p class="alerte" role="alert">{erreurDistance}</p>{/if}
+            {#if copie.groupe}
+              <h3 style="margin:0.4rem 0 0">Autres sites du groupe {copie.groupe}</h3>
+              {#if copie.sites.length === 0}
+                <p class="petit" style="margin:0">Les dossiers des autres sites arriveront dès qu'ils auront envoyé leur copie.</p>
+              {:else}
+                <p class="petit" style="margin:0">
+                  Les dossiers médicaux des autres sites sont reçus ici, en lecture seule. La caisse, la pharmacie et le stock
+                  restent propres à chaque site.
+                </p>
+                <dl class="pile" style="gap:0.4rem;margin:0">
+                  {#each copie.sites as site (site.code)}
+                    <div>
+                      <dt class="etiquette">{site.nom}{site.marque ? ` (${site.marque})` : ''}</dt>
+                      <dd style="margin:0">
+                        {site.patients} {site.patients > 1 ? 'dossiers reçus' : 'dossier reçu'}{site.recuLe ? `, mis à jour le ${dateHeure(site.recuLe)}` : ''}
+                      </dd>
+                    </div>
+                  {/each}
+                </dl>
+              {/if}
+            {/if}
           {/if}
         </div>
       {/if}

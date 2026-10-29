@@ -494,6 +494,27 @@ CREATE INDEX patients_ancien_numero ON patients(ancien_numero) WHERE ancien_nume
 	// 16 : clinique désactivée par l'administrateur kassMedical+ sur son
 	// serveur (plus de connexion, données gardées)
 	`ALTER TABLE clinique ADD COLUMN desactivee INTEGER NOT NULL DEFAULT 0;`,
+
+	// 17 : dossiers médicaux reçus des autres sites du même groupe
+	// (multi-sites, étape 3). Le serveur en ligne les renvoie ; ils sont
+	// gardés tels quels, à part des données du site, et ne repartent pas.
+	`
+CREATE TABLE partage_sites (
+	code    TEXT PRIMARY KEY,
+	nom     TEXT NOT NULL,
+	marque  TEXT NOT NULL DEFAULT '',
+	curseur INTEGER NOT NULL DEFAULT 0,
+	recu_le TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE partage_lignes (
+	site    TEXT NOT NULL,
+	tableau TEXT NOT NULL,
+	ligne   INTEGER NOT NULL,
+	donnees TEXT NOT NULL,
+	PRIMARY KEY (site, tableau, ligne)
+);
+ALTER TABLE synchro_etat ADD COLUMN groupe TEXT NOT NULL DEFAULT '';
+`,
 }
 
 const migrationLaboratoire = `
