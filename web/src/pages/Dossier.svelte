@@ -60,7 +60,29 @@
   let p = $derived(d?.patient);
   let m = $derived(d?.medical);
   let pecActuelle = $derived(d?.prisesEnCharge[0]);
-  let allergiesActives = $derived(m?.allergies.filter((a) => a.actif) ?? []);
+  let groupe = $derived(m?.groupe ?? []); // ce qu'ont écrit les autres sites du groupe
+  // Les allergies notées dans les autres sites s'affichent aussi en tête du
+  // dossier, avec le nom du site (sauf si elles sont déjà notées ici).
+  let allergiesActives = $derived.by(() => {
+    const ici = m?.allergies.filter((a) => a.actif) ?? [];
+    const connues = new Set(ici.map((a) => a.substance.trim().toLowerCase()));
+    const ailleurs = [];
+    for (const s of groupe)
+      for (const a of s.allergies) {
+        const cle = a.substance.trim().toLowerCase();
+        if (connues.has(cle)) continue;
+        connues.add(cle);
+        ailleurs.push({ ...a, id: `${s.code}-${cle}`, site: s.nom });
+      }
+    return [...ici, ...ailleurs];
+  });
+  const nbGroupe = (s) => s.consultations.length + s.examens.length + s.sejours.length;
+  const libellesConstantes = {
+    temperature: ['Température', '°C'], tension_systolique: ['TA systolique', 'mmHg'], tension_diastolique: ['TA diastolique', 'mmHg'],
+    pouls: ['Pouls', '/min'], frequence_resp: ['Fréq. respiratoire', '/min'], spo2: ['SpO₂', '%'], glycemie: ['Glycémie', 'g/L'],
+    poids: ['Poids', 'kg'], taille: ['Taille', 'cm'], perimetre_cranien: ['Périmètre crânien', 'cm'], perimetre_abdominal: ['Périmètre abdominal', 'cm'],
+  };
+  const modesSortie = { gueri: 'guéri', ameliore: 'amélioré', transfere: 'transféré', contre_avis: 'contre avis médical', evade: 'évadé', decede: 'décédé' };
   let onglets = $derived(
     d
       ? [
@@ -71,6 +93,9 @@
                 { id: 'examens', titre: "Résultats d'examens" },
                 { id: 'medical', titre: 'Antécédents et allergies' },
                 { id: 'documents', titre: 'Documents' },
+                ...(groupe.length
+                  ? [{ id: 'groupe', titre: `Autres sites (${groupe.reduce((n, s) => n + nbGroupe(s), 0)})` }]
+                  : []),
               ]
             : []),
           { id: 'identite', titre: 'Identité' },
@@ -260,6 +285,7 @@
         <span>{p.sexe === 'F' ? 'Femme' : 'Homme'}, {age(d.age)}</span>
         {#if p.dateNaissance}<span>Né{p.sexe === 'F' ? 'e' : ''} le {date(p.dateNaissance)}</span>{/if}
         {#if p.telephone1}<span class="mono">{p.telephone1}</span>{/if}
+        {#if d.origine}<span>Dossier créé à {d.origine}</span>{/if}
       </p>
       {#if d.rendezVous?.length}
         {@const r = d.rendezVous[0]}
@@ -282,7 +308,7 @@
     <div class="bandeau-allergies" role="alert">
       <strong>Allergies :</strong>
       {#each allergiesActives as a, i (a.id)}
-        <span class:severe={a.gravite === 'severe'}>{a.substance}{a.gravite === 'severe' ? ' (sévère)' : ''}</span>{i < allergiesActives.length - 1 ? ', ' : ''}
+        <span class:severe={a.gravite === 'severe'}>{a.substance}{a.gravite === 'severe' ? ' (sévère)' : ''}{a.site ? ` (noté à ${a.site})` : ''}</span>{i < allergiesActives.length - 1 ? ', ' : ''}
       {/each}
     </div>
   {/if}
@@ -515,6 +541,83 @@
         <p class="carte vide">Aucun résultat d'examen pour l'instant. Ils s'affichent ici dès que le laboratoire les valide.</p>
       {/each}
     {/if}
+  {/if}
+
+  <!-- ===== Autres sites du groupe ===== -->
+  {#if onglet === 'groupe'}
+    <p class="petit">Ce que les autres sites du groupe ont noté dans ce dossier, en lecture seule. Chaque site garde sa caisse et sa pharmacie.</p>
+    {#each groupe as s (s.code)}
+      <section class="carte pile" style="gap:0.9rem">
+        <h2 style="margin:0">{s.nom}{s.marque ? ` (${s.marque})` : ''}</h2>
+        {#if nbGroupe(s) === 0 && !s.constantes.length && !s.allergies.length}
+          <p class="petit" style="margin:0">Rien de noté dans ce site pour l'instant.</p>
+        {/if}
+
+        {#if s.consultations.length}
+          <h3 style="margin:0">Consultations</h3>
+          <div class="tableau">
+            <table>
+              <thead><tr><th>Date</th><th>Médecin</th><th>Plainte</th><th>Diagnostics</th><th>Ordonnance</th></tr></thead>
+              <tbody>
+                {#each s.consultations as c, i (i)}
+                  <tr>
+                    <td class="mono petit">{dateHeure(c.date)}{#if c.enCours}<br /><span class="puce info">En cours</span>{/if}</td>
+                    <td>{c.medecin || '—'}</td>
+                    <td>{c.plainte || '—'}{#if c.conduite}<br /><span class="petit">{c.conduite}</span>{/if}</td>
+                    <td>
+                      {#each c.diagnostics as dg, j (j)}
+                        <div class:petit={!dg.principal}>{#if dg.code}<span class="mono code-cim">{dg.code}</span>&nbsp;{/if}{dg.libelle}</div>
+                      {:else}—{/each}
+                    </td>
+                    <td>
+                      {#each c.ordonnance as l, j (j)}
+                        <div>{l.libelle}{#if l.posologie || l.duree}<span class="petit">&nbsp;· {[l.posologie, l.duree].filter(Boolean).join(', ')}</span>{/if}</div>
+                      {:else}—{/each}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+
+        {#if s.examens.length}
+          <h3 style="margin:0">Résultats d'examens</h3>
+          {#each s.examens as e (e.numero)}
+            <div class="pile" style="gap:0.3rem">
+              <p style="margin:0">
+                <span class="puce {e.type === 'labo' ? 'info' : 'imagerie'}">{e.type === 'labo' ? 'Labo' : 'Imagerie'}</span>
+                <strong>{e.libelle}</strong> <span class="petit">rendu le {dateHeure(e.valideLe)} · <span class="mono">{e.numero}</span></span>
+              </p>
+              <ResultatsExamen rendu={e} type={e.type} />
+            </div>
+          {/each}
+        {/if}
+
+        {#if s.sejours.length}
+          <h3 style="margin:0">Hospitalisations</h3>
+          <ul class="pile" style="gap:0.4rem;margin:0;padding-left:1.1rem">
+            {#each s.sejours as se (se.numero)}
+              <li>
+                <span class="mono">{se.numero}</span> · {se.service || 'Service ?'} · admis le {date(se.admisLe.slice(0, 10))}{se.sortiLe ? `, sorti le ${date(se.sortiLe.slice(0, 10))}${se.modeSortie ? ` (${modesSortie[se.modeSortie] ?? se.modeSortie})` : ''}` : ', toujours hospitalisé'}
+                {#if se.motif}<br /><span class="petit">{se.motif}</span>{/if}
+                {#each se.operations as o, j (j)}<br /><span class="petit">Opération le {date(o.date)} : {o.acte}</span>{/each}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        {#if s.constantes.length}
+          <h3 style="margin:0">Dernières constantes</h3>
+          {#each s.constantes.slice(0, 1) as c (c.priseLe)}
+            <p style="margin:0">
+              <span class="petit">{dateHeure(c.priseLe)} :</span>
+              {Object.entries(c.valeurs).map(([k, v]) => `${libellesConstantes[k]?.[0] ?? k} ${v} ${libellesConstantes[k]?.[1] ?? ''}`).join(' · ')}
+            </p>
+          {/each}
+        {/if}
+      </section>
+    {/each}
   {/if}
 
   <!-- ===== Documents ===== -->
