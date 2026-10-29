@@ -81,6 +81,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/parametres/import/{quoi}", param(s.importer))
 	mux.HandleFunc("POST /api/parametres/personnel", param(s.creerCompte))
 	mux.HandleFunc("PUT /api/parametres/personnel/{id}", param(s.modifierCompte))
+	mux.HandleFunc("GET /api/parametres/personnel/groupe", param(s.personnelDuGroupe))
+	mux.HandleFunc("POST /api/parametres/personnel/groupe", param(s.donnerAccesAuSite))
 	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
 	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
 

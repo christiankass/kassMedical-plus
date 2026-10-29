@@ -80,8 +80,8 @@ func CreerUtilisateur(db *sql.DB, identifiant, nomComplet string, role roles.Rol
 	if err != nil {
 		return 0, err
 	}
-	res, err := db.Exec(`INSERT INTO utilisateurs (identifiant, nom_complet, role, mot_de_passe_hash, cree_le)
-		VALUES (?, ?, ?, ?, ?)`, identifiant, nomComplet, string(role), string(hash), maintenant())
+	res, err := db.Exec(`INSERT INTO utilisateurs (identifiant, nom_complet, role, mot_de_passe_hash, cree_le, mdp_modifie_le)
+		VALUES (?, ?, ?, ?, ?, ?)`, identifiant, nomComplet, string(role), string(hash), maintenant(), maintenantPrecis())
 	if err != nil {
 		return 0, err
 	}
@@ -234,16 +234,21 @@ func empreinte(jeton string) string {
 
 func maintenant() string { return time.Now().UTC().Format(time.RFC3339) }
 
+// maintenantPrecis a une longueur fixe : deux heures se comparent comme
+// deux textes, même à la même seconde.
+func maintenantPrecis() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
+
 // Compte est un compte vu depuis la gestion du personnel.
 type Compte struct {
 	Utilisateur
 	Actif  bool   `json:"actif"`
 	CreeLe string `json:"creeLe"`
+	Groupe bool   `json:"groupe"` // compte ouvert depuis un autre site du groupe
 }
 
 // Comptes renvoie tous les comptes, actifs d'abord, puis par nom.
 func Comptes(db *sql.DB) ([]Compte, error) {
-	rows, err := db.Query(`SELECT id, identifiant, nom_complet, role, actif, cree_le
+	rows, err := db.Query(`SELECT id, identifiant, nom_complet, role, actif, cree_le, compte_groupe != ''
 		FROM utilisateurs ORDER BY actif DESC, nom_complet COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -252,7 +257,7 @@ func Comptes(db *sql.DB) ([]Compte, error) {
 	res := []Compte{}
 	for rows.Next() {
 		var c Compte
-		if err := rows.Scan(&c.ID, &c.Identifiant, &c.NomComplet, &c.Role, &c.Actif, &c.CreeLe); err != nil {
+		if err := rows.Scan(&c.ID, &c.Identifiant, &c.NomComplet, &c.Role, &c.Actif, &c.CreeLe, &c.Groupe); err != nil {
 			return nil, err
 		}
 		res = append(res, c)
@@ -290,8 +295,10 @@ func ChangerMotDePasse(db *sql.DB, id int64, mdp string) error {
 	if err != nil {
 		return err
 	}
-	res, err := db.Exec(`UPDATE utilisateurs SET mot_de_passe_hash = ?, echecs_connexion = 0, bloque_jusqua = NULL
-		WHERE id = ?`, string(hash), id)
+	// mdp_modifie_le : les autres sites du groupe où ce compte est ouvert
+	// prennent le nouveau mot de passe (multi-sites, étape 7).
+	res, err := db.Exec(`UPDATE utilisateurs SET mot_de_passe_hash = ?, mdp_modifie_le = ?, echecs_connexion = 0, bloque_jusqua = NULL
+		WHERE id = ?`, string(hash), maintenantPrecis(), id)
 	if err != nil {
 		return err
 	}

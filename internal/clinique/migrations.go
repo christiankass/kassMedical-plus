@@ -726,6 +726,14 @@ UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key
 ALTER TABLE partage_sites ADD COLUMN chiffres TEXT NOT NULL DEFAULT '';
 ALTER TABLE partage_sites ADD COLUMN copie_du TEXT NOT NULL DEFAULT '';
 `,
+	// 21 : un seul compte par personne pour tout le groupe (étape 7).
+	// compte_groupe relie un compte ouvert ici à celui d'un autre site
+	// (« site:numéro » du compte d'origine) ; mdp_modifie_le dit quel site
+	// a changé le mot de passe le plus récemment.
+	`
+ALTER TABLE utilisateurs ADD COLUMN compte_groupe TEXT NOT NULL DEFAULT '';
+ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
+`,
 }
 
 const migrationLaboratoire = `

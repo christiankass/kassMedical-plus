@@ -109,6 +109,9 @@ CREATE TABLE groupes (
 );
 ALTER TABLE abonnements ADD COLUMN groupe_id INTEGER REFERENCES groupes(id);
 `,
+	// 6 : heure du dernier changement de mot de passe, comme dans les
+	// bases des cliniques (le même code gère les deux sortes de comptes)
+	`ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant

@@ -54,13 +54,21 @@ var partagees = map[string][]string{
 	"observations_sejour":        nil,
 	"comptes_rendus_operatoires": nil,
 	"champs_modifies":            nil, // heure de chaque modification (étape 4)
-	// Références : jamais le mot de passe ni les essais de connexion.
-	"utilisateurs":      {"id", "nom_complet", "role", "actif"},
+	// Comptes : un seul compte par personne pour le groupe (étape 7). Le
+	// mot de passe ne part que sous forme d'empreinte (bcrypt) ; jamais
+	// les essais de connexion.
+	"utilisateurs":      {"id", "identifiant", "nom_complet", "role", "actif", "mot_de_passe_hash", "mdp_modifie_le", "compte_groupe"},
 	"services":          nil,
 	"examens":           nil,
 	"parametres_examen": nil,
 	"lits":              nil,
 	"organismes":        nil,
+}
+
+// reprises renvoient une fois toutes les lignes d'une table dont on
+// partage de nouvelles colonnes.
+var reprises = map[string]string{
+	"comptes-du-groupe": "utilisateurs", // étape 7 : identifiant et mot de passe
 }
 
 // Partagee dit si la table est envoyée aux autres sites du groupe.
@@ -116,6 +124,24 @@ func PreparerGroupe(db *sql.DB) error {
 				nomT, guillemets(t))); err != nil {
 				return err
 			}
+		}
+	}
+	// Des colonnes partagées ajoutées après coup : les lignes déjà reçues
+	// repartent une fois vers les autres sites.
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS groupe_reprises (nom TEXT PRIMARY KEY)`); err != nil {
+		return err
+	}
+	for nom, t := range reprises {
+		res, err := tx.Exec(`INSERT OR IGNORE INTO groupe_reprises (nom) VALUES (?)`, nom)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 || existe == 0 {
+			continue
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`INSERT INTO groupe_journal (tableau, ligne) SELECT '%s', rowid FROM %s`,
+			t, guillemets(t))); err != nil && !strings.Contains(err.Error(), "no such table") {
+			return err
 		}
 	}
 	// Une ligne modifiée plusieurs fois n'a besoin que de sa dernière note.
@@ -273,8 +299,9 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 	if _, err := tx.Exec(`DELETE FROM partage_sites WHERE code IN (`+absents+`)`, presents...); err != nil {
 		return err
 	}
-	aFusionner := map[string]bool{}
+	aFusionner, comptes := map[string]bool{}, false
 	for _, l := range r.Lignes {
+		comptes = comptes || l.Table == "utilisateurs"
 		if len(l.Colonnes) == 0 {
 			if _, err := tx.Exec(`DELETE FROM partage_lignes WHERE site = ? AND tableau = ? AND ligne = ?`,
 				l.Site, l.Table, l.ID); err != nil {
@@ -309,6 +336,13 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 	for numero := range aFusionner {
 		if err := fusionner(tx, numero); err != nil {
 			return fmt.Errorf("fusion du dossier %s : %w", numero, err)
+		}
+	}
+	// Les comptes ouverts dans plusieurs sites prennent le mot de passe le
+	// plus récent (étape 7).
+	if comptes {
+		if err := fusionnerComptes(tx); err != nil {
+			return fmt.Errorf("comptes du groupe : %w", err)
 		}
 	}
 	return tx.Commit()
