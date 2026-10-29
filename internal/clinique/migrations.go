@@ -696,6 +696,29 @@ CREATE TRIGGER champs_dossiers_mode_de_vie_ajout AFTER INSERT ON dossiers_medica
 	ON CONFLICT (tableau, numero, colonne) DO UPDATE SET modifie_le = excluded.modifie_le;
 END;
 `,
+	// 19 : chaque ligne reçue d'un autre site garde le numéro de la ligne
+	// dont elle dépend (le patient d'une consultation, la consultation d'un
+	// diagnostic…), pour afficher vite le dossier vu du groupe (étape 5).
+	`
+ALTER TABLE partage_lignes ADD COLUMN parent INTEGER;
+CREATE INDEX partage_lignes_parent ON partage_lignes (site, tableau, parent);
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'allergies';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'constantes';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'consultations';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'ordonnances';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'demandes_examens';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'sejours';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'documents';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'patient_id') WHERE tableau = 'prises_en_charge';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'consultation_id') WHERE tableau = 'diagnostics';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'consultation_id') WHERE tableau = 'avis';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'ordonnance_id') WHERE tableau = 'lignes_ordonnance';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'demande_id') WHERE tableau = 'analyses';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'analyse_id') WHERE tableau = 'resultats';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'sejour_id') WHERE tableau = 'comptes_rendus_operatoires';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'sejour_id') WHERE tableau = 'prescriptions_sejour';
+UPDATE partage_lignes SET parent = (SELECT json_extract(donnees, '$.v[' || c.key || ']') FROM json_each(donnees, '$.c') c WHERE c.value = 'sejour_id') WHERE tableau = 'observations_sejour';
+`,
 }
 
 const migrationLaboratoire = `

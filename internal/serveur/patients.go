@@ -146,9 +146,16 @@ func (s *Serveur) lirePatient(w http.ResponseWriter, r *http.Request) {
 			erreurInterne(w, err)
 			return
 		}
+		// Ce que les autres sites du groupe ont écrit pour ce dossier.
+		groupe, err := synchro.DossierDuGroupe(db, p.Numero)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
 		rep["medical"] = map[string]any{"infos": infos, "allergies": allergies, "constantes": constantes, "documents": docs,
-			"consultations": cons}
+			"consultations": cons, "groupe": groupe}
 	}
+	rep["origine"] = synchro.SiteDOrigine(db, p.Numero)
 	s.tracerPatient(r, audit.OuvertureDossier, p.Numero, "")
 	envoyer(w, rep)
 }

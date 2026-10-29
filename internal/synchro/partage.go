@@ -277,8 +277,8 @@ func RangerDuGroupe(db *sql.DB, r *ReponseGroupe) error {
 				return err
 			}
 			numero, recherche := cleDeLigne(l.Ligne)
-			if _, err := tx.Exec(`INSERT OR REPLACE INTO partage_lignes (site, tableau, ligne, donnees, numero, recherche)
-				VALUES (?, ?, ?, ?, ?, ?)`, l.Site, l.Table, l.ID, string(donnees), numero, recherche); err != nil {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO partage_lignes (site, tableau, ligne, donnees, numero, recherche, parent)
+				VALUES (?, ?, ?, ?, ?, ?, ?)`, l.Site, l.Table, l.ID, string(donnees), numero, recherche, parentDeLigne(l.Ligne)); err != nil {
 				return err
 			}
 			if numero != "" {

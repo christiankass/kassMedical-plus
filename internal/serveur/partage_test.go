@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -232,3 +233,95 @@ func TestDossierModifieDansDeuxSites(t *testing.T) {
 		t.Fatalf("fusion qui recommence : %d puis %d", avant, apres)
 	}
 }
+
+// groupeDeTest prépare deux sites d'un même groupe, TS1 et TS2, reliés
+// au même serveur en ligne, et renvoie de quoi les synchroniser.
+func groupeDeTest(t *testing.T) (ts1, ts2 *sql.DB, synchroniser func()) {
+	t.Helper()
+	local, _, _ := serveurDeTest(t, false)
+	_, srvEnLigne, adminEnLigne := serveurDeTest(t, true)
+	var g map[string]any
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/groupes",
+		map[string]any{"nom": "Tshiamala", "prix": 100, "devise": "USD"}, &g)
+	dbs := map[string]*sql.DB{}
+	for code, nom := range map[string]string{"ts1": "Clinique Tshiamala", "ts2": "Tshiamala 2"} {
+		c, err := local.Cliniques.Creer(code, nom)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.DB.Exec(`UPDATE clinique SET marque_site = ?`, strings.ToUpper(code))
+		var ab map[string]string
+		envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements", map[string]string{"code": code, "nom": nom}, &ab)
+		if err := synchro.Lier(c.DB, code, srvEnLigne.URL, ab["cle"]); err != nil {
+			t.Fatal(err)
+		}
+		envoyerJSON(t, adminEnLigne, "PUT", srvEnLigne.URL+"/api/admin/abonnements/"+code+"/groupe", map[string]any{"groupe": g["id"]}, nil)
+		dbs[code] = c.DB
+	}
+	return dbs["ts1"], dbs["ts2"], func() {
+		for range 2 {
+			local.Synchroniser(context.Background())
+		}
+	}
+}
+
+// Multi-sites, étape 5 : à Tshiamala 2, le dossier montre ce que
+// Tshiamala a fait (consultation, ordonnance, résultat validé, allergie),
+// et dit où il a été créé.
+func TestDossierVuDuGroupe(t *testing.T) {
+	ts1, ts2, synchroniser := groupeDeTest(t)
+	p, err := patients.Creer(ts1, patients.Identite{Nom: "Mbuyi", Prenom: "Paul", Sexe: "M"}, "accueil", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	maintenant := time.Now().UTC().Format(time.RFC3339)
+	for _, q := range []string{
+		`INSERT INTO utilisateurs (id, identifiant, nom_complet, role, mot_de_passe_hash, cree_le) VALUES (50, 'dr', 'Dr Ilunga', 'medecin', 'x', '2026-10-29')`,
+		`INSERT INTO consultations (id, patient_id, medecin_id, statut, plainte, commence_le, modifie_le) VALUES (7, ` + strconv.FormatInt(p.ID, 10) + `, 50, 'cloturee', 'Fièvre', '` + maintenant + `', '` + maintenant + `')`,
+		`INSERT INTO diagnostics (consultation_id, code, libelle, principal, ordre) VALUES (7, 'B54', 'Paludisme', 1, 1)`,
+		`INSERT INTO ordonnances (id, consultation_id, patient_id, medecin_id, statut, cree_le) VALUES (3, 7, ` + strconv.FormatInt(p.ID, 10) + `, 50, 'a_delivrer', '` + maintenant + `')`,
+		`INSERT INTO lignes_ordonnance (ordonnance_id, libelle, posologie, duree, ordre) VALUES (3, 'Artéméther', '2 cp matin et soir', '3 jours', 1)`,
+		`INSERT INTO allergies (patient_id, substance, gravite, cree_le, cree_par) VALUES (` + strconv.FormatInt(p.ID, 10) + `, 'Pénicilline', 'severe', '` + maintenant + `', 'dr')`,
+		`INSERT INTO demandes_examens (id, consultation_id, patient_id, type, libelle, demande_le, demande_par) VALUES (9, 7, ` + strconv.FormatInt(p.ID, 10) + `, 'labo', 'Goutte épaisse', '` + maintenant + `', 'dr')`,
+		`INSERT INTO analyses (id, demande_id, numero, etat, pris_le, pris_par, valide_le) VALUES (4, 9, 'TS1-L26-0001', 'valide', '` + maintenant + `', 'labo', '` + maintenant + `')`,
+		`INSERT INTO resultats (analyse_id, parametre, valeur, anormal, ordre) VALUES (4, 'Plasmodium', 'Positif', 'anormal', 1)`,
+	} {
+		if _, err := ts1.Exec(q); err != nil {
+			t.Fatalf("%s : %v", q, err)
+		}
+	}
+	synchroniser()
+	l, _ := synchro.ChercherDansLeGroupe(ts2, "mbuyi")
+	if len(l) != 1 {
+		t.Fatalf("recherche : %+v", l)
+	}
+	if _, err := synchro.Reprendre(ts2, l[0].Site, l[0].Ligne, "accueil2"); err != nil {
+		t.Fatal(err)
+	}
+	if o := synchro.SiteDOrigine(ts2, p.Numero); o != "Clinique Tshiamala" {
+		t.Fatalf("site d'origine : %q", o)
+	}
+	if o := synchro.SiteDOrigine(ts1, p.Numero); o != "" {
+		t.Fatalf("site d'origine vu de chez lui : %q", o)
+	}
+	sites, err := synchro.DossierDuGroupe(ts2, p.Numero)
+	if err != nil || len(sites) != 1 {
+		t.Fatalf("dossier du groupe : %+v %v", sites, err)
+	}
+	s := sites[0]
+	if s.Nom != "Clinique Tshiamala" || len(s.Consultations) != 1 || len(s.Allergies) != 1 || len(s.Examens) != 1 {
+		t.Fatalf("site : %+v", s)
+	}
+	c := s.Consultations[0]
+	if c.Medecin != "Dr Ilunga" || c.Plainte != "Fièvre" || len(c.Diagnostics) != 1 || c.Diagnostics[0].Code != "B54" ||
+		len(c.Ordonnance) != 1 || c.Ordonnance[0].Libelle != "Artéméther" {
+		t.Fatalf("consultation : %+v", c)
+	}
+	if e := s.Examens[0]; e.Libelle != "Goutte épaisse" || len(e.Resultats) != 1 || e.Resultats[0].Valeur != "Positif" {
+		t.Fatalf("examen : %+v", e)
+	}
+	if s.Allergies[0].Substance != "Pénicilline" {
+		t.Fatalf("allergie : %+v", s.Allergies)
+	}
+}
+
