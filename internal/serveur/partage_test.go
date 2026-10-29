@@ -2,10 +2,12 @@ package serveur
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
@@ -120,5 +122,113 @@ func TestPartageEntreSitesDuGroupe(t *testing.T) {
 	ts2.DB.QueryRow(`SELECT count(*) FROM partage_lignes`).Scan(&n)
 	if e, _ := synchro.LireEtat(ts2.DB); n != 0 || len(e.Sites) != 0 {
 		t.Fatalf("après la sortie du groupe : %d lignes, %+v", n, e.Sites)
+	}
+}
+
+// Multi-sites, étape 4 : Tshiamala 2 ouvre chez elle le dossier d'une
+// patiente de Tshiamala ; les deux sites le modifient sans se voir, puis
+// tout se rejoint (la modification la plus récente gagne, information par
+// information).
+func TestDossierModifieDansDeuxSites(t *testing.T) {
+	local, _, _ := serveurDeTest(t, false)
+	_, srvEnLigne, adminEnLigne := serveurDeTest(t, true)
+	var g map[string]any
+	envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/groupes",
+		map[string]any{"nom": "Tshiamala", "prix": 100, "devise": "USD"}, &g)
+	for code, nom := range map[string]string{"ts1": "Clinique Tshiamala", "ts2": "Tshiamala 2"} {
+		c, err := local.Cliniques.Creer(code, nom)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.DB.Exec(`UPDATE clinique SET marque_site = ?`, strings.ToUpper(code))
+		var ab map[string]string
+		envoyerJSON(t, adminEnLigne, "POST", srvEnLigne.URL+"/api/admin/abonnements", map[string]string{"code": code, "nom": nom}, &ab)
+		if err := synchro.Lier(c.DB, code, srvEnLigne.URL, ab["cle"]); err != nil {
+			t.Fatal(err)
+		}
+		envoyerJSON(t, adminEnLigne, "PUT", srvEnLigne.URL+"/api/admin/abonnements/"+code+"/groupe", map[string]any{"groupe": g["id"]}, nil)
+	}
+	ts1, _ := local.Cliniques.Ouvrir("ts1")
+	ts2, _ := local.Cliniques.Ouvrir("ts2")
+	p, err := patients.Creer(ts1.DB, patients.Identite{Nom: "Kabeya", Prenom: "Aline", Sexe: "F", Telephone1: "0811111111"}, "accueil", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := patients.EnregistrerInfosMedicales(ts1.DB, p.ID, patients.InfosMedicales{GroupeSanguin: "O+", AntecedentsMedicaux: "Asthme"}, "medecin"); err != nil {
+		t.Fatal(err)
+	}
+	synchroniser := func() {
+		for range 2 {
+			local.Synchroniser(context.Background())
+		}
+	}
+	synchroniser()
+
+	// À Tshiamala 2, l'accueil la trouve dans le groupe et ouvre son dossier.
+	l, err := synchro.ChercherDansLeGroupe(ts2.DB, "kabeya")
+	if err != nil || len(l) != 1 || l[0].Numero != p.Numero || l[0].SiteNom != "Clinique Tshiamala" {
+		t.Fatalf("recherche dans le groupe : %+v %v", l, err)
+	}
+	id2, err := synchro.Reprendre(ts2.DB, l[0].Site, l[0].Ligne, "accueil2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := synchro.Reprendre(ts2.DB, l[0].Site, l[0].Ligne, "accueil2"); again != id2 {
+		t.Fatal("dossier ouvert deux fois")
+	}
+	copie, _ := patients.Lire(ts2.DB, id2)
+	med, _ := patients.LireInfosMedicales(ts2.DB, id2)
+	if copie.Numero != p.Numero || copie.Telephone1 != "0811111111" || med.AntecedentsMedicaux != "Asthme" || med.GroupeSanguin != "O+" {
+		t.Fatalf("copie : %+v %+v", copie, med)
+	}
+	if r, _ := patients.Chercher(ts2.DB, "kabeya", false); len(r) != 1 {
+		t.Fatalf("recherche habituelle à Tshiamala 2 : %+v", r)
+	}
+	if l, _ := synchro.ChercherDansLeGroupe(ts2.DB, "kabeya"); len(l) != 0 {
+		t.Fatalf("dossier déjà ouvert encore proposé : %+v", l)
+	}
+	synchroniser()
+
+	// Sans se voir : Tshiamala change le téléphone et les antécédents,
+	// puis Tshiamala 2 change le téléphone et la profession.
+	modifier := func(db *sql.DB, id int64, f func(*patients.Identite)) {
+		q, _ := patients.Lire(db, id)
+		f(&q.Identite)
+		if err := patients.Modifier(db, id, q.Identite); err != nil {
+			t.Fatal(err)
+		}
+	}
+	modifier(ts1.DB, p.ID, func(i *patients.Identite) { i.Telephone1 = "0822222222" })
+	patients.EnregistrerInfosMedicales(ts1.DB, p.ID, patients.InfosMedicales{GroupeSanguin: "O+", AntecedentsMedicaux: "Asthme, diabète"}, "medecin")
+	time.Sleep(5 * time.Millisecond)
+	modifier(ts2.DB, id2, func(i *patients.Identite) { i.Telephone1 = "0833333333"; i.Profession = "Enseignante" })
+	synchroniser()
+
+	for _, site := range []struct {
+		db *sql.DB
+		id int64
+	}{{ts1.DB, p.ID}, {ts2.DB, id2}} {
+		q, _ := patients.Lire(site.db, site.id)
+		m, _ := patients.LireInfosMedicales(site.db, site.id)
+		if q.Telephone1 != "0833333333" || q.Profession != "Enseignante" || m.AntecedentsMedicaux != "Asthme, diabète" || q.Nom != "KABEYA" && q.Nom != "Kabeya" {
+			t.Fatalf("dossier après fusion : %+v %+v", q.Identite, m)
+		}
+	}
+	// La recherche suit le nouveau téléphone, et l'ancien est au journal.
+	if r, _ := patients.Chercher(ts1.DB, "0833333333", false); len(r) != 1 {
+		t.Fatalf("recherche par le nouveau téléphone : %+v", r)
+	}
+	var details string
+	ts1.DB.QueryRow(`SELECT details FROM journal_audit WHERE action = 'fusion_dossier' AND cible = ?`, p.Numero).Scan(&details)
+	if !strings.Contains(details, "0822222222") || !strings.Contains(details, "0833333333") {
+		t.Fatalf("journal de la fusion : %q", details)
+	}
+	// Une fois rejoints, plus rien ne bouge.
+	var avant, apres int
+	ts1.DB.QueryRow(`SELECT count(*) FROM journal_audit WHERE action = 'fusion_dossier'`).Scan(&avant)
+	synchroniser()
+	ts1.DB.QueryRow(`SELECT count(*) FROM journal_audit WHERE action = 'fusion_dossier'`).Scan(&apres)
+	if avant != apres {
+		t.Fatalf("fusion qui recommence : %d puis %d", avant, apres)
 	}
 }

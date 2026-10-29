@@ -88,6 +88,8 @@ func (s *Serveur) Handler() http.Handler {
 	pat := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("patients", h)) }
 	mux.HandleFunc("GET /api/patients", pat(s.chercherPatients))
 	mux.HandleFunc("POST /api/patients", pat(s.creerPatient))
+	mux.HandleFunc("GET /api/patients/groupe", pat(s.chercherDansLeGroupe))
+	mux.HandleFunc("POST /api/patients/groupe/reprendre", pat(s.reprendreDossier))
 	mux.HandleFunc("GET /api/patients/{id}", pat(s.lirePatient))
 	mux.HandleFunc("PUT /api/patients/{id}", pat(s.modifierPatient))
 	mux.HandleFunc("PUT /api/patients/{id}/actif", pat(s.activerPatient))

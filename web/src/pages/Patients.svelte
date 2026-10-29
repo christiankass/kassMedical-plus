@@ -8,6 +8,8 @@
   let q = $state('');
   let inactifs = $state(false);
   let resultats = $state(null);
+  let duGroupe = $state([]); // patients des autres sites du groupe
+  let ouverture = $state('');
   let erreur = $state('');
 
   let nouveau = $state(null); // identité en cours de saisie
@@ -46,8 +48,23 @@
     erreur = '';
     try {
       resultats = await api.patients.chercher(q.trim(), inactifs);
+      duGroupe = q.trim() ? await api.patients.groupe(q.trim()).catch(() => []) : [];
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
+    }
+  }
+
+  // Ouvre ici le dossier d'un patient venu d'un autre site du groupe.
+  async function ouvrirIci(p) {
+    erreur = '';
+    ouverture = p.site + p.ligne;
+    try {
+      const rep = await api.patients.reprendre(p.site, p.ligne);
+      location.hash = `#/module/patients/${rep.id}`;
+    } catch (e) {
+      if (!gerer(e)) erreur = e.message;
+    } finally {
+      ouverture = '';
     }
   }
 
@@ -164,4 +181,27 @@
     </table>
   </div>
   {#if !q.trim() && resultats.length}<p class="petit">Les derniers patients enregistrés. Tapez un nom pour chercher dans tous les dossiers.</p>{/if}
+  {#if duGroupe.length}
+    <h2 style="margin-top:1.5rem">Dans les autres sites du groupe</h2>
+    <p class="petit">Ces patients ont un dossier dans un autre site. Ouvrez-le ici pour le soigner : il garde son numéro, et les
+      modifications faites ici ou là-bas se rejoignent.</p>
+    <div class="tableau">
+      <table>
+        <thead><tr><th>Dossier</th><th>Patient</th><th>Téléphone</th><th>Site</th><th></th></tr></thead>
+        <tbody>
+          {#each duGroupe as p (p.site + p.ligne)}
+            <tr>
+              <td class="mono">{p.numero}</td>
+              <td>{p.nomComplet} <span class="petit">{p.sexe}</span></td>
+              <td class="mono">{p.telephone || '—'}</td>
+              <td>{p.siteNom}</td>
+              <td style="text-align:right">
+                <button class="secondaire" disabled={ouverture === p.site + p.ligne} onclick={() => ouvrirIci(p)}>Ouvrir le dossier ici</button>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
 {/if}
