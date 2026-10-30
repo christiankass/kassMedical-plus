@@ -66,6 +66,7 @@
           <dt>Espèces attendues ({monnaieCourte(monnaie)})</dt><dd class="mono total">{montant(t.especes, monnaie)}</dd>
           {#if monnaieSecondaire}<dt>Espèces attendues ({monnaieCourte(monnaieSecondaire)})</dt><dd class="mono total">{montantDevise(t.devise / 100, monnaieSecondaire)}</dd>{/if}
           <dt>Payé par carte</dt><dd class="mono">{montant(t.carte, monnaie)}</dd>
+          {#if t.mobile}<dt>Payé par Mobile Money</dt><dd class="mono">{montant(t.mobile, monnaie)}</dd>{/if}
           {#if t.remboursements}<dt>Remboursements (déjà déduits)</dt><dd class="mono">{montant(t.remboursements, monnaie)}</dd>{/if}
           <dt class="fort">Total encaissé</dt><dd class="mono fort">{montant(t.total, monnaie)}</dd>
         </dl>
@@ -116,7 +117,7 @@
         <thead>
           <tr>
             <th>Clôturée le</th>{#if directeur}<th>Caissier</th>{/if}<th class="nombre">Encaissements</th><th class="nombre">Espèces attendues</th>
-            <th class="nombre">Comptées</th><th class="nombre">Carte</th><th>Écart</th>
+            <th class="nombre">Comptées</th><th class="nombre">Carte</th><th class="nombre">Mobile Money</th><th>Écart</th>
           </tr>
         </thead>
         <tbody>
@@ -128,6 +129,7 @@
               <td class="nombre mono">{montant(c.totaux.especes, monnaie)}{#if c.totaux.devise}<br />{montantDevise(c.totaux.devise / 100, monnaieSecondaire)}{/if}</td>
               <td class="nombre mono">{montant(c.especesComptees, monnaie)}{#if c.deviseComptee || c.totaux.devise}<br />{montantDevise(c.deviseComptee / 100, monnaieSecondaire)}{/if}</td>
               <td class="nombre mono">{montant(c.totaux.carte, monnaie)}</td>
+              <td class="nombre mono">{montant(c.totaux.mobile, monnaie)}</td>
               <td>
                 <span class={c.ecartEspeces === 0 && c.ecartDevise === 0 ? 'ecart-ok' : 'ecart-ko'}>
                   {c.ecartEspeces === 0 && c.ecartDevise === 0 ? 'Juste' : [c.ecartEspeces ? ecart(c.ecartEspeces, (n) => montant(n, monnaie)) : '', c.ecartDevise ? ecart(c.ecartDevise, (n) => montantDevise(n / 100, monnaieSecondaire)) : ''].filter(Boolean).join(', ')}
@@ -136,7 +138,7 @@
               </td>
             </tr>
           {:else}
-            <tr><td colspan={directeur ? 7 : 6} class="vide">Aucune clôture pour l'instant.</td></tr>
+            <tr><td colspan={directeur ? 8 : 7} class="vide">Aucune clôture pour l'instant.</td></tr>
           {/each}
         </tbody>
       </table>

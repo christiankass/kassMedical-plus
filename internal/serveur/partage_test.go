@@ -225,7 +225,8 @@ func TestDossierModifieDansDeuxSites(t *testing.T) {
 		t.Fatalf("recherche par le nouveau téléphone : %+v", r)
 	}
 	var details string
-	ts1.DB.QueryRow(`SELECT details FROM journal_audit WHERE action = 'fusion_dossier' AND cible = ?`, p.Numero).Scan(&details)
+	// Une ligne par champ fusionné, dans un ordre qui peut varier.
+	ts1.DB.QueryRow(`SELECT group_concat(details, ' | ') FROM journal_audit WHERE action = 'fusion_dossier' AND cible = ?`, p.Numero).Scan(&details)
 	if !strings.Contains(details, "0822222222") || !strings.Contains(details, "0833333333") {
 		t.Fatalf("journal de la fusion : %q", details)
 	}

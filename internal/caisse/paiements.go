@@ -18,7 +18,7 @@ type Paiement struct {
 	FactureID int64   `json:"factureId"`
 	Numero    string  `json:"numero"` // numéro du reçu
 	Montant   int64   `json:"montant"`
-	Mode      string  `json:"mode"` // especes, carte
+	Mode      string  `json:"mode"` // especes, carte, mobile
 	Monnaie   string  `json:"monnaie"`
 	Recu      float64 `json:"recu"` // donné par le patient, dans sa monnaie
 	Taux      float64 `json:"taux"`
@@ -97,6 +97,11 @@ func Encaisser(db *sql.DB, factureID int64, n NouveauPaiement, a Auteur) (*Factu
 		return nil, nil, ErreurSaisie("Cette facture est annulée.")
 	}
 	reste := partPatient - paye
+	if attente, err := enAttenteMobile(tx, factureID); err != nil {
+		return nil, nil, err
+	} else if attente {
+		return nil, nil, errMobileEnCours
+	}
 
 	var principale, secondaire string
 	if err := tx.QueryRow(`SELECT monnaie, monnaie_secondaire FROM clinique LIMIT 1`).Scan(&principale, &secondaire); err != nil {
@@ -237,13 +242,14 @@ func DefinirTaux(db *sql.DB, taux float64, par string) (*Taux, error) {
 // ---------- Clôture de caisse ----------
 
 // Totaux résument des encaissements : ce qui doit être dans le tiroir,
-// par monnaie, et ce qui est passé par carte.
+// par monnaie, et ce qui est passé par carte ou par Mobile Money.
 type Totaux struct {
 	Nombre         int    `json:"nombre"`
 	Depuis         string `json:"depuis"`
 	Especes        int64  `json:"especes"` // monnaie principale, monnaie rendue et remboursements déduits
 	Devise         int64  `json:"devise"`  // monnaie secondaire, en centimes
 	Carte          int64  `json:"carte"`
+	Mobile         int64  `json:"mobile"` // porté sur les factures, en monnaie principale
 	Remboursements int64  `json:"remboursements"`
 	Total          int64  `json:"total"` // porté sur les factures
 }
@@ -258,6 +264,8 @@ func (t *Totaux) ajouter(p Paiement, principale string) {
 	switch {
 	case p.Mode == "carte":
 		t.Carte += p.Montant
+	case p.Mode == "mobile":
+		t.Mobile += p.Montant
 	case p.Monnaie == principale:
 		t.Especes += recu/100 - p.Rendu
 	default:
@@ -336,9 +344,9 @@ func Cloturer(db *sql.DB, a Auteur, especesComptees int64, deviseComptee float64
 	}
 	t := c.Totaux
 	devise := int64(math.Round(deviseComptee * 100))
-	res, err := tx.Exec(`INSERT INTO clotures (caissier_id, caissier, depuis, le, nombre, especes, devise, carte, remboursements,
-		especes_comptees, devise_comptee, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Nom, t.Depuis, horodatage(), t.Nombre, t.Especes, t.Devise, t.Carte, t.Remboursements, especesComptees, devise, note)
+	res, err := tx.Exec(`INSERT INTO clotures (caissier_id, caissier, depuis, le, nombre, especes, devise, carte, mobile, remboursements,
+		especes_comptees, devise_comptee, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Nom, t.Depuis, horodatage(), t.Nombre, t.Especes, t.Devise, t.Carte, t.Mobile, t.Remboursements, especesComptees, devise, note)
 	if err != nil {
 		return nil, err
 	}
@@ -359,7 +367,7 @@ func Cloturer(db *sql.DB, a Auteur, especesComptees int64, deviseComptee float64
 // Clotures renvoie les dernières clôtures, d'un caissier ou de tous, la
 // plus récente d'abord. Avec id, seulement celle-là.
 func Clotures(db *sql.DB, caissierID *int64, id int64) ([]Cloture, error) {
-	requete := `SELECT id, caissier_id, caissier, depuis, le, nombre, especes, devise, carte, remboursements,
+	requete := `SELECT id, caissier_id, caissier, depuis, le, nombre, especes, devise, carte, mobile, remboursements,
 		especes_comptees, devise_comptee, note FROM clotures WHERE 1 = 1`
 	var args []any
 	if caissierID != nil {
@@ -380,7 +388,7 @@ func Clotures(db *sql.DB, caissierID *int64, id int64) ([]Cloture, error) {
 		var c Cloture
 		t := &c.Totaux
 		if err := rows.Scan(&c.ID, &c.CaissierID, &c.Caissier, &t.Depuis, &c.Le, &t.Nombre, &t.Especes, &t.Devise, &t.Carte,
-			&t.Remboursements, &c.EspecesComptees, &c.DeviseComptee, &c.Note); err != nil {
+			&t.Mobile, &t.Remboursements, &c.EspecesComptees, &c.DeviseComptee, &c.Note); err != nil {
 			return nil, err
 		}
 		c.EcartEspeces = c.EspecesComptees - t.Especes

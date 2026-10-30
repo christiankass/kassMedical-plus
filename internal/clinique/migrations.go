@@ -738,6 +738,8 @@ ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
 	// chez le prestataire, et les paiements demandés aux téléphones des
 	// patients.
 	migrationPaiementMobile,
+	// 23 : Mobile Money à la caisse (V2, étape 2).
+	migrationMobileCaisse,
 }
 
 const migrationPaiementMobile = `
@@ -776,6 +778,74 @@ CREATE TABLE paiements_mobiles (
 	termine_le    TEXT
 );
 CREATE INDEX paiements_mobiles_cree ON paiements_mobiles(cree_le);
+`
+
+const migrationMobileCaisse = `
+-- Une demande de paiement peut maintenant régler une facture. Le reçu
+-- R26- (paiement_id) est fait une seule fois, quand le prestataire
+-- confirme. valeur est le montant porté sur la facture, en monnaie
+-- principale (taux du jour au moment de la demande).
+CREATE TABLE paiements_mobiles_nouvelle (
+	id            INTEGER PRIMARY KEY,
+	reference     TEXT NOT NULL UNIQUE,
+	objet         TEXT NOT NULL CHECK (objet IN ('essai', 'facture')),
+	mode          TEXT NOT NULL,
+	montant       INTEGER NOT NULL CHECK (montant > 0),
+	monnaie       TEXT NOT NULL,
+	telephone     TEXT NOT NULL,
+	operateur     TEXT NOT NULL,
+	statut        TEXT NOT NULL CHECK (statut IN ('en_attente', 'paye', 'echoue', 'a_verifier')),
+	motif         TEXT NOT NULL DEFAULT '',
+	ref_operateur TEXT NOT NULL DEFAULT '',
+	cree_le       TEXT NOT NULL,
+	cree_par      TEXT NOT NULL,
+	termine_le    TEXT,
+	facture_id    INTEGER REFERENCES factures(id),
+	caissier_id   INTEGER REFERENCES utilisateurs(id),
+	valeur        INTEGER NOT NULL DEFAULT 0,
+	taux          REAL NOT NULL DEFAULT 1,
+	paiement_id   INTEGER REFERENCES paiements(id)
+);
+INSERT INTO paiements_mobiles_nouvelle (id, reference, objet, mode, montant, monnaie, telephone, operateur, statut, motif,
+	ref_operateur, cree_le, cree_par, termine_le)
+	SELECT id, reference, objet, mode, montant, monnaie, telephone, operateur, statut, motif, ref_operateur, cree_le, cree_par,
+		termine_le FROM paiements_mobiles;
+DROP TABLE paiements_mobiles;
+ALTER TABLE paiements_mobiles_nouvelle RENAME TO paiements_mobiles;
+CREATE INDEX paiements_mobiles_cree ON paiements_mobiles(cree_le);
+CREATE INDEX paiements_mobiles_statut ON paiements_mobiles(statut);
+-- Une seule demande en attente à la fois par facture.
+CREATE UNIQUE INDEX paiements_mobiles_facture_en_attente ON paiements_mobiles(facture_id)
+	WHERE statut = 'en_attente' AND facture_id IS NOT NULL;
+
+-- Les reçus peuvent venir du Mobile Money. SQLite ne sait pas changer
+-- une contrainte CHECK : on recrée la table en gardant les identifiants.
+CREATE TABLE paiements_nouvelle (
+	id          INTEGER PRIMARY KEY,
+	facture_id  INTEGER NOT NULL REFERENCES factures(id),
+	numero      TEXT NOT NULL UNIQUE,
+	montant     INTEGER NOT NULL,
+	mode        TEXT NOT NULL CHECK (mode IN ('especes', 'carte', 'mobile')),
+	monnaie     TEXT NOT NULL,
+	recu        INTEGER NOT NULL,
+	taux        REAL NOT NULL DEFAULT 1,
+	rendu       INTEGER NOT NULL DEFAULT 0,
+	motif       TEXT NOT NULL DEFAULT '',
+	le          TEXT NOT NULL,
+	caissier_id INTEGER NOT NULL REFERENCES utilisateurs(id),
+	par         TEXT NOT NULL,
+	cloture_id  INTEGER REFERENCES clotures(id)
+);
+INSERT INTO paiements_nouvelle SELECT id, facture_id, numero, montant, mode, monnaie, recu, taux, rendu, motif, le,
+	caissier_id, par, cloture_id FROM paiements;
+DROP TABLE paiements;
+ALTER TABLE paiements_nouvelle RENAME TO paiements;
+CREATE INDEX paiements_facture ON paiements(facture_id);
+CREATE INDEX paiements_caissier ON paiements(caissier_id, cloture_id);
+CREATE INDEX paiements_le ON paiements(le);
+
+-- La clôture compte à part ce qui est arrivé par Mobile Money.
+ALTER TABLE clotures ADD COLUMN mobile INTEGER NOT NULL DEFAULT 0;
 `
 
 const migrationLaboratoire = `

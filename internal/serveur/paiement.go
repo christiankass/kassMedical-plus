@@ -1,11 +1,16 @@
 package serveur
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/caisse"
 	"github.com/christiankass/kassmedical-plus/internal/paiement"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 )
@@ -144,4 +149,100 @@ func (s *Serveur) suivrePaiementDEssai(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	envoyer(w, p)
+}
+
+// ---------- Mobile Money à la caisse (V2, étape 2) ----------
+
+// IntervalleMobile est le temps entre deux suivis des demandes Mobile
+// Money en attente, quand plus personne ne regarde l'écran.
+const IntervalleMobile = 20 * time.Second
+
+// SuivreMobileEnBoucle suit les demandes en attente de toutes les
+// cliniques : une facture passe en « payée » même si le caissier a
+// quitté l'écran.
+func (s *Serveur) SuivreMobileEnBoucle(ctx context.Context) {
+	for {
+		codes, err := s.Cliniques.Codes()
+		if err == nil {
+			for _, code := range codes {
+				c, err := s.Cliniques.Ouvrir(code)
+				if err != nil {
+					continue
+				}
+				if err := caisse.SuivreTout(ctx, c.DB); err != nil && !errors.Is(err, context.Canceled) {
+					log.Printf("Mobile Money de %s : %v", code, err)
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(IntervalleMobile):
+		}
+	}
+}
+
+func (s *Serveur) demanderMobile(w http.ResponseWriter, r *http.Request) {
+	if !s.surLeServeurDeLaClinique(w) {
+		return
+	}
+	id, ok := idChemin(w, r)
+	if !ok {
+		return
+	}
+	var req caisse.NouveauMobile
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	db := sessionDe(r).clinique.DB
+	p, err := caisse.DemanderMobile(r.Context(), db, id, req, auteurCaisse(r))
+	if !s.resultatMobile(w, err) {
+		return
+	}
+	numero := "facture:" + itoa(id)
+	if f, err := caisse.Lire(db, id); err == nil {
+		numero = f.Numero
+	}
+	s.tracerCaisse(r, audit.DemandeMobile, numero,
+		fmt.Sprintf("%d %s demandés au %s (%s)", p.Montant, p.Monnaie, p.Telephone, p.NomOperateur))
+	envoyerStatut(w, http.StatusCreated, p)
+}
+
+// suivreMobile redemande où en est une demande ; la facture est renvoyée
+// avec, pour montrer le reçu dès que le patient a payé.
+func (s *Serveur) suivreMobile(w http.ResponseWriter, r *http.Request) {
+	if !s.surLeServeurDeLaClinique(w) {
+		return
+	}
+	id, ok := idChemin(w, r)
+	if !ok {
+		return
+	}
+	db := sessionDe(r).clinique.DB
+	p, err := caisse.SuivreMobile(r.Context(), db, id)
+	if !s.resultatMobile(w, err) {
+		return
+	}
+	if p.FactureID == 0 {
+		erreur(w, http.StatusNotFound, "Ce paiement n'existe pas.")
+		return
+	}
+	f, err := caisse.Lire(db, p.FactureID)
+	if !s.resultatCaisse(w, err) {
+		return
+	}
+	envoyer(w, map[string]any{"mobile": p, "facture": f})
+}
+
+func (s *Serveur) resultatMobile(w http.ResponseWriter, err error) bool {
+	var e caisse.ErreurSaisie
+	if errors.As(err, &e) {
+		erreur(w, http.StatusBadRequest, string(e))
+		return false
+	}
+	if errors.Is(err, caisse.ErrIntrouvable) {
+		erreur(w, http.StatusNotFound, "Cet élément n'existe pas.")
+		return false
+	}
+	return s.resultatPaiement(w, err)
 }

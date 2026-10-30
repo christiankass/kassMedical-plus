@@ -459,6 +459,11 @@ func Annuler(db *sql.DB, id int64, motif string, a Auteur) (*Facture, error) {
 	if statut == "annulee" {
 		return nil, ErreurSaisie("Cette facture est déjà annulée.")
 	}
+	if attente, err := enAttenteMobile(tx, id); err != nil {
+		return nil, err
+	} else if attente {
+		return nil, errMobileEnCours
+	}
 	le := horodatage()
 	if paye > 0 {
 		numero, err := nouveauNumero(tx, "paiements", "R")
