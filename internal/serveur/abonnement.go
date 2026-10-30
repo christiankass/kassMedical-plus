@@ -19,7 +19,7 @@ import (
 )
 
 // Abonnement payé en ligne (V2, étape 4). Le directeur paie depuis
-// Paramètres > Abonnement sur le serveur de la clinique ; la demande passe
+// « Application kassMedical+ » > Abonnement sur le serveur de la clinique ; la demande passe
 // par le serveur en ligne, qui a le jeton du compte pawaPay de
 // kassMedical+. Voir plateforme/paiement.go.
 

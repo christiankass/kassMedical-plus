@@ -86,6 +86,8 @@ var Modules = []Module{
 		roles: []Role{Directeur}},
 	{ID: "parametres", Titre: "Paramètres de la clinique", Description: "Coordonnées, logo, services, salles, tarifs, organismes conventionnés et comptes du personnel.", Etape: 2,
 		roles: []Role{Directeur}},
+	{ID: "application", Titre: "Application kassMedical+", Description: "Abonnement à kassMedical+ et mise à jour du logiciel.", Etape: 2,
+		roles: []Role{Directeur}},
 	{ID: "journal", Titre: "Journal d'audit", Description: "Qui a fait quoi, et quand.", Etape: 1,
 		roles: []Role{Directeur}},
 }

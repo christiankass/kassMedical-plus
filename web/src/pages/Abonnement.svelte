@@ -3,7 +3,7 @@
   import { api, date, montant } from '../lib/api.js';
   import { alerteAbonnement, joursRestants } from '../lib/abonnement.js';
 
-  // Paramètres > Abonnement (V2, étape 4) : le directeur paie l'abonnement
+  // Application kassMedical+ > Abonnement (V2, étape 4) : le directeur paie l'abonnement
   // à kassMedical+ par Mobile Money. La demande passe par le serveur en
   // ligne ; la date de fin est repoussée quand le paiement est confirmé.
   let { onErreur } = $props();
@@ -82,7 +82,7 @@
       <h2>Abonnement à kassMedical+</h2>
       {#if !donnees.liee}
         <p class="petit">
-          La clinique n'est pas encore reliée au serveur en ligne de kassMedical+ (onglet « Clinique », cadre « Copie en
+          La clinique n'est pas encore reliée au serveur en ligne de kassMedical+ (Paramètres de la clinique, onglet « Clinique », cadre « Copie en
           ligne »). Une fois reliée, l'abonnement s'affiche ici et peut être payé par Mobile Money.
         </p>
       {:else if !ab}
