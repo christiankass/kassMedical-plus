@@ -332,6 +332,7 @@ func executer(o *options, arret <-chan struct{}) {
 		func(m string) { fmt.Println(m) })
 	if o.enLigne {
 		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
+		go app.SuivreAbonnementsEnBoucle(context.Background())
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())
 		go app.SuivreMobileEnBoucle(context.Background())

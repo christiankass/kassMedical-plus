@@ -160,6 +160,9 @@ type Reponse struct {
 	Recues    int    `json:"recues"`
 	Suspendue bool   `json:"suspendue"`
 	Motif     string `json:"motif"`
+	// Abonnement est l'état de l'abonnement de la clinique (prix, date de
+	// fin…), gardé tel quel dans synchro_etat (V2, étape 4).
+	Abonnement json.RawMessage `json:"abonnement,omitempty"`
 }
 
 // TailleMax est la taille approximative maximale d'un paquet, pour que

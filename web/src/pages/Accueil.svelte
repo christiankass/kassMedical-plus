@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api, montant } from '../lib/api.js';
   import Icone from '../lib/Icone.svelte';
+  import { alerteAbonnement } from '../lib/abonnement.js';
 
   let { moi } = $props();
 
@@ -16,8 +17,11 @@
   let chiffres = $state(null); // directeur
   let rendezVous = $state(null); // accueil, infirmier, médecin
   let passages = $state(null);
+  let alerteAb = $state(''); // directeur, sur le serveur de la clinique
 
   onMount(() => {
+    if (aModule('parametres') && !moi.distance)
+      api.abonnement.lire().then((a) => (alerteAb = alerteAbonnement(a.abonnement, a.joursAvantFin))).catch(() => {});
     if (aModule('statistiques')) api.statistiques().then((t) => (chiffres = t)).catch(() => {});
     if (aModule('rendez-vous')) {
       api.accueil.agenda(jourISO).then((a) => (rendezVous = a.rendezVous)).catch(() => {});
@@ -68,6 +72,13 @@
     <a class="bouton secondaire" href="#/module/statistiques"><Icone nom="statistiques" taille={18} /> Toutes les statistiques</a>
   {/if}
 </header>
+
+{#if alerteAb}
+  <p class="tdb-abonnement" role="status">
+    <Icone nom="alerte" taille={20} />
+    <span>{alerteAb} Allez dans Paramètres, onglet « Abonnement », pour le payer par Mobile Money.</span>
+  </p>
+{/if}
 
 {#if chiffres}
   <section class="tdb-cartes" aria-label="Aujourd'hui dans la clinique">
@@ -187,6 +198,8 @@
 </section>
 
 <style>
+  .tdb-abonnement { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 12px;
+    background: var(--attention-pale); color: var(--attention); border: 1px solid color-mix(in srgb, var(--attention) 30%, transparent); }
   .tdb-entete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
   .tdb-entete h1 { font-size: 2rem; font-weight: 400; color: var(--encre); }
   .tdb-date { margin: 0; font-size: 0.9rem; color: var(--encre-2); }

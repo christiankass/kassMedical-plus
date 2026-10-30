@@ -2,6 +2,7 @@ package serveur
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -248,7 +249,8 @@ func (s *Serveur) recevoir(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	envoyer(w, synchro.Reponse{Recues: len(p.Lignes), Suspendue: ab.Suspendue, Motif: ab.Motif})
+	etat, _ := json.Marshal(s.Plateforme.Etat(ab))
+	envoyer(w, synchro.Reponse{Recues: len(p.Lignes), Suspendue: ab.Suspendue, Motif: ab.Motif, Abonnement: etat})
 }
 
 // FicheAbonnement est ce que l'administrateur voit d'une clinique en

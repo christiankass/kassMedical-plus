@@ -16,6 +16,7 @@
   import nuage from '@phosphor-icons/core/bold/cloud-arrow-up-bold.svg?raw';
   import fleches from '@phosphor-icons/core/bold/arrows-clockwise-bold.svg?raw';
   import globe from '@phosphor-icons/core/bold/globe-bold.svg?raw';
+  import alerte from '@phosphor-icons/core/bold/warning-circle-bold.svg?raw';
   import pouls from '@phosphor-icons/core/bold/heartbeat-bold.svg?raw';
 
   const icones = {
@@ -34,6 +35,7 @@
     'en-ligne': nuage,
     'mise-a-jour': fleches,
     internet: globe,
+    alerte,
   };
 
   let { nom, taille = 20 } = $props();
