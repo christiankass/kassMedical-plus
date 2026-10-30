@@ -903,3 +903,10 @@ th { color: var(--encre-2); }
 .compteur .chiffre { font: 400 2.1rem/1.1 var(--f-titre); }
 .compteur .chiffre.montant-stat { font-size: 1.7rem; }
 .compteur .titre { font-weight: 500; }
+
+/* Mobile Money à la caisse (V2) */
+.puce.mob-en_attente { background: var(--info-pale); color: var(--info); }
+.puce.mob-paye { background: var(--succes-pale); color: var(--succes); }
+.puce.mob-echoue { background: var(--critique-pale); color: var(--critique); }
+.puce.mob-a_verifier { background: var(--attention-pale); color: var(--attention); }
+.mobile-suivi .puce { align-self: flex-start; justify-self: start; width: max-content; }

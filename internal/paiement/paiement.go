@@ -214,6 +214,9 @@ type Paiement struct {
 	CreeLe       string `json:"creeLe"`
 	CreePar      string `json:"creePar"`
 	TermineLe    string `json:"termineLe"`
+	FactureID    int64  `json:"factureId"`
+	Valeur       int64  `json:"valeur"`     // porté sur la facture, en monnaie principale
+	PaiementID   int64  `json:"paiementId"` // reçu R26- fait à la confirmation
 }
 
 // Telephone met un numéro au format attendu par le prestataire :
@@ -246,9 +249,34 @@ func Telephone(numero, indicatif string) (string, error) {
 // Essayer envoie un paiement d'essai au téléphone donné : le directeur
 // vérifie ainsi que l'argent arrive bien sur le compte de la clinique.
 func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monnaie, auteur string) (Paiement, error) {
+	if montant <= 0 {
+		return Paiement{}, ErreurSaisie("Indiquez le montant du paiement d'essai.")
+	}
+	return Demander(ctx, db, Demande{Objet: "essai", Telephone: numero, Montant: montant, Monnaie: monnaie, Auteur: auteur})
+}
+
+// Demande est une demande de paiement à envoyer à un téléphone.
+type Demande struct {
+	Objet      string // essai, facture
+	Telephone  string // tel que saisi
+	Montant    int64  // dans la monnaie demandée au patient
+	Monnaie    string
+	Auteur     string
+	FactureID  int64   // facture réglée (objet facture)
+	CaissierID int64   // caissier qui a fait la demande
+	Valeur     int64   // montant porté sur la facture, en monnaie principale
+	Taux       float64 // taux du jour, pour une monnaie secondaire
+}
+
+// ErrDejaEnAttente : une demande attend déjà la validation du patient
+// pour cette facture.
+var ErrDejaEnAttente = ErreurSaisie("Une demande Mobile Money attend déjà la validation du patient pour cette facture.")
+
+// Demander envoie une demande de paiement au téléphone du patient.
+func Demander(ctx context.Context, db *sql.DB, dem Demande) (Paiement, error) {
 	client, mode, err := ClientDe(db)
 	if errors.Is(err, ErrPasDeCompte) {
-		return Paiement{}, ErreurSaisie("Enregistrez d'abord le compte de paiement de la clinique.")
+		return Paiement{}, ErreurSaisie("Enregistrez d'abord le compte de paiement de la clinique (Paramètres > Paiement mobile).")
 	}
 	if err != nil {
 		return Paiement{}, err
@@ -257,13 +285,13 @@ func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monn
 	if err != nil {
 		return Paiement{}, err
 	}
-	if monnaie != p.Monnaie && (monnaie == "" || monnaie != p.MonnaieSecondaire) {
+	if dem.Monnaie != p.Monnaie && (dem.Monnaie == "" || dem.Monnaie != p.MonnaieSecondaire) {
 		return Paiement{}, ErreurSaisie("Choisissez la monnaie du paiement.")
 	}
-	if montant <= 0 {
-		return Paiement{}, ErreurSaisie("Indiquez le montant du paiement d'essai.")
+	if dem.Montant <= 0 {
+		return Paiement{}, ErreurSaisie("Indiquez le montant du paiement.")
 	}
-	tel, err := Telephone(numero, p.Indicatif)
+	tel, err := Telephone(dem.Telephone, p.Indicatif)
 	if err != nil {
 		return Paiement{}, err
 	}
@@ -274,16 +302,27 @@ func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monn
 	var nomClinique string
 	_ = db.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nomClinique)
 	d := Depot{Reference: nouvelleReference(), Telephone: pred.Telephone, Operateur: pred.Operateur,
-		Montant: montant, Monnaie: monnaie, Message: nomClinique}
+		Montant: dem.Montant, Monnaie: dem.Monnaie, Message: nomClinique}
 	if d.Telephone == "" {
 		d.Telephone = tel
+	}
+	var facture, caissier any
+	if dem.FactureID != 0 {
+		facture, caissier = dem.FactureID, dem.CaissierID
+	}
+	if dem.Taux == 0 {
+		dem.Taux = 1
 	}
 	maintenant := time.Now().UTC().Format(time.RFC3339)
 	// La demande est notée avant d'être envoyée : si la réponse se perd,
 	// on retrouve le paiement par sa référence.
-	res, err := db.Exec(`INSERT INTO paiements_mobiles (reference, objet, mode, montant, monnaie, telephone, operateur, statut, cree_le, cree_par)
-		VALUES (?, 'essai', ?, ?, ?, ?, ?, ?, ?, ?)`, d.Reference, mode, d.Montant, d.Monnaie, d.Telephone, d.Operateur,
-		StatutEnAttente, maintenant, auteur)
+	res, err := db.Exec(`INSERT INTO paiements_mobiles (reference, objet, mode, montant, monnaie, telephone, operateur, statut,
+		cree_le, cree_par, facture_id, caissier_id, valeur, taux)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.Reference, dem.Objet, mode, d.Montant, d.Monnaie, d.Telephone,
+		d.Operateur, StatutEnAttente, maintenant, dem.Auteur, facture, caissier, dem.Valeur, dem.Taux)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+		return Paiement{}, ErrDejaEnAttente
+	}
 	if err != nil {
 		return Paiement{}, err
 	}
@@ -304,6 +343,28 @@ func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monn
 		return Paiement{}, err
 	}
 	return Lire(db, id)
+}
+
+// EnAttente renvoie les demandes pas encore terminées (en attente ou à
+// vérifier depuis moins d'un jour), pour les suivre même quand plus
+// personne ne regarde l'écran.
+func EnAttente(db *sql.DB) ([]int64, error) {
+	depuis := time.Now().Add(-24 * time.Hour).UTC().Format(time.RFC3339)
+	rows, err := db.Query(`SELECT id FROM paiements_mobiles WHERE statut IN ('en_attente', 'a_verifier') AND cree_le >= ?
+		ORDER BY id`, depuis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var l []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		l = append(l, id)
+	}
+	return l, rows.Err()
 }
 
 // Actualiser redemande au prestataire l'état d'un paiement pas encore
@@ -349,11 +410,11 @@ func noter(db *sql.DB, id int64, e Etat) error {
 }
 
 const colonnes = `id, reference, objet, mode, montant, monnaie, telephone, operateur, statut, motif, ref_operateur,
-	cree_le, cree_par, coalesce(termine_le, '')`
+	cree_le, cree_par, coalesce(termine_le, ''), coalesce(facture_id, 0), valeur, coalesce(paiement_id, 0)`
 
 func scanner(s interface{ Scan(...any) error }, p *Paiement) error {
 	return s.Scan(&p.ID, &p.Reference, &p.Objet, &p.Mode, &p.Montant, &p.Monnaie, &p.Telephone, &p.Operateur, &p.Statut,
-		&p.Motif, &p.RefOperateur, &p.CreeLe, &p.CreePar, &p.TermineLe)
+		&p.Motif, &p.RefOperateur, &p.CreeLe, &p.CreePar, &p.TermineLe, &p.FactureID, &p.Valeur, &p.PaiementID)
 }
 
 // Lire renvoie un paiement.
@@ -370,7 +431,11 @@ func Lire(db *sql.DB, id int64) (Paiement, error) {
 // Essais renvoie les derniers paiements d'essai, du plus récent au plus
 // ancien.
 func Essais(db *sql.DB, n int) ([]Paiement, error) {
-	rows, err := db.Query(`SELECT `+colonnes+` FROM paiements_mobiles WHERE objet = 'essai' ORDER BY id DESC LIMIT ?`, n)
+	return liste(db, `objet = 'essai' ORDER BY id DESC LIMIT ?`, n)
+}
+
+func liste(db *sql.DB, condition string, args ...any) ([]Paiement, error) {
+	rows, err := db.Query(`SELECT `+colonnes+` FROM paiements_mobiles WHERE `+condition, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -390,6 +455,12 @@ func Essais(db *sql.DB, n int) ([]Paiement, error) {
 		l[i].NomOperateur = nomOperateur(db, l[i].Operateur)
 	}
 	return l, nil
+}
+
+// DeLaFacture renvoie les demandes faites pour une facture, la plus
+// récente d'abord.
+func DeLaFacture(db *sql.DB, factureID int64) ([]Paiement, error) {
+	return liste(db, `facture_id = ? ORDER BY id DESC`, factureID)
 }
 
 // nomOperateur donne le nom lisible d'un opérateur (M-Pesa…), d'après la

@@ -204,6 +204,8 @@ export const api = {
     facture: (id) => appel('GET', `/api/caisse/factures/${id}`),
     encaisser: (id, p) => appel('POST', `/api/caisse/factures/${id}/paiements`, p),
     annuler: (id, motif) => appel('POST', `/api/caisse/factures/${id}/annulation`, { motif }),
+    mobile: (id, d) => appel('POST', `/api/caisse/factures/${id}/mobile`, d),
+    suivreMobile: (id) => appel('GET', `/api/caisse/mobile/${id}`),
     cloture: () => appel('GET', '/api/caisse/cloture'),
     cloturer: (c) => appel('POST', '/api/caisse/cloture', c),
     organismes: (mois) => appel('GET', `/api/caisse/releves?mois=${mois}`),

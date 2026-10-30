@@ -182,6 +182,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/caisse/factures/{id}", cai(s.lireFacture))
 	mux.HandleFunc("POST /api/caisse/factures/{id}/paiements", cai(s.encaisser))
 	mux.HandleFunc("POST /api/caisse/factures/{id}/annulation", cai(s.annulerFacture))
+	mux.HandleFunc("POST /api/caisse/factures/{id}/mobile", cai(s.demanderMobile))
+	mux.HandleFunc("GET /api/caisse/mobile/{id}", cai(s.suivreMobile))
 	mux.HandleFunc("GET /api/caisse/cloture", cai(s.clotureCaisse))
 	mux.HandleFunc("POST /api/caisse/cloture", cai(s.cloturer))
 	mux.HandleFunc("GET /api/caisse/releves", cai(s.organismesReleve))

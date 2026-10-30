@@ -114,6 +114,7 @@ const (
 	AccesGroupe        = "acces_groupe"        // compte d'un autre site ouvert ici
 	MotDePasseGroupe   = "mot_de_passe_groupe" // mot de passe changé dans un autre site
 	PaiementEssai      = "paiement_essai"      // paiement mobile d'essai (Paramètres)
+	DemandeMobile      = "demande_mobile"      // demande Mobile Money envoyée au patient (caisse)
 )
 
 // Entree est une ligne du journal.

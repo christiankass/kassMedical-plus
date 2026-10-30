@@ -334,6 +334,7 @@ func executer(o *options, arret <-chan struct{}) {
 		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())
+		go app.SuivreMobileEnBoucle(context.Background())
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")
 	fmt.Println("Données : " + o.donnees)

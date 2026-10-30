@@ -8,6 +8,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/caisse"
+	"github.com/christiankass/kassmedical-plus/internal/paiement"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
@@ -190,7 +191,19 @@ func (s *Serveur) lireFacture(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	envoyer(w, map[string]any{"facture": f, "clinique": c})
+	mobiles, err := caisse.MobilesDeLaFacture(db, id)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	// Le Mobile Money n'est proposé que si la clinique a son compte de
+	// paiement, et jamais depuis le serveur en ligne.
+	compte, err := paiement.LireCompte(db)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"facture": f, "clinique": c, "mobiles": mobiles, "mobile": compte.Configure && !s.EnLigne})
 }
 
 func (s *Serveur) encaisser(w http.ResponseWriter, r *http.Request) {
@@ -279,8 +292,8 @@ func (s *Serveur) cloturer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := c.Totaux
-	details := fmt.Sprintf("%d encaissements, espèces attendues %d, comptées %d, carte %d", t.Nombre, t.Especes,
-		c.EspecesComptees, t.Carte)
+	details := fmt.Sprintf("%d encaissements, espèces attendues %d, comptées %d, carte %d, Mobile Money %d", t.Nombre, t.Especes,
+		c.EspecesComptees, t.Carte, t.Mobile)
 	if t.Devise != 0 || c.DeviseComptee != 0 {
 		details += fmt.Sprintf(", devise attendue %.2f, comptée %.2f", float64(t.Devise)/100, float64(c.DeviseComptee)/100)
 	}

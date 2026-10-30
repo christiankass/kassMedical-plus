@@ -55,6 +55,7 @@
     acces_groupe: 'Compte d\'un autre site ouvert ici',
     mot_de_passe_groupe: 'Mot de passe changé dans un autre site',
     paiement_essai: 'Paiement mobile d\'essai',
+    demande_mobile: 'Demande Mobile Money',
     redaction_ordonnance: 'Ordonnance rédigée',
     delivrance_ordonnance: 'Ordonnance délivrée',
     vente_comptoir: 'Vente au comptoir',
