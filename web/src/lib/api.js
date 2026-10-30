@@ -213,6 +213,15 @@ export const api = {
   accesDistance: (autorise) => appel('PUT', '/api/parametres/acces-distance', { autorise }),
   marqueSite: (marque) => appel('PUT', '/api/parametres/marque-site', { marque }),
 
+  // Paiement mobile : compte pawaPay de la clinique (directeur)
+  paiement: {
+    lire: () => appel('GET', '/api/parametres/paiement'),
+    enregistrer: (c) => appel('PUT', '/api/parametres/paiement', c),
+    retirer: () => appel('DELETE', '/api/parametres/paiement'),
+    essayer: (p) => appel('POST', '/api/parametres/paiement/essai', p),
+    suivre: (id) => appel('GET', `/api/parametres/paiement/essai/${id}`),
+  },
+
   // Import des données existantes (directeur)
   champsImport: () => appel('GET', '/api/parametres/import'),
   importer: (quoi, fichier, essai) =>

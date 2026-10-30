@@ -83,6 +83,11 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/parametres/personnel/{id}", param(s.modifierCompte))
 	mux.HandleFunc("GET /api/parametres/personnel/groupe", param(s.personnelDuGroupe))
 	mux.HandleFunc("POST /api/parametres/personnel/groupe", param(s.donnerAccesAuSite))
+	mux.HandleFunc("GET /api/parametres/paiement", param(s.comptePaiement))
+	mux.HandleFunc("PUT /api/parametres/paiement", param(s.enregistrerComptePaiement))
+	mux.HandleFunc("DELETE /api/parametres/paiement", param(s.retirerComptePaiement))
+	mux.HandleFunc("POST /api/parametres/paiement/essai", param(s.paiementDEssai))
+	mux.HandleFunc("GET /api/parametres/paiement/essai/{id}", param(s.suivrePaiementDEssai))
 	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
 	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
 

@@ -734,7 +734,49 @@ ALTER TABLE partage_sites ADD COLUMN copie_du TEXT NOT NULL DEFAULT '';
 ALTER TABLE utilisateurs ADD COLUMN compte_groupe TEXT NOT NULL DEFAULT '';
 ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
 `,
+	// 22 : paiement mobile (V2, étape 1). Le compte marchand de la clinique
+	// chez le prestataire, et les paiements demandés aux téléphones des
+	// patients.
+	migrationPaiementMobile,
 }
+
+const migrationPaiementMobile = `
+-- Le compte de la clinique chez le prestataire de paiement. Le jeton
+-- d'accès est un secret : cette table reste sur le serveur de la clinique
+-- et n'est jamais recopiée sur le serveur en ligne.
+CREATE TABLE paiement_compte (
+	id          INTEGER PRIMARY KEY CHECK (id = 1),
+	prestataire TEXT NOT NULL,
+	mode        TEXT NOT NULL CHECK (mode IN ('essai', 'reel')),
+	jeton       TEXT NOT NULL,
+	entreprise  TEXT NOT NULL DEFAULT '',
+	operateurs  TEXT NOT NULL DEFAULT '[]', -- JSON : opérateurs ouverts dans le pays
+	verifie_le  TEXT NOT NULL,
+	modifie_le  TEXT NOT NULL,
+	modifie_par TEXT NOT NULL
+);
+
+-- Chaque demande de paiement envoyée au téléphone d'un patient.
+-- reference est l'identifiant donné au prestataire : renvoyer la même
+-- demande ne fait jamais payer deux fois.
+CREATE TABLE paiements_mobiles (
+	id            INTEGER PRIMARY KEY,
+	reference     TEXT NOT NULL UNIQUE,
+	objet         TEXT NOT NULL CHECK (objet IN ('essai')),
+	mode          TEXT NOT NULL,
+	montant       INTEGER NOT NULL CHECK (montant > 0),
+	monnaie       TEXT NOT NULL,
+	telephone     TEXT NOT NULL,
+	operateur     TEXT NOT NULL,
+	statut        TEXT NOT NULL CHECK (statut IN ('en_attente', 'paye', 'echoue', 'a_verifier')),
+	motif         TEXT NOT NULL DEFAULT '',
+	ref_operateur TEXT NOT NULL DEFAULT '',
+	cree_le       TEXT NOT NULL,
+	cree_par      TEXT NOT NULL,
+	termine_le    TEXT
+);
+CREATE INDEX paiements_mobiles_cree ON paiements_mobiles(cree_le);
+`
 
 const migrationLaboratoire = `
 -- Catalogue des examens de la clinique, que le laboratoire tient à jour.

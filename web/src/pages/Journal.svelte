@@ -54,6 +54,7 @@
     fusion_dossier: 'Information prise d\'un autre site (plus récente)',
     acces_groupe: 'Compte d\'un autre site ouvert ici',
     mot_de_passe_groupe: 'Mot de passe changé dans un autre site',
+    paiement_essai: 'Paiement mobile d\'essai',
     redaction_ordonnance: 'Ordonnance rédigée',
     delivrance_ordonnance: 'Ordonnance délivrée',
     vente_comptoir: 'Vente au comptoir',
