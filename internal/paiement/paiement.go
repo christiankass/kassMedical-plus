@@ -69,6 +69,9 @@ type Compte struct {
 	Operateurs  []Operateur `json:"operateurs"`
 	VerifieLe   string      `json:"verifieLe"`
 	ModifiePar  string      `json:"modifiePar"`
+	// EspacePatient : les patients peuvent payer leurs factures depuis
+	// leur espace patient (V2, étape 3).
+	EspacePatient bool `json:"espacePatient"`
 }
 
 // LireCompte renvoie le compte enregistré (Configure faux s'il n'y en a pas).
@@ -87,7 +90,36 @@ func LireCompte(db *sql.DB) (Compte, error) {
 	c.Configure = true
 	c.JetonFin = finJeton(jeton)
 	_ = json.Unmarshal([]byte(operateurs), &c.Operateurs)
+	if c.EspacePatient, err = EspacePatient(db); err != nil {
+		return c, err
+	}
 	return c, nil
+}
+
+// EspacePatient dit si les patients peuvent payer depuis leur espace.
+// Le réglage est recopié sur le serveur en ligne : il se lit aussi là-bas,
+// où le compte de paiement n'existe pas.
+func EspacePatient(db *sql.DB) (bool, error) {
+	var oui bool
+	err := db.QueryRow(`SELECT paiement_patients FROM clinique LIMIT 1`).Scan(&oui)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return oui, err
+}
+
+// OuvrirEspacePatient permet (ou non) aux patients de payer depuis leur
+// espace. Il faut d'abord le compte de paiement.
+func OuvrirEspacePatient(db *sql.DB, oui bool) error {
+	if oui {
+		if _, _, err := jeton(db); errors.Is(err, ErrPasDeCompte) {
+			return ErreurSaisie("Enregistrez d'abord le compte de paiement de la clinique.")
+		} else if err != nil {
+			return err
+		}
+	}
+	_, err := db.Exec(`UPDATE clinique SET paiement_patients = ?`, oui)
+	return err
 }
 
 func finJeton(j string) string {
@@ -175,10 +207,13 @@ func Enregistrer(ctx context.Context, db *sql.DB, mode, nouveauJeton, auteur str
 	return LireCompte(db)
 }
 
-// Retirer efface le compte (et son jeton). Les paiements passés restent.
+// Retirer efface le compte (et son jeton). Les paiements passés restent ;
+// les patients ne peuvent plus payer depuis leur espace.
 func Retirer(db *sql.DB) error {
-	_, err := db.Exec(`DELETE FROM paiement_compte`)
-	return err
+	if _, err := db.Exec(`DELETE FROM paiement_compte`); err != nil {
+		return err
+	}
+	return OuvrirEspacePatient(db, false)
 }
 
 // traduire change une erreur du prestataire en message pour le directeur.
@@ -246,6 +281,16 @@ func Telephone(numero, indicatif string) (string, error) {
 	return n, nil
 }
 
+// TelephoneDe met un numéro au format du prestataire, avec l'indicatif
+// du pays de la clinique.
+func TelephoneDe(db *sql.DB, numero string) (string, error) {
+	p, err := paysDe(db)
+	if err != nil {
+		return "", err
+	}
+	return Telephone(numero, p.Indicatif)
+}
+
 // Essayer envoie un paiement d'essai au téléphone donné : le directeur
 // vérifie ainsi que l'argent arrive bien sur le compte de la clinique.
 func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monnaie, auteur string) (Paiement, error) {
@@ -263,9 +308,12 @@ type Demande struct {
 	Monnaie    string
 	Auteur     string
 	FactureID  int64   // facture réglée (objet facture)
-	CaissierID int64   // caissier qui a fait la demande
+	CaissierID int64   // caissier qui a fait la demande (0 : le patient, depuis son espace)
 	Valeur     int64   // montant porté sur la facture, en monnaie principale
 	Taux       float64 // taux du jour, pour une monnaie secondaire
+	// Reference est l'identifiant à donner au prestataire. Vide : une
+	// nouvelle. Une demande faite sur le serveur en ligne garde la sienne.
+	Reference string
 }
 
 // ErrDejaEnAttente : une demande attend déjà la validation du patient
@@ -301,14 +349,20 @@ func Demander(ctx context.Context, db *sql.DB, dem Demande) (Paiement, error) {
 	}
 	var nomClinique string
 	_ = db.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nomClinique)
-	d := Depot{Reference: nouvelleReference(), Telephone: pred.Telephone, Operateur: pred.Operateur,
+	if dem.Reference == "" {
+		dem.Reference = nouvelleReference()
+	}
+	d := Depot{Reference: dem.Reference, Telephone: pred.Telephone, Operateur: pred.Operateur,
 		Montant: dem.Montant, Monnaie: dem.Monnaie, Message: nomClinique}
 	if d.Telephone == "" {
 		d.Telephone = tel
 	}
 	var facture, caissier any
 	if dem.FactureID != 0 {
-		facture, caissier = dem.FactureID, dem.CaissierID
+		facture = dem.FactureID
+	}
+	if dem.CaissierID != 0 {
+		caissier = dem.CaissierID
 	}
 	if dem.Taux == 0 {
 		dem.Taux = 1
@@ -421,6 +475,17 @@ func scanner(s interface{ Scan(...any) error }, p *Paiement) error {
 func Lire(db *sql.DB, id int64) (Paiement, error) {
 	var p Paiement
 	err := scanner(db.QueryRow(`SELECT `+colonnes+` FROM paiements_mobiles WHERE id = ?`, id), &p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, ErrIntrouvable
+	}
+	p.NomOperateur = nomOperateur(db, p.Operateur)
+	return p, err
+}
+
+// ParReference renvoie le paiement qui porte cette référence.
+func ParReference(db *sql.DB, reference string) (Paiement, error) {
+	var p Paiement
+	err := scanner(db.QueryRow(`SELECT `+colonnes+` FROM paiements_mobiles WHERE reference = ?`, reference), &p)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, ErrIntrouvable
 	}

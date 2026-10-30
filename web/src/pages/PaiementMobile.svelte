@@ -17,6 +17,9 @@
   let messageCompte = $state('');
   let erreurCompte = $state('');
   let confirmerRetrait = $state(false);
+  let envoiEspace = $state(false);
+  let messageEspace = $state('');
+  let erreurEspace = $state('');
 
   // Paiement d'essai
   let telephone = $state('');
@@ -70,6 +73,24 @@
       messageCompte = 'Le compte de paiement est retiré.';
     } catch (e) {
       if (!onErreur(e)) erreurCompte = e.message;
+    }
+  }
+
+  // Les patients peuvent-ils payer leurs factures depuis leur espace ?
+  async function changerEspace(ev) {
+    const actif = ev.currentTarget.checked;
+    messageEspace = erreurEspace = '';
+    envoiEspace = true;
+    try {
+      donnees.compte = await api.paiement.espacePatient(actif);
+      messageEspace = actif
+        ? 'Les patients peuvent maintenant payer leurs factures depuis leur espace patient.'
+        : "Les patients ne peuvent plus payer depuis leur espace patient.";
+    } catch (e) {
+      if (!onErreur(e)) erreurEspace = e.message;
+      await charger();
+    } finally {
+      envoiEspace = false;
     }
   }
 
@@ -275,6 +296,22 @@
         {/if}
       {/if}
     </div>
+
+    {#if compte.configure}
+      <div class="carte pile">
+        <h2>Paiement depuis l'espace patient</h2>
+        <p class="petit">
+          Un bouton « Payer par Mobile Money » apparaît sur les factures à payer, dans l'espace patient à la clinique et
+          sur internet. Le reçu est fait tout seul quand le patient a validé ; il n'entre dans la clôture d'aucune caisse.
+        </p>
+        {#if messageEspace}<p class="succes" role="status">{messageEspace}</p>{/if}
+        {#if erreurEspace}<p class="alerte" role="alert">{erreurEspace}</p>{/if}
+        <label class="case case-texte">
+          <input type="checkbox" checked={compte.espacePatient} onchange={changerEspace} disabled={envoiEspace} />
+          <span>Les patients peuvent payer leurs factures depuis leur espace patient</span>
+        </label>
+      </div>
+    {/if}
   </div>
 {/if}
 

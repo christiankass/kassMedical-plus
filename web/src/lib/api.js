@@ -104,6 +104,8 @@ export const api = {
     moi: () => appel('GET', '/api/patient/moi'),
     dossier: () => appel('GET', '/api/patient/dossier'),
     facture: (id) => appel('GET', `/api/patient/factures/${id}`),
+    payer: (id, d) => appel('POST', `/api/patient/factures/${id}/mobile`, d),
+    suivrePaiement: (ref) => appel('GET', `/api/patient/mobile/${encodeURIComponent(ref)}`),
   },
 
   // Rendez-vous et file d'attente
@@ -222,6 +224,7 @@ export const api = {
     retirer: () => appel('DELETE', '/api/parametres/paiement'),
     essayer: (p) => appel('POST', '/api/parametres/paiement/essai', p),
     suivre: (id) => appel('GET', `/api/parametres/paiement/essai/${id}`),
+    espacePatient: (actif) => appel('PUT', '/api/parametres/paiement/espace-patient', { actif }),
   },
 
   // Import des données existantes (directeur)

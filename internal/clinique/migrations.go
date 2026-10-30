@@ -740,6 +740,8 @@ ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
 	migrationPaiementMobile,
 	// 23 : Mobile Money à la caisse (V2, étape 2).
 	migrationMobileCaisse,
+	// 24 : paiement depuis l'espace patient (V2, étape 3).
+	migrationPaiementPatient,
 }
 
 const migrationPaiementMobile = `
@@ -846,6 +848,59 @@ CREATE INDEX paiements_le ON paiements(le);
 
 -- La clôture compte à part ce qui est arrivé par Mobile Money.
 ALTER TABLE clotures ADD COLUMN mobile INTEGER NOT NULL DEFAULT 0;
+`
+
+const migrationPaiementPatient = `
+-- Le directeur choisit si les patients peuvent payer leurs factures par
+-- Mobile Money depuis leur espace patient. Le réglage est recopié sur le
+-- serveur en ligne, qui affiche alors le bouton « Payer ».
+ALTER TABLE clinique ADD COLUMN paiement_patients INTEGER NOT NULL DEFAULT 0;
+
+-- Un reçu payé par le patient depuis son espace n'a pas de caissier : il
+-- n'entre dans la clôture d'aucune caisse.
+CREATE TABLE paiements_nouvelle (
+	id          INTEGER PRIMARY KEY,
+	facture_id  INTEGER NOT NULL REFERENCES factures(id),
+	numero      TEXT NOT NULL UNIQUE,
+	montant     INTEGER NOT NULL,
+	mode        TEXT NOT NULL CHECK (mode IN ('especes', 'carte', 'mobile')),
+	monnaie     TEXT NOT NULL,
+	recu        INTEGER NOT NULL,
+	taux        REAL NOT NULL DEFAULT 1,
+	rendu       INTEGER NOT NULL DEFAULT 0,
+	motif       TEXT NOT NULL DEFAULT '',
+	le          TEXT NOT NULL,
+	caissier_id INTEGER REFERENCES utilisateurs(id),
+	par         TEXT NOT NULL,
+	cloture_id  INTEGER REFERENCES clotures(id)
+);
+INSERT INTO paiements_nouvelle SELECT id, facture_id, numero, montant, mode, monnaie, recu, taux, rendu, motif, le,
+	caissier_id, par, cloture_id FROM paiements;
+DROP TABLE paiements;
+ALTER TABLE paiements_nouvelle RENAME TO paiements;
+CREATE INDEX paiements_facture ON paiements(facture_id);
+CREATE INDEX paiements_caissier ON paiements(caissier_id, cloture_id);
+CREATE INDEX paiements_le ON paiements(le);
+
+-- Sur le serveur en ligne seulement : les demandes de paiement faites
+-- depuis l'espace patient en ligne. Le serveur de la clinique vient les
+-- chercher, les envoie lui-même au prestataire (il est seul à avoir le
+-- jeton) et redit où elles en sont. Cette table n'est jamais recopiée.
+CREATE TABLE demandes_en_ligne (
+	reference  TEXT PRIMARY KEY,           -- donnée ensuite au prestataire
+	patient_id INTEGER NOT NULL,
+	facture_id INTEGER NOT NULL,
+	telephone  TEXT NOT NULL,
+	montant    INTEGER NOT NULL CHECK (montant > 0),
+	monnaie    TEXT NOT NULL,
+	statut     TEXT NOT NULL CHECK (statut IN ('nouvelle', 'en_attente', 'paye', 'echoue', 'a_verifier', 'refusee')),
+	motif      TEXT NOT NULL DEFAULT '',
+	operateur  TEXT NOT NULL DEFAULT '',
+	cree_le    TEXT NOT NULL,
+	modifie_le TEXT NOT NULL
+);
+CREATE INDEX demandes_en_ligne_statut ON demandes_en_ligne(statut, cree_le);
+CREATE INDEX demandes_en_ligne_patient ON demandes_en_ligne(patient_id, cree_le);
 `
 
 const migrationLaboratoire = `

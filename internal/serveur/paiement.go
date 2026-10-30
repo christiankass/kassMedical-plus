@@ -111,6 +111,35 @@ func (s *Serveur) retirerComptePaiement(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ouvrirPaiementPatient permet (ou non) aux patients de payer leurs
+// factures depuis leur espace patient (V2, étape 3).
+func (s *Serveur) ouvrirPaiementPatient(w http.ResponseWriter, r *http.Request) {
+	if !s.surLeServeurDeLaClinique(w) {
+		return
+	}
+	var req struct {
+		Actif bool `json:"actif"`
+	}
+	if !lireJSON(w, r, &req) {
+		return
+	}
+	db := sessionDe(r).clinique.DB
+	if !s.resultatPaiement(w, paiement.OuvrirEspacePatient(db, req.Actif)) {
+		return
+	}
+	detail := "paiement depuis l'espace patient fermé"
+	if req.Actif {
+		detail = "paiement depuis l'espace patient ouvert"
+	}
+	s.tracer(r, "paiement mobile", detail)
+	c, err := paiement.LireCompte(db)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, c)
+}
+
 func (s *Serveur) paiementDEssai(w http.ResponseWriter, r *http.Request) {
 	if !s.surLeServeurDeLaClinique(w) {
 		return
