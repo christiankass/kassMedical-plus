@@ -88,9 +88,10 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/parametres/paiement", param(s.retirerComptePaiement))
 	mux.HandleFunc("PUT /api/parametres/paiement/espace-patient", param(s.ouvrirPaiementPatient))
 	mux.HandleFunc("POST /api/parametres/paiement/essai", param(s.paiementDEssai))
-	mux.HandleFunc("GET /api/abonnement", param(s.abonnementClinique))
-	mux.HandleFunc("POST /api/abonnement/paiement", param(s.payerAbonnement))
-	mux.HandleFunc("GET /api/abonnement/paiement/{ref}", param(s.suivrePaiementAbonnement))
+	appli := func(h http.HandlerFunc) http.HandlerFunc { return s.authentifie(s.autorise("application", h)) }
+	mux.HandleFunc("GET /api/abonnement", appli(s.abonnementClinique))
+	mux.HandleFunc("POST /api/abonnement/paiement", appli(s.payerAbonnement))
+	mux.HandleFunc("GET /api/abonnement/paiement/{ref}", appli(s.suivrePaiementAbonnement))
 	mux.HandleFunc("GET /api/parametres/paiement/essai/{id}", param(s.suivrePaiementDEssai))
 	mux.HandleFunc("POST /api/parametres/{liste}", param(s.enregistrerListe))
 	mux.HandleFunc("PUT /api/parametres/{liste}/{id}", param(s.enregistrerListe))
@@ -226,8 +227,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/patient/images/{id}/{did}", s.patientConnecte(s.imagePatient))
 
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
-	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("parametres", s.etatMiseAJour)))
-	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("parametres", s.installerMiseAJour)))
+	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("application", s.etatMiseAJour)))
+	mux.HandleFunc("POST /api/mise-a-jour/installation", s.authentifie(s.autorise("application", s.installerMiseAJour)))
 	mux.HandleFunc("GET /api/admin/mise-a-jour", s.administrateur(s.etatMiseAJour))
 	mux.HandleFunc("POST /api/admin/mise-a-jour/installation", s.administrateur(s.installerMiseAJour))
 
@@ -500,9 +501,13 @@ func (s *Serveur) moi(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *auth.Utilisateur) {
-	modules := roles.Autorises(u.Role)
-	if modules == nil {
-		modules = []roles.Module{}
+	modules := []roles.Module{}
+	for _, m := range roles.Autorises(u.Role) {
+		// Abonnement et mise à jour se font sur le serveur de la clinique.
+		if s.EnLigne && m.ID == "application" {
+			continue
+		}
+		modules = append(modules, m)
 	}
 	coord, err := parametres.LireCoordonnees(c.DB)
 	if err != nil {

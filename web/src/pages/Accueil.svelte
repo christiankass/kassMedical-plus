@@ -20,7 +20,7 @@
   let alerteAb = $state(''); // directeur, sur le serveur de la clinique
 
   onMount(() => {
-    if (aModule('parametres') && !moi.distance)
+    if (aModule('application'))
       api.abonnement.lire().then((a) => (alerteAb = alerteAbonnement(a.abonnement, a.joursAvantFin))).catch(() => {});
     if (aModule('statistiques')) api.statistiques().then((t) => (chiffres = t)).catch(() => {});
     if (aModule('rendez-vous')) {
@@ -76,7 +76,7 @@
 {#if alerteAb}
   <p class="tdb-abonnement" role="status">
     <Icone nom="alerte" taille={20} />
-    <span>{alerteAb} Allez dans Paramètres, onglet « Abonnement », pour le payer par Mobile Money.</span>
+    <span>{alerteAb} <a href="#/module/application">Payer l'abonnement par Mobile Money</a></span>
   </p>
 {/if}
 

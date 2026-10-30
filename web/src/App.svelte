@@ -46,7 +46,7 @@
     { titre: 'Accueil', ids: ['patients', 'rendez-vous'] },
     { titre: 'Soins', ids: ['consultations', 'laboratoire', 'hospitalisation'] },
     { titre: 'Gestion', ids: ['pharmacie', 'caisse'] },
-    { titre: 'Direction', ids: ['statistiques', 'parametres', 'journal'] },
+    { titre: 'Direction', ids: ['statistiques', 'parametres', 'application', 'journal'] },
   ];
   let menu = $derived(
     moi

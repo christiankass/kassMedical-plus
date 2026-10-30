@@ -14,6 +14,7 @@
   import Hospitalisation from './Hospitalisation.svelte';
   import Sejour from './Sejour.svelte';
   import Statistiques from './Statistiques.svelte';
+  import Application from './Application.svelte';
 
   let { id, sous = '', moi, onSessionPerdue } = $props();
 
@@ -76,6 +77,8 @@
     <Hospitalisation {sous} {onSessionPerdue} />
   {:else if module.id === 'statistiques'}
     <Statistiques {onSessionPerdue} />
+  {:else if module.id === 'application'}
+    <Application {onSessionPerdue} />
   {:else if module.id === 'parametres'}
     <Parametres {moi} {onSessionPerdue} />
   {:else}

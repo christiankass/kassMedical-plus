@@ -17,6 +17,7 @@
   import fleches from '@phosphor-icons/core/bold/arrows-clockwise-bold.svg?raw';
   import globe from '@phosphor-icons/core/bold/globe-bold.svg?raw';
   import alerte from '@phosphor-icons/core/bold/warning-circle-bold.svg?raw';
+  import fenetre from '@phosphor-icons/core/bold/app-window-bold.svg?raw';
   import pouls from '@phosphor-icons/core/bold/heartbeat-bold.svg?raw';
 
   const icones = {
@@ -36,6 +37,7 @@
     'mise-a-jour': fleches,
     internet: globe,
     alerte,
+    application: fenetre,
   };
 
   let { nom, taille = 20 } = $props();
