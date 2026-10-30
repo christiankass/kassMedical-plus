@@ -5,6 +5,7 @@
   import Personnel from './Personnel.svelte';
   import VerificationMiseAJour from '../lib/VerificationMiseAJour.svelte';
   import ImportDonnees from './ImportDonnees.svelte';
+  import PaiementMobile from './PaiementMobile.svelte';
 
   let { moi, onSessionPerdue } = $props();
 
@@ -16,7 +17,14 @@
     { id: 'conventions', titre: 'Organismes conventionnés' },
     { id: 'personnel', titre: 'Personnel' },
     // Depuis internet, on ne fait que lire : pas d'import ni de mise à jour.
-    ...(moi.distance ? [] : [{ id: 'import', titre: 'Import Excel' }, { id: 'maj', titre: 'Mise à jour' }]),
+    // Le jeton de paiement reste sur le serveur de la clinique.
+    ...(moi.distance
+      ? []
+      : [
+          { id: 'paiement', titre: 'Paiement mobile' },
+          { id: 'import', titre: 'Import Excel' },
+          { id: 'maj', titre: 'Mise à jour' },
+        ]),
   ];
   let onglet = $state('clinique');
   let donnees = $state(null);
@@ -414,6 +422,8 @@
     />
   {:else if onglet === 'personnel'}
     <Personnel comptes={donnees.personnel} roles={donnees.roles} moiId={moi.utilisateur.id} codeClinique={p.clinique.code} onModifie={charger} onErreur={gerer} />
+  {:else if onglet === 'paiement'}
+    <PaiementMobile onErreur={gerer} />
   {:else if onglet === 'import'}
     <ImportDonnees onModifie={charger} onErreur={gerer} />
   {:else if onglet === 'maj'}

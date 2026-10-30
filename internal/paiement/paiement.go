@@ -1,0 +1,407 @@
+// Package paiement relie la clinique à son prestataire de paiement mobile
+// (V2, étape 1).
+//
+// Choix de christian (30/10/2026) : l'argent va directement sur le compte
+// marchand de chaque clinique, jamais sur celui de kassMedical+, et la
+// clinique paie les frais. La clinique saisit dans Paramètres le jeton
+// d'accès de son compte ; kassMedical+ ne fait que transmettre les
+// demandes de paiement.
+//
+// Le serveur de la clinique parle lui-même au prestataire et demande où
+// en est chaque paiement : il lui faut internet au moment du paiement,
+// mais pas d'adresse joignable depuis internet.
+package paiement
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/christiankass/kassmedical-plus/internal/pays"
+)
+
+// Modes du compte : l'essai gratuit du prestataire (aucun argent réel)
+// ou le vrai compte.
+const (
+	ModeEssai = "essai"
+	ModeReel  = "reel"
+)
+
+// PawaPay est le seul prestataire pour l'instant.
+const PawaPay = "pawapay"
+
+// Statuts d'un paiement.
+const (
+	StatutEnAttente = "en_attente"
+	StatutPaye      = "paye"
+	StatutEchoue    = "echoue"
+	// StatutAVerifier : pas de réponse après DelaiConfirmation. Jamais
+	// « payé » sans confirmation ; on peut encore redemander l'état.
+	StatutAVerifier = "a_verifier"
+)
+
+// DelaiConfirmation est le temps laissé au patient pour valider sur son
+// téléphone.
+const DelaiConfirmation = 5 * time.Minute
+
+// ErreurSaisie est une erreur à montrer telle quelle.
+type ErreurSaisie string
+
+func (e ErreurSaisie) Error() string { return string(e) }
+
+// ErrPasDeCompte : la clinique n'a pas encore enregistré son compte.
+var ErrPasDeCompte = errors.New("pas de compte de paiement")
+
+// ErrIntrouvable : ce paiement n'existe pas.
+var ErrIntrouvable = errors.New("paiement introuvable")
+
+// Compte est le compte de la clinique, sans son jeton.
+type Compte struct {
+	Configure   bool        `json:"configure"`
+	Prestataire string      `json:"prestataire"`
+	Mode        string      `json:"mode"`
+	JetonFin    string      `json:"jetonFin"` // 4 derniers caractères, pour le reconnaître
+	Entreprise  string      `json:"entreprise"`
+	Operateurs  []Operateur `json:"operateurs"`
+	VerifieLe   string      `json:"verifieLe"`
+	ModifiePar  string      `json:"modifiePar"`
+}
+
+// LireCompte renvoie le compte enregistré (Configure faux s'il n'y en a pas).
+func LireCompte(db *sql.DB) (Compte, error) {
+	c := Compte{Operateurs: []Operateur{}}
+	var jeton, operateurs string
+	err := db.QueryRow(`SELECT prestataire, mode, jeton, entreprise, operateurs, verifie_le, modifie_par
+		FROM paiement_compte WHERE id = 1`).
+		Scan(&c.Prestataire, &c.Mode, &jeton, &c.Entreprise, &operateurs, &c.VerifieLe, &c.ModifiePar)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, nil
+	}
+	if err != nil {
+		return c, err
+	}
+	c.Configure = true
+	c.JetonFin = finJeton(jeton)
+	_ = json.Unmarshal([]byte(operateurs), &c.Operateurs)
+	return c, nil
+}
+
+func finJeton(j string) string {
+	if len(j) <= 8 {
+		return ""
+	}
+	return j[len(j)-4:]
+}
+
+// jeton renvoie le jeton et le mode enregistrés.
+func jeton(db *sql.DB) (string, string, error) {
+	var j, mode string
+	err := db.QueryRow(`SELECT jeton, mode FROM paiement_compte WHERE id = 1`).Scan(&j, &mode)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", ErrPasDeCompte
+	}
+	return j, mode, err
+}
+
+// ClientDe renvoie le client du compte enregistré.
+func ClientDe(db *sql.DB) (*Client, string, error) {
+	j, mode, err := jeton(db)
+	if err != nil {
+		return nil, "", err
+	}
+	return NouveauClient(mode, j), mode, nil
+}
+
+// paysDe renvoie le pays de la clinique.
+func paysDe(db *sql.DB) (pays.Pays, error) {
+	var code string
+	if err := db.QueryRow(`SELECT pays FROM clinique LIMIT 1`).Scan(&code); err != nil {
+		return pays.Pays{}, err
+	}
+	p, ok := pays.Trouver(code)
+	if !ok {
+		return p, ErreurSaisie("Le pays de la clinique n'est pas renseigné. Demandez à l'administrateur kassMedical+ de le fixer.")
+	}
+	return p, nil
+}
+
+// Enregistrer vérifie le jeton auprès du prestataire puis enregistre le
+// compte. Un jeton vide garde celui déjà enregistré (pour revérifier le
+// compte), à condition de ne pas changer de mode : le jeton de l'essai et
+// celui du vrai compte sont différents.
+func Enregistrer(ctx context.Context, db *sql.DB, mode, nouveauJeton, auteur string) (Compte, error) {
+	if mode != ModeEssai && mode != ModeReel {
+		return Compte{}, ErreurSaisie("Choisissez « Essai » ou « Vrai compte ».")
+	}
+	nouveauJeton = strings.TrimSpace(nouveauJeton)
+	if nouveauJeton == "" {
+		ancien, ancienMode, err := jeton(db)
+		if errors.Is(err, ErrPasDeCompte) {
+			return Compte{}, ErreurSaisie("Collez le jeton d'accès donné par pawaPay.")
+		}
+		if err != nil {
+			return Compte{}, err
+		}
+		if ancienMode != mode {
+			return Compte{}, ErreurSaisie("En changeant de mode, collez le jeton de ce mode : celui de l'essai et celui du vrai compte sont différents.")
+		}
+		nouveauJeton = ancien
+	}
+	if len(nouveauJeton) < 20 || strings.ContainsFunc(nouveauJeton, unicode.IsSpace) {
+		return Compte{}, ErreurSaisie("Ce jeton ne ressemble pas à un jeton pawaPay. Copiez-le en entier depuis votre tableau de bord pawaPay.")
+	}
+	p, err := paysDe(db)
+	if err != nil {
+		return Compte{}, err
+	}
+	conf, err := NouveauClient(mode, nouveauJeton).Configuration(ctx, p.Code3)
+	if err != nil {
+		return Compte{}, traduire(err)
+	}
+	operateurs, _ := json.Marshal(conf.Operateurs)
+	maintenant := time.Now().UTC().Format(time.RFC3339)
+	if _, err := db.Exec(`INSERT INTO paiement_compte (id, prestataire, mode, jeton, entreprise, operateurs, verifie_le, modifie_le, modifie_par)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET prestataire = excluded.prestataire, mode = excluded.mode, jeton = excluded.jeton,
+			entreprise = excluded.entreprise, operateurs = excluded.operateurs, verifie_le = excluded.verifie_le,
+			modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+		PawaPay, mode, nouveauJeton, conf.Entreprise, string(operateurs), maintenant, maintenant, auteur); err != nil {
+		return Compte{}, err
+	}
+	return LireCompte(db)
+}
+
+// Retirer efface le compte (et son jeton). Les paiements passés restent.
+func Retirer(db *sql.DB) error {
+	_, err := db.Exec(`DELETE FROM paiement_compte`)
+	return err
+}
+
+// traduire change une erreur du prestataire en message pour le directeur.
+func traduire(err error) error {
+	var e *ErreurPawaPay
+	switch {
+	case errors.Is(err, ErrJetonRefuse):
+		return ErreurSaisie("pawaPay refuse ce jeton. Vérifiez que vous avez copié le jeton en entier, et qu'il correspond au mode choisi (essai ou vrai compte).")
+	case errors.Is(err, ErrInjoignable):
+		return ErreurSaisie("pawaPay ne répond pas. Vérifiez que le serveur de la clinique a internet, puis réessayez.")
+	case errors.Is(err, ErrNumero):
+		return ErreurSaisie("pawaPay ne reconnaît pas ce numéro de téléphone. Vérifiez-le (exemple : 0812345678).")
+	case errors.As(err, &e):
+		return ErreurSaisie("pawaPay a refusé la demande : " + e.Message)
+	}
+	return err
+}
+
+// Paiement est une demande de paiement envoyée à un téléphone.
+type Paiement struct {
+	ID           int64  `json:"id"`
+	Reference    string `json:"reference"`
+	Objet        string `json:"objet"`
+	Mode         string `json:"mode"`
+	Montant      int64  `json:"montant"`
+	Monnaie      string `json:"monnaie"`
+	Telephone    string `json:"telephone"`
+	Operateur    string `json:"operateur"`
+	NomOperateur string `json:"nomOperateur"`
+	Statut       string `json:"statut"`
+	Motif        string `json:"motif"`
+	RefOperateur string `json:"refOperateur"`
+	CreeLe       string `json:"creeLe"`
+	CreePar      string `json:"creePar"`
+	TermineLe    string `json:"termineLe"`
+}
+
+// Telephone met un numéro au format attendu par le prestataire :
+// l'indicatif du pays puis le numéro, chiffres seuls (243812345678).
+func Telephone(numero, indicatif string) (string, error) {
+	var b strings.Builder
+	for _, r := range numero {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	n := b.String()
+	ind := strings.TrimPrefix(indicatif, "+")
+	switch {
+	case strings.HasPrefix(n, "00"):
+		n = n[2:]
+	case strings.HasPrefix(strings.TrimSpace(numero), "+"):
+	case strings.HasPrefix(n, ind) && len(n) > len(ind)+7:
+	case strings.HasPrefix(n, "0"):
+		n = ind + n[1:]
+	default:
+		n = ind + n
+	}
+	if len(n) < 10 || len(n) > 15 {
+		return "", ErreurSaisie("Ce numéro de téléphone est incomplet. Exemple : 0812345678.")
+	}
+	return n, nil
+}
+
+// Essayer envoie un paiement d'essai au téléphone donné : le directeur
+// vérifie ainsi que l'argent arrive bien sur le compte de la clinique.
+func Essayer(ctx context.Context, db *sql.DB, numero string, montant int64, monnaie, auteur string) (Paiement, error) {
+	client, mode, err := ClientDe(db)
+	if errors.Is(err, ErrPasDeCompte) {
+		return Paiement{}, ErreurSaisie("Enregistrez d'abord le compte de paiement de la clinique.")
+	}
+	if err != nil {
+		return Paiement{}, err
+	}
+	p, err := paysDe(db)
+	if err != nil {
+		return Paiement{}, err
+	}
+	if monnaie != p.Monnaie && (monnaie == "" || monnaie != p.MonnaieSecondaire) {
+		return Paiement{}, ErreurSaisie("Choisissez la monnaie du paiement.")
+	}
+	if montant <= 0 {
+		return Paiement{}, ErreurSaisie("Indiquez le montant du paiement d'essai.")
+	}
+	tel, err := Telephone(numero, p.Indicatif)
+	if err != nil {
+		return Paiement{}, err
+	}
+	pred, err := client.Predire(ctx, tel)
+	if err != nil {
+		return Paiement{}, traduire(err)
+	}
+	var nomClinique string
+	_ = db.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nomClinique)
+	d := Depot{Reference: nouvelleReference(), Telephone: pred.Telephone, Operateur: pred.Operateur,
+		Montant: montant, Monnaie: monnaie, Message: nomClinique}
+	if d.Telephone == "" {
+		d.Telephone = tel
+	}
+	maintenant := time.Now().UTC().Format(time.RFC3339)
+	// La demande est notée avant d'être envoyée : si la réponse se perd,
+	// on retrouve le paiement par sa référence.
+	res, err := db.Exec(`INSERT INTO paiements_mobiles (reference, objet, mode, montant, monnaie, telephone, operateur, statut, cree_le, cree_par)
+		VALUES (?, 'essai', ?, ?, ?, ?, ?, ?, ?, ?)`, d.Reference, mode, d.Montant, d.Monnaie, d.Telephone, d.Operateur,
+		StatutEnAttente, maintenant, auteur)
+	if err != nil {
+		return Paiement{}, err
+	}
+	id, _ := res.LastInsertId()
+	etat, err := client.Demander(ctx, d)
+	if err != nil {
+		var e *ErreurPawaPay
+		if errors.As(err, &e) {
+			// Refus net : rien n'a été demandé au patient.
+			_ = noter(db, id, Etat{Statut: StatutEchoue, Motif: e.Message})
+			return Paiement{}, traduire(err)
+		}
+		// Réponse perdue : la demande est peut-être partie. On garde le
+		// paiement en attente, son état sera redemandé.
+		return Lire(db, id)
+	}
+	if err := noter(db, id, etat); err != nil {
+		return Paiement{}, err
+	}
+	return Lire(db, id)
+}
+
+// Actualiser redemande au prestataire l'état d'un paiement pas encore
+// terminé. Après DelaiConfirmation sans réponse, il passe « à vérifier ».
+func Actualiser(ctx context.Context, db *sql.DB, id int64) (Paiement, error) {
+	p, err := Lire(db, id)
+	if err != nil {
+		return p, err
+	}
+	if p.Statut != StatutEnAttente && p.Statut != StatutAVerifier {
+		return p, nil
+	}
+	client, mode, err := ClientDe(db)
+	if err != nil || mode != p.Mode {
+		// Compte retiré ou changé depuis : on ne peut plus demander.
+		return p, nil
+	}
+	etat, err := client.Suivre(ctx, p.Reference)
+	if err != nil {
+		etat = Etat{Statut: StatutEnAttente}
+	}
+	if etat.Statut == StatutEnAttente {
+		cree, _ := time.Parse(time.RFC3339, p.CreeLe)
+		if time.Since(cree) < DelaiConfirmation || p.Statut == StatutAVerifier {
+			return p, nil
+		}
+		etat.Statut = StatutAVerifier
+	}
+	if err := noter(db, id, etat); err != nil {
+		return p, err
+	}
+	return Lire(db, id)
+}
+
+func noter(db *sql.DB, id int64, e Etat) error {
+	var termine any
+	if e.Statut == StatutPaye || e.Statut == StatutEchoue {
+		termine = time.Now().UTC().Format(time.RFC3339)
+	}
+	_, err := db.Exec(`UPDATE paiements_mobiles SET statut = ?, motif = ?, ref_operateur = ?, termine_le = ? WHERE id = ?`,
+		e.Statut, e.Motif, e.RefOperateur, termine, id)
+	return err
+}
+
+const colonnes = `id, reference, objet, mode, montant, monnaie, telephone, operateur, statut, motif, ref_operateur,
+	cree_le, cree_par, coalesce(termine_le, '')`
+
+func scanner(s interface{ Scan(...any) error }, p *Paiement) error {
+	return s.Scan(&p.ID, &p.Reference, &p.Objet, &p.Mode, &p.Montant, &p.Monnaie, &p.Telephone, &p.Operateur, &p.Statut,
+		&p.Motif, &p.RefOperateur, &p.CreeLe, &p.CreePar, &p.TermineLe)
+}
+
+// Lire renvoie un paiement.
+func Lire(db *sql.DB, id int64) (Paiement, error) {
+	var p Paiement
+	err := scanner(db.QueryRow(`SELECT `+colonnes+` FROM paiements_mobiles WHERE id = ?`, id), &p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, ErrIntrouvable
+	}
+	p.NomOperateur = nomOperateur(db, p.Operateur)
+	return p, err
+}
+
+// Essais renvoie les derniers paiements d'essai, du plus récent au plus
+// ancien.
+func Essais(db *sql.DB, n int) ([]Paiement, error) {
+	rows, err := db.Query(`SELECT `+colonnes+` FROM paiements_mobiles WHERE objet = 'essai' ORDER BY id DESC LIMIT ?`, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	l := []Paiement{}
+	for rows.Next() {
+		var p Paiement
+		if err := scanner(rows, &p); err != nil {
+			return nil, err
+		}
+		l = append(l, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range l {
+		l[i].NomOperateur = nomOperateur(db, l[i].Operateur)
+	}
+	return l, nil
+}
+
+// nomOperateur donne le nom lisible d'un opérateur (M-Pesa…), d'après la
+// liste reçue du prestataire.
+func nomOperateur(db *sql.DB, code string) string {
+	c, err := LireCompte(db)
+	if err == nil {
+		for _, o := range c.Operateurs {
+			if o.Code == code {
+				return o.Nom
+			}
+		}
+	}
+	return code
+}
