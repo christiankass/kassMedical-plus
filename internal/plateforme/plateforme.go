@@ -112,6 +112,53 @@ ALTER TABLE abonnements ADD COLUMN groupe_id INTEGER REFERENCES groupes(id);
 	// 6 : heure du dernier changement de mot de passe, comme dans les
 	// bases des cliniques (le même code gère les deux sortes de comptes)
 	`ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';`,
+	// 7 : abonnement payé en ligne par Mobile Money (V2, étape 4) : prix
+	// par mois et date de fin de chaque clinique, compte pawaPay de
+	// kassMedical+ et paiements reçus. Les deux tables de paiement ont les
+	// mêmes colonnes que dans les bases des cliniques (même code).
+	`
+ALTER TABLE abonnements ADD COLUMN prix INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE abonnements ADD COLUMN devise TEXT NOT NULL DEFAULT 'USD';
+ALTER TABLE abonnements ADD COLUMN paye_jusqua TEXT NOT NULL DEFAULT ''; -- AAAA-MM-JJ, dernier jour payé
+CREATE TABLE paiement_compte (
+	id          INTEGER PRIMARY KEY CHECK (id = 1),
+	prestataire TEXT NOT NULL,
+	mode        TEXT NOT NULL CHECK (mode IN ('essai', 'reel')),
+	jeton       TEXT NOT NULL,
+	entreprise  TEXT NOT NULL DEFAULT '',
+	operateurs  TEXT NOT NULL DEFAULT '[]',
+	verifie_le  TEXT NOT NULL,
+	modifie_le  TEXT NOT NULL,
+	modifie_par TEXT NOT NULL,
+	pays        TEXT NOT NULL DEFAULT 'CD'
+);
+CREATE TABLE paiements_mobiles (
+	id            INTEGER PRIMARY KEY,
+	reference     TEXT NOT NULL UNIQUE,
+	objet         TEXT NOT NULL CHECK (objet IN ('essai', 'abonnement')),
+	mode          TEXT NOT NULL,
+	montant       INTEGER NOT NULL CHECK (montant > 0),
+	monnaie       TEXT NOT NULL,
+	telephone     TEXT NOT NULL,
+	operateur     TEXT NOT NULL,
+	statut        TEXT NOT NULL CHECK (statut IN ('en_attente', 'paye', 'echoue', 'a_verifier')),
+	motif         TEXT NOT NULL DEFAULT '',
+	ref_operateur TEXT NOT NULL DEFAULT '',
+	cree_le       TEXT NOT NULL,
+	cree_par      TEXT NOT NULL,
+	termine_le    TEXT,
+	facture_id    INTEGER,
+	caissier_id   INTEGER,
+	valeur        INTEGER NOT NULL DEFAULT 0,
+	taux          REAL NOT NULL DEFAULT 1,
+	paiement_id   INTEGER,
+	clinique      TEXT NOT NULL DEFAULT '',  -- abonnement payé
+	mois          INTEGER NOT NULL DEFAULT 0,
+	credite_le    TEXT                       -- date de fin repoussée
+);
+CREATE INDEX paiements_mobiles_clinique ON paiements_mobiles(clinique, cree_le);
+CREATE INDEX paiements_mobiles_statut ON paiements_mobiles(statut);
+`,
 }
 
 // EssaisMax est le nombre de codes d'installation faux acceptés avant

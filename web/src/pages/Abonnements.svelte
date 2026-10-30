@@ -2,7 +2,9 @@
   // Serveur en ligne : les cliniques abonnées, leur utilisation (en
   // nombres seulement) et leur suspension.
   import { onMount } from 'svelte';
-  import { api, dateHeure } from '../lib/api.js';
+  import { api, date, dateHeure } from '../lib/api.js';
+  import { joursRestants } from '../lib/abonnement.js';
+  import PaiementKassmedical from './PaiementKassmedical.svelte';
 
   let { onSessionPerdue } = $props();
 
@@ -15,6 +17,8 @@
   let copiee = $state(false);
   // Action en cours sur une ligne : { code, type: 'suspendre' | 'cle', motif }
   let action = $state(null);
+  // Tarif en cours de modification : { code, nom, prix, devise, payeJusqua }
+  let tarif = $state(null);
 
   // Groupes : les sites d'un même propriétaire, avec un seul prix.
   let groupes = $state([]);
@@ -57,6 +61,41 @@
     formulaire = null;
     formGroupe = null;
     actionGroupe = null;
+    tarif = null;
+  }
+
+  function editerTarif(f) {
+    fermerTout();
+    tarif = { code: f.code, nom: f.nom, prix: f.prix, devise: f.devise || 'USD', payeJusqua: f.payeJusqua };
+  }
+
+  async function enregistrerTarif(ev) {
+    ev.preventDefault();
+    erreur = '';
+    envoi = true;
+    try {
+      const { code, prix, devise, payeJusqua } = tarif;
+      await api.admin.tarif(code, { prix: Number(prix) || 0, devise, payeJusqua });
+      tarif = null;
+      await charger();
+    } catch (e) {
+      gerer(e);
+    } finally {
+      envoi = false;
+    }
+  }
+
+  // Cliniques seules dont l'abonnement se termine dans 7 jours ou moins.
+  let finProche = $derived(
+    fiches
+      .filter((f) => !f.groupeId && f.payeJusqua && joursRestants(f.payeJusqua) <= 7)
+      .sort((a, b) => a.payeJusqua.localeCompare(b.payeJusqua)),
+  );
+  function fin(f) {
+    const n = joursRestants(f.payeJusqua);
+    if (n < 0) return `terminé depuis le ${date(f.payeJusqua)}`;
+    if (n === 0) return "se termine aujourd'hui";
+    return `se termine le ${date(f.payeJusqua)} (dans ${n} j)`;
   }
 
   function nouveau() {
@@ -206,6 +245,18 @@
 
 {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
 
+{#if finProche.length}
+  <div class="attention-fin pile" role="status">
+    <strong>Abonnements à surveiller</strong>
+    <ul>
+      {#each finProche as f (f.code)}
+        <li>{f.nom} : {fin(f)}{f.suspendue ? ' · déjà suspendue' : ''}</li>
+      {/each}
+    </ul>
+    <p class="petit" style="margin:0">Aucune clinique n'est suspendue toute seule : c'est vous qui décidez.</p>
+  </div>
+{/if}
+
 {#if cleMontree}
   <div class="succes pile" role="status">
     <p style="margin:0"><strong>Clé de liaison de {cleMontree.nom}.</strong> Copiez-la maintenant : elle ne sera plus jamais affichée.</p>
@@ -239,6 +290,35 @@
   </form>
 {/if}
 
+{#if tarif}
+  <form class="panneau" onsubmit={enregistrerTarif}>
+    <h2>Abonnement de {tarif.nom}</h2>
+    <div class="grille-champs">
+      <label class="champ">
+        Prix par mois
+        <input id="t-prix" type="number" min="0" step="1" bind:value={tarif.prix} required />
+        <span class="aide">0 = pas de paiement en ligne pour cette clinique.</span>
+      </label>
+      <label class="champ">
+        Devise
+        <select id="t-devise" bind:value={tarif.devise}>
+          {#each devises as d}<option>{d}</option>{/each}
+        </select>
+        <span class="aide">Une monnaie que les téléphones du pays de la clinique acceptent (USD ou CDF en RDC…).</span>
+      </label>
+      <label class="champ">
+        Payé jusqu'au
+        <input id="t-fin" type="date" bind:value={tarif.payeJusqua} />
+        <span class="aide">À remplir pour un paiement reçu autrement (espèces, virement).</span>
+      </label>
+    </div>
+    <div class="rangee">
+      <button type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
+      <button type="button" class="discret" onclick={() => (tarif = null)}>Annuler</button>
+    </div>
+  </form>
+{/if}
+
 {#if action}
   <form class="panneau" onsubmit={confirmer}>
     {#if action.type === 'cle'}
@@ -264,6 +344,8 @@
     </div>
   </form>
 {/if}
+
+<PaiementKassmedical onErreur={(e) => (gerer(e), true)} />
 
 <section class="pile" aria-labelledby="titre-groupes">
   <div class="entete">
@@ -365,7 +447,7 @@
   <table>
     <thead>
       <tr>
-        <th>Clinique</th><th>Groupe</th><th>État</th><th>Dernier envoi</th><th>Utilisation</th><th></th>
+        <th>Clinique</th><th>Groupe</th><th>Abonnement</th><th>État</th><th>Dernier envoi</th><th>Utilisation</th><th></th>
       </tr>
     </thead>
     <tbody>
@@ -374,10 +456,18 @@
         <tr>
           <td style="min-width:11rem"><strong>{f.nom}</strong><br /><span class="mono petit">{f.code}</span></td>
           <td>
-            <select aria-label="Groupe de {f.nom}" value={f.groupeId ?? ''} onchange={(e) => ranger(f, e.currentTarget.value)}>
+            <select style="min-width:8rem" aria-label="Groupe de {f.nom}" value={f.groupeId ?? ''} onchange={(e) => ranger(f, e.currentTarget.value)}>
               <option value="">Seule</option>
               {#each groupes as g (g.id)}<option value={g.id}>{g.nom}</option>{/each}
             </select>
+          </td>
+          <td>
+            {#if f.groupeId}
+              <span class="petit">Avec le groupe</span>
+            {:else}
+              <span class="nowrap">{f.prix > 0 ? `${f.prix.toLocaleString('fr-FR')} ${f.devise} / mois` : 'Prix non fixé'}</span>
+              <br /><span class="petit nowrap">{f.payeJusqua ? `Jusqu'au ${date(f.payeJusqua)}` : 'Aucune date de fin'}</span>
+            {/if}
           </td>
           <td>
             {#if f.suspendue}
@@ -411,13 +501,20 @@
               {:else}
                 <button class="petit-bouton danger" onclick={() => ouvrir(f, 'suspendre')}>Suspendre</button>
               {/if}
+              {#if !f.groupeId}<button class="petit-bouton discret" onclick={() => editerTarif(f)}>Tarif</button>{/if}
               <button class="petit-bouton discret" onclick={() => ouvrir(f, 'cle')}>Nouvelle clé</button>
             </div>
           </td>
         </tr>
       {:else}
-        <tr><td colspan="6" class="vide">Aucun abonnement pour l'instant. Cliquez sur « Nouvel abonnement » pour relier la première clinique.</td></tr>
+        <tr><td colspan="7" class="vide">Aucun abonnement pour l'instant. Cliquez sur « Nouvel abonnement » pour relier la première clinique.</td></tr>
       {/each}
     </tbody>
   </table>
 </div>
+
+<style>
+  .attention-fin { gap: 0.4rem; padding: 0.8rem 1rem; border-radius: 12px; background: var(--attention-pale); color: var(--attention); }
+  .nowrap { white-space: nowrap; }
+  .attention-fin ul { margin: 0; padding-left: 1.2rem; }
+</style>

@@ -101,6 +101,12 @@ func LireCompte(db *sql.DB) (Compte, error) {
 // où le compte de paiement n'existe pas.
 func EspacePatient(db *sql.DB) (bool, error) {
 	var oui bool
+	// La base de kassMedical+ (serveur en ligne) a un compte de paiement
+	// mais pas de table clinique.
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'clinique'`).Scan(&n); err != nil || n == 0 {
+		return false, err
+	}
 	err := db.QueryRow(`SELECT paiement_patients FROM clinique LIMIT 1`).Scan(&oui)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
@@ -166,6 +172,13 @@ func paysDe(db *sql.DB) (pays.Pays, error) {
 // compte), à condition de ne pas changer de mode : le jeton de l'essai et
 // celui du vrai compte sont différents.
 func Enregistrer(ctx context.Context, db *sql.DB, mode, nouveauJeton, auteur string) (Compte, error) {
+	return EnregistrerPour(ctx, db, mode, nouveauJeton, auteur, "")
+}
+
+// EnregistrerPour fait comme Enregistrer, pour le compte d'un pays donné
+// (code à deux lettres) : celui de kassMedical+ sur le serveur en ligne,
+// qui n'est pas une clinique. Vide : le pays de la clinique.
+func EnregistrerPour(ctx context.Context, db *sql.DB, mode, nouveauJeton, auteur, codePays string) (Compte, error) {
 	if mode != ModeEssai && mode != ModeReel {
 		return Compte{}, ErreurSaisie("Choisissez « Essai » ou « Vrai compte ».")
 	}
@@ -186,9 +199,17 @@ func Enregistrer(ctx context.Context, db *sql.DB, mode, nouveauJeton, auteur str
 	if len(nouveauJeton) < 20 || strings.ContainsFunc(nouveauJeton, unicode.IsSpace) {
 		return Compte{}, ErreurSaisie("Ce jeton ne ressemble pas à un jeton pawaPay. Copiez-le en entier depuis votre tableau de bord pawaPay.")
 	}
-	p, err := paysDe(db)
-	if err != nil {
-		return Compte{}, err
+	var p pays.Pays
+	if codePays != "" {
+		var ok bool
+		if p, ok = pays.Trouver(codePays); !ok {
+			return Compte{}, ErreurSaisie("Choisissez le pays du compte pawaPay.")
+		}
+	} else {
+		var err error
+		if p, err = paysDe(db); err != nil {
+			return Compte{}, err
+		}
 	}
 	conf, err := NouveauClient(mode, nouveauJeton).Configuration(ctx, p.Code3)
 	if err != nil {
@@ -311,6 +332,10 @@ type Demande struct {
 	CaissierID int64   // caissier qui a fait la demande (0 : le patient, depuis son espace)
 	Valeur     int64   // montant porté sur la facture, en monnaie principale
 	Taux       float64 // taux du jour, pour une monnaie secondaire
+	// Pays est le pays du téléphone (vide : celui de la clinique) et
+	// Message le nom montré au payeur (vide : le nom de la clinique).
+	Pays    *pays.Pays
+	Message string
 	// Reference est l'identifiant à donner au prestataire. Vide : une
 	// nouvelle. Une demande faite sur le serveur en ligne garde la sienne.
 	Reference string
@@ -329,8 +354,10 @@ func Demander(ctx context.Context, db *sql.DB, dem Demande) (Paiement, error) {
 	if err != nil {
 		return Paiement{}, err
 	}
-	p, err := paysDe(db)
-	if err != nil {
+	var p pays.Pays
+	if dem.Pays != nil {
+		p = *dem.Pays
+	} else if p, err = paysDe(db); err != nil {
 		return Paiement{}, err
 	}
 	if dem.Monnaie != p.Monnaie && (dem.Monnaie == "" || dem.Monnaie != p.MonnaieSecondaire) {
@@ -347,8 +374,10 @@ func Demander(ctx context.Context, db *sql.DB, dem Demande) (Paiement, error) {
 	if err != nil {
 		return Paiement{}, traduire(err)
 	}
-	var nomClinique string
-	_ = db.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nomClinique)
+	nomClinique := dem.Message
+	if nomClinique == "" {
+		_ = db.QueryRow(`SELECT nom FROM clinique LIMIT 1`).Scan(&nomClinique)
+	}
 	if dem.Reference == "" {
 		dem.Reference = nouvelleReference()
 	}

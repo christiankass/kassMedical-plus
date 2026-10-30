@@ -53,6 +53,24 @@ func LireEtat(db *sql.DB) (Etat, error) {
 	return e, err
 }
 
+// NoterAbonnement garde l'état de l'abonnement envoyé par le serveur en
+// ligne.
+func NoterAbonnement(db *sql.DB, etat json.RawMessage) error {
+	_, err := db.Exec(`UPDATE synchro_etat SET abonnement = ? WHERE id = 1`, string(etat))
+	return err
+}
+
+// Abonnement renvoie le dernier état de l'abonnement reçu du serveur en
+// ligne (vide : rien reçu encore).
+func Abonnement(db *sql.DB) (json.RawMessage, error) {
+	var s string
+	err := db.QueryRow(`SELECT abonnement FROM synchro_etat WHERE id = 1`).Scan(&s)
+	if errors.Is(err, sql.ErrNoRows) || s == "" {
+		return nil, nil
+	}
+	return json.RawMessage(s), err
+}
+
 // Suspendue dit si kassMedical+ a suspendu la clinique, et pourquoi.
 func Suspendue(db *sql.DB) (bool, string, error) {
 	var s bool
@@ -227,6 +245,11 @@ func envoyerTout(ctx context.Context, client *http.Client, db *sql.DB, code stri
 		if _, err := db.Exec(`UPDATE synchro_etat SET suspendue = ?, motif_suspension = ? WHERE id = 1`,
 			rep.Suspendue, rep.Motif); err != nil {
 			return err
+		}
+		if len(rep.Abonnement) > 0 {
+			if err := NoterAbonnement(db, rep.Abonnement); err != nil {
+				return err
+			}
 		}
 		if p.Vide() {
 			if _, err := db.Exec(`UPDATE synchro_etat SET derniere_synchro = ? WHERE id = 1`,

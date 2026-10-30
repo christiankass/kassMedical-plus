@@ -742,6 +742,9 @@ ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
 	migrationMobileCaisse,
 	// 24 : paiement depuis l'espace patient (V2, étape 3).
 	migrationPaiementPatient,
+	// 25 : abonnement payé en ligne (V2, étape 4) : ce que le serveur en
+	// ligne dit de l'abonnement (JSON : prix, devise, dernier jour payé…).
+	`ALTER TABLE synchro_etat ADD COLUMN abonnement TEXT NOT NULL DEFAULT '';`,
 }
 
 const migrationPaiementMobile = `

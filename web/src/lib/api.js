@@ -227,6 +227,13 @@ export const api = {
     espacePatient: (actif) => appel('PUT', '/api/parametres/paiement/espace-patient', { actif }),
   },
 
+  // Abonnement à kassMedical+, payé par Mobile Money (directeur)
+  abonnement: {
+    lire: () => appel('GET', '/api/abonnement'),
+    payer: (mois, telephone) => appel('POST', '/api/abonnement/paiement', { mois, telephone }),
+    suivre: (ref) => appel('GET', `/api/abonnement/paiement/${encodeURIComponent(ref)}`),
+  },
+
   // Import des données existantes (directeur)
   champsImport: () => appel('GET', '/api/parametres/import'),
   importer: (quoi, fichier, essai) =>
@@ -269,6 +276,10 @@ export const api = {
     nouvelleCle: (code) => appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/cle`, {}),
     suspendre: (code, suspendue, motif = '') =>
       appel('POST', `/api/admin/abonnements/${encodeURIComponent(code)}/suspension`, { suspendue, motif }),
+    tarif: (code, t) => appel('PUT', `/api/admin/abonnements/${encodeURIComponent(code)}/tarif`, t),
+    paiement: () => appel('GET', '/api/admin/paiement'),
+    enregistrerPaiement: (c) => appel('PUT', '/api/admin/paiement', c),
+    retirerPaiement: () => appel('DELETE', '/api/admin/paiement'),
     rangerSite: (code, groupe) => appel('PUT', `/api/admin/abonnements/${encodeURIComponent(code)}/groupe`, { groupe }),
     groupes: () => appel('GET', '/api/admin/groupes'),
     creerGroupe: (g) => appel('POST', '/api/admin/groupes', g),

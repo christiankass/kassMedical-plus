@@ -115,6 +115,9 @@ const (
 	MotDePasseGroupe   = "mot_de_passe_groupe" // mot de passe changé dans un autre site
 	PaiementEssai      = "paiement_essai"      // paiement mobile d'essai (Paramètres)
 	DemandeMobile      = "demande_mobile"      // demande Mobile Money envoyée au patient (caisse)
+	PaiementAbonnement = "paiement_abonnement" // paiement de l'abonnement kassMedical+ par Mobile Money
+	TarifAbonnement    = "tarif_abonnement"    // prix ou date de fin d'un abonnement changé (administrateur)
+	ComptePaiement     = "compte_paiement"     // compte pawaPay de kassMedical+ (administrateur)
 )
 
 // Entree est une ligne du journal.
