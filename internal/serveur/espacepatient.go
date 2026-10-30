@@ -206,7 +206,8 @@ func (s *Serveur) envoyerMoiPatient(w http.ResponseWriter, c *clinique.Clinique,
 		"patient": moi,
 		"clinique": map[string]any{"code": c.Code, "nom": coord.Nom, "logo": coord.Logo, "adresse": coord.Adresse,
 			"telephone": coord.Telephone, "monnaie": coord.Monnaie},
-		"enLigne": s.EnLigne,
+		"enLigne":  s.EnLigne,
+		"paiement": infosPaiementPatient(c.DB),
 	}
 	if s.EnLigne {
 		if a, err := s.Plateforme.LireAbonnement(c.Code); err == nil {
@@ -241,7 +242,12 @@ func (s *Serveur) facturePatient(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	envoyer(w, f)
+	enCours, err := s.demandeEnCoursPatient(se.clinique.DB, se.patientID, id)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"facture": f, "enCours": enCours})
 }
 
 func (s *Serveur) imagePatient(w http.ResponseWriter, r *http.Request) {

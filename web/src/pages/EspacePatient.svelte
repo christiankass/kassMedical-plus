@@ -1,7 +1,7 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { api, date, dateHeure, heure, jourLong, majuscule, montant, age } from '../lib/api.js';
-  import { libellesStatut, libellesMode } from '../lib/caisse.js';
+  import { libellesStatut, libellesMode, telephoneLisible } from '../lib/caisse.js';
   import Marque from '../lib/Marque.svelte';
   import Icone from '../lib/Icone.svelte';
   import ResultatsExamen from '../lib/ResultatsExamen.svelte';
@@ -78,6 +78,7 @@
     } catch {}
     moi = d = null;
     detail = {};
+    arreterSuivis();
     message = 'Vous êtes déconnecté. Pensez à fermer cette page sur un téléphone prêté.';
   }
 
@@ -111,11 +112,111 @@
   let detail = $state({});
   async function ouvrirFacture(ev, id) {
     if (!ev.currentTarget.open || detail[id]) return;
+    await lireFacture(id);
+  }
+
+  async function lireFacture(id) {
     try {
-      detail[id] = await api.espacePatient.facture(id);
+      const rep = await api.espacePatient.facture(id);
+      detail[id] = rep.facture;
+      if (rep.enCours && !suivis[id]) {
+        suivis[id] = rep.enCours;
+        suivre(id);
+      }
     } catch (e) {
       perdu(e);
     }
+  }
+
+  // ---------- Paiement par Mobile Money (V2, étape 3) ----------
+  // Le patient paie une facture avec son téléphone. Sur le serveur en
+  // ligne, la demande passe d'abord par le serveur de la clinique.
+  let paiement = $derived(moi?.paiement ?? { possible: false, monnaies: [] });
+  let formulaires = $state({}); // facture → { telephone, montant, monnaie }
+  let suivis = $state({}); // facture → demande suivie
+  let envoisPaiement = $state({});
+  let erreursPaiement = $state({});
+  const minuteurs = {};
+
+  const libellesSuivi = {
+    nouvelle: 'Envoi à la clinique…',
+    en_attente: 'Validez sur votre téléphone',
+    paye: 'Paiement reçu',
+    echoue: 'Paiement non abouti',
+    a_verifier: 'En vérification',
+    refusee: 'Demande refusée',
+  };
+
+  function arreterSuivis() {
+    for (const id in minuteurs) clearTimeout(minuteurs[id]);
+    suivis = {};
+    formulaires = {};
+  }
+  onDestroy(() => {
+    for (const id in minuteurs) clearTimeout(minuteurs[id]);
+  });
+
+  // Montant proposé : le reste, converti au taux du jour dans l'autre
+  // monnaie (arrondi au-dessus : on paie en unités entières).
+  function montantPropose(x, m) {
+    if (m === monnaie || !paiement.taux) return x.reste;
+    return Math.ceil(x.reste / paiement.taux);
+  }
+
+  function ouvrirPaiement(x) {
+    erreursPaiement[x.id] = '';
+    const m = paiement.monnaies[0];
+    formulaires[x.id] = { telephone: '', monnaie: m, montant: montantPropose(x, m) };
+  }
+
+  function changerMonnaie(x) {
+    const f = formulaires[x.id];
+    f.montant = montantPropose(x, f.monnaie);
+  }
+
+  async function payer(ev, x) {
+    ev.preventDefault();
+    const f = formulaires[x.id];
+    erreursPaiement[x.id] = '';
+    envoisPaiement[x.id] = true;
+    try {
+      suivis[x.id] = await api.espacePatient.payer(x.id, { telephone: f.telephone, montant: Number(f.montant), monnaie: f.monnaie });
+      delete formulaires[x.id];
+      suivre(x.id);
+    } catch (e) {
+      if (!perdu(e)) erreursPaiement[x.id] = e.message;
+    } finally {
+      envoisPaiement[x.id] = false;
+    }
+  }
+
+  // Redemande l'état toutes les 3 secondes tant que la demande attend.
+  function suivre(id) {
+    clearTimeout(minuteurs[id]);
+    const s = suivis[id];
+    if (!s) return;
+    if (s.statut === 'paye') {
+      // Le reçu est fait à la clinique ; en ligne, il arrive avec la
+      // copie suivante des données.
+      lireFacture(id);
+      charger();
+      if (moi?.enLigne) minuteurs[id] = setTimeout(() => (lireFacture(id), charger()), 35000);
+      return;
+    }
+    if (s.statut !== 'nouvelle' && s.statut !== 'en_attente') return;
+    minuteurs[id] = setTimeout(async () => {
+      try {
+        suivis[id] = await api.espacePatient.suivrePaiement(s.reference);
+      } catch (e) {
+        if (perdu(e)) return;
+      }
+      suivre(id);
+    }, 3000);
+  }
+
+  function fermerSuivi(id) {
+    clearTimeout(minuteurs[id]);
+    delete suivis[id];
   }
 </script>
 
@@ -354,6 +455,63 @@
                     </dl>
                     {#if x.statut === 'pro_forma'}<p class="petit" style="margin:0">Pro forma : c'est un devis, pas une facture à payer.</p>{/if}
                     {#if x.echeance && x.reste > 0}<p class="petit" style="margin:0">Reste prévu pour le {date(x.echeance)}.</p>{/if}
+                    {#if paiement.possible && x.reste > 0 && x.statut !== 'pro_forma'}
+                      {@const s = suivis[x.id]}
+                      {@const fo = formulaires[x.id]}
+                      {#if s}
+                        <div class="suivi-paiement pile" role="status">
+                          <span class="puce mob-{s.statut}">{libellesSuivi[s.statut] ?? s.statut}</span>
+                          <p style="margin:0">
+                            {montant(s.montant, s.monnaie)} depuis le {telephoneLisible(s.telephone)}{s.operateur ? ` (${s.operateur})` : ''}
+                          </p>
+                          {#if s.statut === 'nouvelle'}
+                            <p class="petit" style="margin:0">La demande part vers la clinique. Gardez votre téléphone près de vous.</p>
+                          {:else if s.statut === 'en_attente'}
+                            <p class="petit" style="margin:0">Un message de paiement arrive sur votre téléphone : validez-le avec votre code secret Mobile Money. Cette page se met à jour toute seule.</p>
+                          {:else if s.statut === 'paye'}
+                            <p class="petit" style="margin:0">Merci ! Le paiement est arrivé à la clinique. Le reçu s'affiche ici dans quelques instants.</p>
+                          {:else if s.statut === 'a_verifier'}
+                            <p class="petit" style="margin:0">Pas encore de réponse de l'opérateur. Si l'argent a quitté votre compte, ne payez pas une deuxième fois : la clinique vérifie.</p>
+                          {:else}
+                            <p class="petit" style="margin:0">{s.motif || "Le paiement n'a pas abouti. Aucun argent n'a été pris."}</p>
+                          {/if}
+                          {#if s.statut === 'echoue' || s.statut === 'refusee'}
+                            <div><button type="button" class="secondaire petit-bouton" onclick={() => fermerSuivi(x.id)}>Réessayer</button></div>
+                          {/if}
+                        </div>
+                      {:else if fo}
+                        <form class="pile payer-patient" onsubmit={(ev) => payer(ev, x)}>
+                          {#if erreursPaiement[x.id]}<p class="alerte" role="alert" style="margin:0">{erreursPaiement[x.id]}</p>{/if}
+                          <label class="champ">
+                            Numéro Mobile Money
+                            <input type="tel" bind:value={fo.telephone} placeholder="0812345678" inputmode="tel" autocomplete="tel" required />
+                          </label>
+                          <div class="rangee" style="gap:0.6rem;align-items:end">
+                            <label class="champ" style="flex:1;min-width:0">
+                              Montant
+                              <input type="number" min="1" step="1" bind:value={fo.montant} required />
+                            </label>
+                            {#if paiement.monnaies.length > 1}
+                              <label class="champ">
+                                Monnaie
+                                <select bind:value={fo.monnaie} onchange={() => changerMonnaie(x)}>
+                                  {#each paiement.monnaies as m (m)}<option value={m}>{m}</option>{/each}
+                                </select>
+                              </label>
+                            {/if}
+                          </div>
+                          {#if fo.monnaie !== monnaie && paiement.taux}
+                            <p class="petit" style="margin:0">Taux du jour : 1 {fo.monnaie} = {montant(paiement.taux, monnaie)}.</p>
+                          {/if}
+                          <div class="rangee" style="gap:0.6rem;flex-wrap:wrap">
+                            <button type="submit" disabled={envoisPaiement[x.id]}>{envoisPaiement[x.id] ? 'Envoi…' : 'Envoyer la demande'}</button>
+                            <button type="button" class="secondaire" onclick={() => delete formulaires[x.id]}>Annuler</button>
+                          </div>
+                        </form>
+                      {:else}
+                        <div><button type="button" onclick={() => ouvrirPaiement(x)}>Payer par Mobile Money</button></div>
+                      {/if}
+                    {/if}
                     {#if x.paiements.length}
                       <span class="etiquette">Mes reçus</span>
                       <ul class="lignes-patient">

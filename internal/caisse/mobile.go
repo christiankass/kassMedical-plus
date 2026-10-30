@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/paiement"
@@ -36,6 +37,10 @@ var errMobileEnCours = ErreurSaisie("Une demande Mobile Money attend la validati
 
 // DemanderMobile envoie la demande de paiement au téléphone du patient.
 func DemanderMobile(ctx context.Context, db *sql.DB, factureID int64, n NouveauMobile, a Auteur) (paiement.Paiement, error) {
+	return demanderMobile(ctx, db, factureID, n, a, "")
+}
+
+func demanderMobile(ctx context.Context, db *sql.DB, factureID int64, n NouveauMobile, a Auteur, reference string) (paiement.Paiement, error) {
 	var (
 		statut            string
 		partPatient, paye int64
@@ -93,7 +98,79 @@ func DemanderMobile(ctx context.Context, db *sql.DB, factureID int64, n NouveauM
 		return paiement.Paiement{}, ErreurSaisie("Monnaie non acceptée à la caisse.")
 	}
 	return paiement.Demander(ctx, db, paiement.Demande{Objet: "facture", Telephone: n.Telephone, Montant: n.Montant,
-		Monnaie: n.Monnaie, Auteur: a.Nom, FactureID: factureID, CaissierID: a.ID, Valeur: valeur, Taux: taux})
+		Monnaie: n.Monnaie, Auteur: a.Nom, FactureID: factureID, CaissierID: a.ID, Valeur: valeur, Taux: taux, Reference: reference})
+}
+
+// Paiement depuis l'espace patient (V2, étape 3). Le patient règle une de
+// ses factures avec son téléphone. Sur le serveur en ligne, la demande
+// attend que le serveur de la clinique vienne la chercher (voir
+// synchro.DemandesEnLigne) ; elle arrive ici avec sa référence.
+
+// AuteurEspace est le nom porté par les demandes et les reçus faits
+// depuis l'espace patient.
+const AuteurEspace = "Espace patient"
+
+// DemandesParHeure limite les demandes d'un patient : on ne peut pas
+// faire sonner un téléphone sans fin depuis l'espace patient.
+const DemandesParHeure = 5
+
+// ErrTropDeDemandes : le patient a fait trop de demandes en une heure.
+var ErrTropDeDemandes = ErreurSaisie("Trop de demandes de paiement en une heure. Réessayez plus tard ou payez à la caisse.")
+
+// VerifierPourPatient vérifie qu'une facture peut être payée par le
+// patient depuis son espace : la sienne, à payer, et le paiement ouvert
+// par la clinique.
+func VerifierPourPatient(db *sql.DB, patientID, factureID int64) error {
+	var (
+		pid    sql.NullInt64
+		statut string
+		reste  int64
+		ouvert bool
+	)
+	err := db.QueryRow(`SELECT patient_id, statut, part_patient - paye FROM factures WHERE id = ?`, factureID).Scan(&pid, &statut, &reste)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && (!pid.Valid || pid.Int64 != patientID)) {
+		return ErrIntrouvable
+	}
+	if err != nil {
+		return err
+	}
+	if err := db.QueryRow(`SELECT paiement_patients FROM clinique LIMIT 1`).Scan(&ouvert); err != nil {
+		return err
+	}
+	switch {
+	case !ouvert:
+		return ErreurSaisie("La clinique ne propose pas encore le paiement depuis l'espace patient. Payez à la caisse.")
+	case statut == "pro_forma":
+		return ErreurSaisie("Une pro forma est un devis : elle ne se paie pas.")
+	case statut == "annulee":
+		return ErrIntrouvable
+	case statut == "payee" || reste <= 0:
+		return ErreurSaisie("Cette facture est déjà payée.")
+	}
+	return nil
+}
+
+// DemanderMobilePatient envoie la demande de paiement d'une facture faite
+// par le patient lui-même. reference est vide sur le serveur de la
+// clinique ; c'est celle de la demande en ligne sinon.
+func DemanderMobilePatient(ctx context.Context, db *sql.DB, patientID, factureID int64, n NouveauMobile, reference string) (paiement.Paiement, error) {
+	if err := VerifierPourPatient(db, patientID, factureID); err != nil {
+		return paiement.Paiement{}, err
+	}
+	if reference == "" {
+		var recentes int
+		depuis := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+		if err := db.QueryRow(`SELECT count(*) FROM paiements_mobiles m JOIN factures f ON f.id = m.facture_id
+			WHERE f.patient_id = ? AND m.caissier_id IS NULL AND m.cree_le > ?`, patientID, depuis).Scan(&recentes); err != nil {
+			return paiement.Paiement{}, err
+		}
+		if recentes >= DemandesParHeure {
+			return paiement.Paiement{}, ErrTropDeDemandes
+		}
+	}
+	var numero string
+	_ = db.QueryRow(`SELECT numero FROM patients WHERE id = ?`, patientID).Scan(&numero)
+	return demanderMobile(ctx, db, factureID, n, Auteur{Nom: AuteurEspace + " (" + numero + ")"}, reference)
 }
 
 // SuivreMobile redemande l'état d'une demande et, quand le patient a
@@ -168,7 +245,7 @@ func encaisserMobile(db *sql.DB, p paiement.Paiement) (string, error) {
 	defer tx.Rollback()
 	var (
 		dejaFait          bool
-		caissierID        int64
+		caissierID        sql.NullInt64 // vide : payé par le patient depuis son espace
 		taux              float64
 		statut, echeance  string
 		partPatient, paye int64

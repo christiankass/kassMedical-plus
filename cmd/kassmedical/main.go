@@ -335,6 +335,7 @@ func executer(o *options, arret <-chan struct{}) {
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())
 		go app.SuivreMobileEnBoucle(context.Background())
+		go app.RelayerEnBoucle(context.Background())
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")
 	fmt.Println("Données : " + o.donnees)
