@@ -182,6 +182,17 @@ input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin:
    ses textes deviennent gras et flous. Le fond uni de la partie droite
    garde aussi ses textes nets pendant le défilement. */
 .menu { min-height: 0; overflow-y: auto; }
+/* Sur ordinateur, la page entière ne doit JAMAIS défiler : seule la partie
+   droite (.principal) défile. Sinon, dans la fenêtre kassMedical+ (WebView2),
+   la molette faisait parfois glisser toute la page vers le haut et laissait
+   une bande grise vide en bas de la fenêtre. Les hauteurs en % suivent la
+   vraie taille de la fenêtre (agrandie ou non), et `clip` empêche tout
+   défilement du cadre lui-même. */
+@media screen and (min-width: 821px) {
+  html:has(.cadre), html:has(.cadre) body, #app:has(> .cadre) { height: 100%; overflow: hidden; }
+  .cadre { height: 100%; overflow: clip; }
+  .principal { position: relative; }
+}
 /* Sous Windows, un texte blanc sur fond foncé paraît plus épais et flou
    que le même texte foncé sur fond clair : le menu prend la version fine
    (Light) de la police pour paraître aussi net que la partie droite. */
