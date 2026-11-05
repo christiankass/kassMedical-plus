@@ -6,16 +6,16 @@
   // Partie « Mise à jour » des paramètres : la version installée et un
   // bouton pour chercher tout de suite une nouvelle version, sans attendre
   // la vérification automatique. L'installation se fait depuis le bandeau.
-  let { charger } = $props();
+  let { charger, onSessionPerdue } = $props();
 
   let verifiee = $state(false);
 
   onMount(() => {
-    if (!maj.etat) lireMiseAJour(charger);
+    if (!maj.etat) lireMiseAJour(charger, false, onSessionPerdue);
   });
 
   async function verifier() {
-    await lireMiseAJour(charger, true);
+    await lireMiseAJour(charger, true, onSessionPerdue);
     verifiee = true;
   }
 </script>

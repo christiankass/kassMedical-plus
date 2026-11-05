@@ -33,5 +33,5 @@
 {#if onglet === 'abonnement'}
   <Abonnement onErreur={gerer} />
 {:else}
-  <VerificationMiseAJour charger={api.miseAJour} />
+  <VerificationMiseAJour charger={api.miseAJour} {onSessionPerdue} />
 {/if}
