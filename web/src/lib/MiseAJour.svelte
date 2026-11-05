@@ -6,7 +6,7 @@
   // Bandeau « Nouvelle version disponible » pour le directeur et
   // l'administrateur kassMedical+. L'installation redémarre le serveur :
   // la page attend qu'il revienne, puis se recharge toute seule.
-  let { charger, installer } = $props();
+  let { charger, installer, onSessionPerdue } = $props();
 
   let confirmation = $state(false);
   let installation = $state(false);
@@ -20,7 +20,7 @@
     return () => clearInterval(t);
   });
 
-  const lire = () => lireMiseAJour(charger);
+  const lire = () => lireMiseAJour(charger, false, onSessionPerdue);
 
   async function installerMaintenant() {
     erreur = '';
@@ -32,6 +32,10 @@
       await installer();
     } catch (e) {
       installation = false;
+      if (e.statut === 401 && onSessionPerdue) {
+        onSessionPerdue(e.message);
+        return;
+      }
       erreur = e.message;
       return;
     }

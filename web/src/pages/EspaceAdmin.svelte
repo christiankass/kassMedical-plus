@@ -265,7 +265,7 @@
         </div>
       </header>
       <main>
-        <MiseAJour charger={api.admin.miseAJour} installer={api.admin.installerMiseAJour} />
+        <MiseAJour charger={api.admin.miseAJour} installer={api.admin.installerMiseAJour} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
         {#if vue === 'mdp'}
           <MonMotDePasse changer={api.admin.monMotDePasse} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
         {:else if vue === 'maj'}
@@ -273,7 +273,7 @@
             <h1>Mise à jour</h1>
             <p class="sous-titre">kassMedical+ cherche les nouvelles versions tout seul ; vous pouvez aussi vérifier maintenant.</p>
           </div>
-          <VerificationMiseAJour charger={api.admin.miseAJour} />
+          <VerificationMiseAJour charger={api.admin.miseAJour} onSessionPerdue={(m) => perdue({ statut: 401, message: m })} />
         {:else if vue === 'journal'}
           <div class="pile">
             <h1>Journal de la plateforme</h1>

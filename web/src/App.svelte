@@ -153,7 +153,7 @@
                 : "La clinique n'a encore rien envoyé."}</span>
           </p>
         {:else if moi.utilisateur.role === 'directeur'}
-          <MiseAJour charger={api.miseAJour} installer={api.installerMiseAJour} />
+          <MiseAJour charger={api.miseAJour} installer={api.installerMiseAJour} onSessionPerdue={sessionPerdue} />
         {/if}
         {#if route.page === 'module'}
           {#key route.id}

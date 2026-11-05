@@ -4,8 +4,10 @@
 export const maj = $state({ etat: null, verification: false, erreur: '' });
 
 // lireMiseAJour demande l'état au serveur ; avec verifier, le serveur
-// interroge tout de suite le dépôt des versions.
-export async function lireMiseAJour(charger, verifier = false) {
+// interroge tout de suite le dépôt des versions. Si la session est perdue
+// (401, par exemple après 30 minutes sans rien faire), onSessionPerdue
+// ramène à la page de connexion au lieu de laisser la page vide.
+export async function lireMiseAJour(charger, verifier = false, onSessionPerdue) {
   if (verifier) {
     maj.verification = true;
     maj.erreur = '';
@@ -13,6 +15,11 @@ export async function lireMiseAJour(charger, verifier = false) {
   try {
     maj.etat = await charger(verifier);
   } catch (e) {
+    if (e.statut === 401 && onSessionPerdue) {
+      maj.etat = null;
+      onSessionPerdue(e.message);
+      return;
+    }
     if (verifier) maj.erreur = e.message;
     else maj.etat = null;
   } finally {
