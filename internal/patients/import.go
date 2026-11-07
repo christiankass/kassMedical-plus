@@ -63,6 +63,7 @@ type cleDoublon struct{ nom, autre string }
 
 type dejaVu struct {
 	numero string // numéro kassMedical+ du patient déjà enregistré, vide s'il est dans le fichier
+	id     int64  // son identifiant, pour la reprise d'un autre logiciel
 	ligne  int
 }
 
@@ -367,7 +368,9 @@ func (x index) ajouter(cles map[cleDoublon]string, d dejaVu) {
 }
 
 // indexDoublons lit une seule fois les patients déjà enregistrés.
-func indexDoublons(db *sql.DB) (index, error) {
+func indexDoublons(db interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) (index, error) {
 	rows, err := db.Query(`SELECT ` + colonnesPatient + ` FROM patients`)
 	if err != nil {
 		return nil, err
@@ -379,7 +382,7 @@ func indexDoublons(db *sql.DB) (index, error) {
 		if err != nil {
 			return nil, err
 		}
-		x.ajouter(clesDoublon(p.AncienNumero, p.Identite), dejaVu{numero: p.Numero})
+		x.ajouter(clesDoublon(p.AncienNumero, p.Identite), dejaVu{numero: p.Numero, id: p.ID})
 	}
 	return x, rows.Err()
 }

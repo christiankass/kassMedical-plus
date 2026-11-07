@@ -745,6 +745,18 @@ ALTER TABLE utilisateurs ADD COLUMN mdp_modifie_le TEXT NOT NULL DEFAULT '';
 	// 25 : abonnement payé en ligne (V2, étape 4) : ce que le serveur en
 	// ligne dit de l'abonnement (JSON : prix, devise, dernier jour payé…).
 	`ALTER TABLE synchro_etat ADD COLUMN abonnement TEXT NOT NULL DEFAULT '';`,
+	// 26 : reprise des données d'un autre logiciel (MedicoSoft). Chaque
+	// ligne reprise est notée avec son identifiant d'origine : importer
+	// une nouvelle sauvegarde n'ajoute que ce qui est nouveau.
+	`
+CREATE TABLE reprises (
+	logiciel TEXT NOT NULL,   -- « medicosoft »
+	tableau  TEXT NOT NULL,   -- table d'origine (patient, consultation…)
+	ancien   TEXT NOT NULL,   -- identifiant dans l'ancien logiciel
+	nouvel   INTEGER NOT NULL, -- ligne créée ici (0 : rien de repris)
+	PRIMARY KEY (logiciel, tableau, ancien)
+);
+`,
 }
 
 const migrationPaiementMobile = `
