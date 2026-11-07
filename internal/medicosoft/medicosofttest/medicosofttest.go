@@ -145,6 +145,7 @@ func Exemple(rdvFutur string) []Table {
 		{"appointment", []string{"id", "patient_id", "doctor_id", "date_appointment", "pattern", "is_deleted", "date_create", "user_create_id"}, [][]string{
 			{"R1", "PA", "U1", "2023-03-15 14:00:00", "Contrôle", "0", "2023-02-27 17:52:39", "U1"},
 			{"R2", "PB", "U1", rdvFutur, "Résultats", "0", "2023-02-27 17:52:39", "U1"},
+			{"R3", "PC", "U1", "2023-04-01 08:00:00", "Contrôle", "0", "2023-03-15 14:30:00", "U1"},
 		}},
 		{"invoice", []string{"id"}, [][]string{{"F1"}, {"F2"}}},
 	}

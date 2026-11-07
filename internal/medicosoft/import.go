@@ -713,9 +713,13 @@ func (im *importeur) lireConsultations() error {
 
 // ---------- Examens ----------
 
-// lireExamens reprend les examens rendus (« PROTOCOLE VALIDE ») avec leur
-// résultat. Les examens jamais faits ne sont pas repris : ils rempliraient
-// la file du laboratoire de demandes anciennes.
+// NoteNonRendu marque un examen demandé dans MedicoSoft mais jamais rendu.
+// Il est enregistré comme demande close (statut « annule ») : il reste
+// visible dans sa consultation sans entrer dans la file du laboratoire.
+const NoteNonRendu = "Non rendu dans MedicoSoft"
+
+// lireExamens reprend les examens rendus avec leur résultat, et ceux
+// jamais rendus comme demandes closes (voir NoteNonRendu).
 func (im *importeur) lireExamens() error {
 	actes := map[string]Ligne{}
 	for _, a := range im.s.Lignes("act") {
@@ -742,6 +746,13 @@ func (im *importeur) lireExamens() error {
 	}
 	defer analyse.Close()
 
+	nonRendu, err := im.tx.Prepare(`INSERT INTO demandes_examens (consultation_id, patient_id, type, code, libelle, famille,
+		note, statut, demande_le, demande_par) VALUES (?, ?, ?, ?, ?, ?, ?, 'annule', ?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer nonRendu.Close()
+
 	c := &im.r.Examens
 	nonRendus := 0
 	for _, e := range im.s.Lignes("patient_exam") {
@@ -749,11 +760,6 @@ func (im *importeur) lireExamens() error {
 			continue
 		}
 		c.Total++
-		if e.Valeur("status") != "PROTOCOLE VALIDE" || texte(e.Valeur("protocol")) == "" {
-			c.Ecarte++
-			nonRendus++
-			continue
-		}
 		if _, deja, err := im.dejaRepris("patient_exam", e.Valeur("id")); err != nil {
 			return err
 		} else if deja {
@@ -775,6 +781,25 @@ func (im *importeur) lireExamens() error {
 		genre, lettre := "labo", "L"
 		if e.Valeur("is_imagery") == "1" {
 			genre, lettre = "imagerie", "I"
+		}
+		statut := e.Valeur("status")
+		rendu := texte(e.Valeur("protocol")) != "" &&
+			(statut == "PROTOCOLE VALIDE" || statut == "ATTENTE DE VALIDATION PROTOCOLE")
+		if !rendu {
+			// Demandé mais jamais rendu dans MedicoSoft : gardé dans la
+			// consultation, hors de la file du laboratoire et de la caisse.
+			res, err := nonRendu.Exec(consultation, patientID, genre, acte.Valeur("number"), libelle,
+				familles[acte.Valeur("exam_category_id")], NoteNonRendu, demandeLe, im.nom(e.Valeur("user_create_id")))
+			if err != nil {
+				return err
+			}
+			id, _ := res.LastInsertId()
+			if err := im.noter("patient_exam", e.Valeur("id"), id); err != nil {
+				return err
+			}
+			c.Repris++
+			nonRendus++
+			continue
 		}
 		res, err := demande.Exec(consultation, patientID, genre, acte.Valeur("number"), libelle,
 			familles[acte.Valeur("exam_category_id")], demandeLe, im.nom(e.Valeur("user_create_id")))
@@ -821,18 +846,19 @@ func (im *importeur) lireExamens() error {
 	}
 	if nonRendus > 0 {
 		im.r.Remarques = append(im.r.Remarques, fmt.Sprintf(
-			"%d examens demandés dans MedicoSoft sans résultat validé ne sont pas repris : ils rempliraient la file du laboratoire.", nonRendus))
+			"Dont %d examens demandés dans MedicoSoft mais jamais rendus : ils sont repris dans leur consultation, marqués « non rendus », sans entrer dans la file du laboratoire ni à la caisse.", nonRendus))
 	}
 	return nil
 }
 
 // ---------- Rendez-vous ----------
 
-// lireRendezVous reprend les rendez-vous à venir ; les rendez-vous passés
-// n'apprennent rien de plus que les consultations.
+// lireRendezVous reprend tous les rendez-vous. Un rendez-vous passé est
+// noté « arrivé » quand le patient a eu une consultation ce jour-là ;
+// sinon il reste « prévu » (MedicoSoft ne dit pas s'il est venu).
 func (im *importeur) lireRendezVous() error {
 	c := &im.r.RendezVous
-	passes := 0
+	passes, venus := 0, 0
 	for _, a := range im.s.Lignes("appointment") {
 		if supprime(a) {
 			continue
@@ -844,16 +870,25 @@ func (im *importeur) lireRendezVous() error {
 			c.Ecarte++
 			continue
 		}
-		if t.Before(im.quand) {
-			c.Ecarte++
-			passes++
-			continue
-		}
 		if _, deja, err := im.dejaRepris("appointment", a.Valeur("id")); err != nil {
 			return err
 		} else if deja {
 			c.Deja++
 			continue
+		}
+		statut := "prevu"
+		if t.Before(im.quand) {
+			passes++
+			jour := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+			var n int
+			if err := im.tx.QueryRow(`SELECT count(*) FROM consultations WHERE patient_id = ? AND commence_le >= ? AND commence_le < ?`,
+				patientID, jour.UTC().Format(time.RFC3339), jour.AddDate(0, 0, 1).UTC().Format(time.RFC3339)).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				statut = "arrive"
+				venus++
+			}
 		}
 		medecin, err := im.compte(a.Valeur("doctor_id"))
 		if err != nil {
@@ -865,8 +900,8 @@ func (im *importeur) lireRendezVous() error {
 		}
 		qui := im.nom(a.Valeur("user_create_id"))
 		res, err := im.tx.Exec(`INSERT INTO rendez_vous (patient_id, debut, duree, medecin_id, motif, statut, cree_le, cree_par,
-			modifie_le, modifie_par) VALUES (?, ?, 30, ?, ?, 'prevu', ?, ?, ?, ?)`,
-			patientID, t.Format("2006-01-02T15:04"), medecin, texte(a.Valeur("pattern")), cree, qui, cree, qui)
+			modifie_le, modifie_par) VALUES (?, ?, 30, ?, ?, ?, ?, ?, ?, ?)`,
+			patientID, t.Format("2006-01-02T15:04"), medecin, texte(a.Valeur("pattern")), statut, cree, qui, cree, qui)
 		if err != nil {
 			return err
 		}
@@ -877,7 +912,7 @@ func (im *importeur) lireRendezVous() error {
 		c.Repris++
 	}
 	if passes > 0 {
-		im.r.Remarques = append(im.r.Remarques, fmt.Sprintf("%d rendez-vous déjà passés ne sont pas repris (les consultations, elles, le sont).", passes))
+		im.r.Remarques = append(im.r.Remarques, fmt.Sprintf("Dont %d rendez-vous déjà passés, gardés dans l'agenda : %d notés « arrivé » (consultation le même jour), les autres restent « prévu » car MedicoSoft ne dit pas si le patient est venu.", passes, venus))
 	}
 	return nil
 }

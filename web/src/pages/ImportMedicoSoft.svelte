@@ -97,7 +97,7 @@
     <span class="numero-etape" aria-hidden="true">1</span>
     <div class="pile" style="gap:0.5rem">
       <h3>Faites la sauvegarde de MedicoSoft</h3>
-      <p class="petit" style="margin:0">Sur l'ordinateur où se trouve la base de MedicoSoft, ouvrez Navicat, faites une sauvegarde de la base (« Backup ») et prenez le fichier <span class="mono">.psc</span> créé. kassMedical+ en reprend les patients et leur historique médical : consultations, diagnostics, traitements, examens rendus, constantes, antécédents et rendez-vous à venir.</p>
+      <p class="petit" style="margin:0">Sur l'ordinateur où se trouve la base de MedicoSoft, ouvrez Navicat, faites une sauvegarde de la base (« Backup ») et prenez le fichier <span class="mono">.psc</span> créé. kassMedical+ en reprend les patients et leur historique médical : consultations, diagnostics, traitements, examens (rendus ou non), constantes, antécédents et rendez-vous.</p>
       <p class="petit" style="margin:0">Les patients déjà enregistrés ici sont reconnus. Vous pouvez envoyer plus tard une sauvegarde plus récente : seul ce qui est nouveau sera ajouté.</p>
     </div>
   </div>
@@ -120,7 +120,7 @@
 {#if resultat}
   <div class="succes pile" role="status" style="gap:0.4rem">
     <strong>Reprise terminée : {nb(resultat.patients.repris)} patients et {nb(resultat.consultations.repris)} consultations ajoutés.</strong>
-    <span class="petit">Examens : {nb(resultat.examens.repris)}, constantes : {nb(resultat.constantes.repris)}, rendez-vous à venir : {nb(resultat.rendezVous.repris)}.</span>
+    <span class="petit">Examens : {nb(resultat.examens.repris)}, constantes : {nb(resultat.constantes.repris)}, rendez-vous : {nb(resultat.rendezVous.repris)}.</span>
     {#if resultat.comptes.length}
       <span class="petit">Les médecins de MedicoSoft ont un compte désactivé ici (Paramètres > Personnel) : activez celui des médecins qui travaillent encore à la clinique.</span>
     {/if}

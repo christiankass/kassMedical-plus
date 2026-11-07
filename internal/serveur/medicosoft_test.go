@@ -39,7 +39,7 @@ func TestImportMedicoSoft(t *testing.T) {
 		rap.Clinique != "CLINIQUE DE TEST" || rap.Patients.Repris != 2 || rap.Consultations.Repris != 2 {
 		t.Fatalf("essai : %d %+v", st, rap)
 	}
-	if st := envoyerFichierTest(t, dir, url, bin, psc, &rap); st != http.StatusOK || rap.Essai || rap.Examens.Repris != 2 {
+	if st := envoyerFichierTest(t, dir, url, bin, psc, &rap); st != http.StatusOK || rap.Essai || rap.Examens.Repris != 3 {
 		t.Fatalf("import : %d %+v", st, rap)
 	}
 	if st := envoyerFichierTest(t, dir, url, bin, psc, &rap); st != http.StatusOK || rap.Patients.Repris != 0 || rap.Consultations.Deja != 2 {

@@ -117,7 +117,10 @@
   let examenLibre = $state('');
 
   let demandes = $derived(d?.consultation.examens.filter((e) => e.statut === 'demande') ?? []);
-  let annules = $derived(d?.consultation.examens.filter((e) => e.statut === 'annule') ?? []);
+  // Repris de MedicoSoft : demandés là-bas mais jamais rendus.
+  const NON_RENDU = 'Non rendu dans MedicoSoft';
+  let annules = $derived(d?.consultation.examens.filter((e) => e.statut === 'annule' && e.note !== NON_RENDU) ?? []);
+  let nonRendus = $derived(d?.consultation.examens.filter((e) => e.statut === 'annule' && e.note === NON_RENDU) ?? []);
   let familles = $derived.by(() => {
     if (!refs) return [];
     const f = filtreExamen.trim().toLowerCase();
@@ -323,7 +326,7 @@
 
       <!-- ===== Examens ===== -->
       <details class="partie" open={c.examens.length > 0 || modifiable}>
-        <summary><span class="num">5</span> Examens demandés {#if demandes.length}<span class="compte">{demandes.length}</span>{/if}</summary>
+        <summary><span class="num">5</span> Examens demandés {#if demandes.length + nonRendus.length}<span class="compte">{demandes.length + nonRendus.length}</span>{/if}</summary>
         <div class="pile corps-partie">
           {#if demandes.length}
             <ul class="demandes">
@@ -349,8 +352,19 @@
                 </li>
               {/each}
             </ul>
-          {:else if !modifiable}
+          {:else if !modifiable && !nonRendus.length}
             <p class="petit">Aucun examen demandé.</p>
+          {/if}
+          {#if nonRendus.length}
+            <ul class="demandes">
+              {#each nonRendus as e (e.id)}
+                <li>
+                  <span class="puce {e.type === 'labo' ? 'info' : 'imagerie'}">{e.type === 'labo' ? 'Labo' : 'Imagerie'}</span>
+                  <span>{e.libelle}</span>
+                  <span class="puce">Non rendu dans MedicoSoft</span>
+                </li>
+              {/each}
+            </ul>
           {/if}
           {#if annules.length}<p class="petit">Annulés : {annules.map((e) => e.libelle).join(', ')}</p>{/if}
 
