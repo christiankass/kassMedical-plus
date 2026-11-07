@@ -109,9 +109,9 @@ func TestImporter(t *testing.T) {
 		"consultations": {Total: 2, Repris: 2},
 		"diagnostics":   {Total: 1, Repris: 1},
 		"traitements":   {Total: 1, Repris: 1},
-		"examens":       {Total: 3, Repris: 2, Ecarte: 1},
+		"examens":       {Total: 3, Repris: 3}, // dont 1 non rendu
 		"antecedents":   {Total: 1, Repris: 1},
-		"rendezVous":    {Total: 2, Repris: 1, Ecarte: 1},
+		"rendezVous":    {Total: 3, Repris: 3}, // dont 2 passés
 	}
 	obtenu := map[string]Compte{"patients": r.Patients, "constantes": r.Constantes, "consultations": r.Consultations,
 		"diagnostics": r.Diagnostics, "traitements": r.Traitements, "examens": r.Examens, "antecedents": r.Antecedents, "rendezVous": r.RendezVous}
@@ -190,6 +190,32 @@ func TestImporter(t *testing.T) {
 	if n := compter("analyses WHERE etat = 'valide'"); n != 2 {
 		t.Errorf("analyses validées : %d", n)
 	}
+	// L'examen jamais rendu reste dans sa consultation, hors de la file du
+	// laboratoire (demande close).
+	var statutDemande, note string
+	if err := db.QueryRow(`SELECT d.statut, d.note FROM demandes_examens d LEFT JOIN analyses a ON a.demande_id = d.id
+		WHERE a.id IS NULL`).Scan(&statutDemande, &note); err != nil {
+		t.Fatal(err)
+	}
+	if statutDemande != "annule" || note != NoteNonRendu {
+		t.Errorf("examen non rendu : %q %q", statutDemande, note)
+	}
+	// Rendez-vous passés : « arrivé » si consultation ce jour-là, sinon « prévu ».
+	statuts := map[string]string{}
+	rows, err := db.Query(`SELECT debut, statut FROM rendez_vous`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var d, s string
+		rows.Scan(&d, &s)
+		statuts[d] = s
+	}
+	rows.Close()
+	if statuts["2023-03-15T14:00"] != "prevu" || statuts["2023-04-01T08:00"] != "arrive" || statuts["2026-12-01T09:30"] != "prevu" {
+		t.Errorf("rendez-vous : %v", statuts)
+	}
+
 	// Antécédents et mode de vie dans le dossier médical.
 	var chir, vie string
 	db.QueryRow(`SELECT antecedents_chirurgicaux, mode_de_vie FROM dossiers_medicaux WHERE patient_id = ?`, id).Scan(&chir, &vie)

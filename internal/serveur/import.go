@@ -131,8 +131,8 @@ func (s *Serveur) importer(w http.ResponseWriter, r *http.Request) {
 const TailleMaxMedicoSoft = 500 << 20
 
 // importerMedicoSoft reprend une sauvegarde de MedicoSoft : patients,
-// constantes, consultations, examens rendus, antécédents et rendez-vous à
-// venir. Avec ?essai=1, rien n'est enregistré.
+// constantes, consultations, examens, antécédents et rendez-vous.
+// Avec ?essai=1, rien n'est enregistré.
 func (s *Serveur) importerMedicoSoft(w http.ResponseWriter, r *http.Request) {
 	// Seul ce type, qu'un formulaire d'un autre site ne peut pas envoyer.
 	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/octet-stream" {
