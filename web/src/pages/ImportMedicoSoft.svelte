@@ -7,6 +7,10 @@
   let { onModifie, onErreur } = $props();
 
   let fichier = $state(null);
+  // Le contenu est lu une seule fois, au choix du fichier : le second envoi
+  // (l'import) ne relit pas le disque. Sous Windows, un fichier touché entre
+  // les deux (antivirus, OneDrive, Navicat) faisait échouer l'envoi.
+  let contenu = null;
   let rapport = $state(null);
   let resultat = $state(null);
   let erreur = $state('');
@@ -27,6 +31,7 @@
 
   function recommencer() {
     fichier = null;
+    contenu = null;
     rapport = null;
     resultat = null;
     erreur = '';
@@ -42,10 +47,16 @@
     fichier = f;
     envoi = true;
     try {
-      rapport = await api.importerMedicoSoft(f, true);
+      try {
+        contenu = new Blob([await f.arrayBuffer()]);
+      } catch {
+        throw new Error("Le fichier n'a pas pu être lu. Copiez-le sur le bureau de cet ordinateur, puis choisissez-le à nouveau.");
+      }
+      rapport = await api.importerMedicoSoft(f.name, contenu, true);
     } catch (err) {
       if (!onErreur(err)) erreur = err.message;
       fichier = null;
+      contenu = null;
       if (saisie) saisie.value = '';
     } finally {
       envoi = false;
@@ -56,11 +67,23 @@
     envoi = true;
     erreur = '';
     try {
-      resultat = await api.importerMedicoSoft(fichier, false);
+      resultat = await api.importerMedicoSoft(fichier.name, contenu, false);
       rapport = null;
+      contenu = null;
       onModifie?.();
     } catch (err) {
-      if (!onErreur(err)) erreur = err.message;
+      if (onErreur(err)) return;
+      erreur = err.message;
+      if (err.statut === 0) {
+        // Le serveur répond-il encore ? Si oui, c'est l'envoi qui a été
+        // coupé : on peut relancer sans risque, rien n'est repris deux fois.
+        try {
+          await api.config();
+          erreur = "L'envoi a été interrompu avant la fin. Cliquez à nouveau sur le bouton : ce qui a déjà été repris ne sera pas doublé.";
+        } catch {
+          erreur = "Le serveur kassMedical+ s'est arrêté pendant l'import. Attendez une minute qu'il redémarre, puis cliquez à nouveau sur le bouton : ce qui a déjà été repris ne sera pas doublé.";
+        }
+      }
     } finally {
       envoi = false;
     }
