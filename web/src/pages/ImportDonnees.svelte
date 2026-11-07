@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { api, date } from '../lib/api.js';
+  import ImportMedicoSoft from './ImportMedicoSoft.svelte';
 
   // Import des données existantes d'une clinique : patients et stock de la
   // pharmacie, depuis un fichier Excel ou CSV. Le fichier est d'abord
@@ -105,7 +106,15 @@
         <span class="petit">{o.quoi === 'patients' ? 'Identité, téléphones, prise en charge' : 'Produits, lots, péremptions, prix'}</span>
       </button>
     {/each}
+    <button class="compteur" aria-pressed={sorte === 'medicosoft'} onclick={() => changerSorte('medicosoft')}>
+      <span class="titre">Depuis MedicoSoft</span>
+      <span class="petit">Patients et historique médical (sauvegarde .psc)</span>
+    </button>
   </div>
+
+  {#if sorte === 'medicosoft'}
+    <ImportMedicoSoft {onModifie} {onErreur} />
+  {:else}
 
   <div class="carte etapes-import">
     <div class="etape-import">
@@ -248,5 +257,6 @@
         {/if}
       </div>
     </section>
+  {/if}
   {/if}
 </section>

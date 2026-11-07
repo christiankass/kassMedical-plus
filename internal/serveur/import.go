@@ -1,12 +1,14 @@
 package serveur
 
 import (
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
 	"strconv"
 
 	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/medicosoft"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
 	"github.com/christiankass/kassmedical-plus/internal/tableur"
@@ -121,6 +123,48 @@ func (s *Serveur) importer(w http.ResponseWriter, r *http.Request) {
 		}
 		audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID, Identifiant: se.utilisateur.Identifiant,
 			Action: action, Cible: quoi, Details: details, AdresseIP: ip(r)})
+	}
+	envoyer(w, rapport)
+}
+
+// TailleMaxMedicoSoft limite une sauvegarde MedicoSoft (.psc compressé).
+const TailleMaxMedicoSoft = 500 << 20
+
+// importerMedicoSoft reprend une sauvegarde de MedicoSoft : patients,
+// constantes, consultations, examens rendus, antécédents et rendez-vous à
+// venir. Avec ?essai=1, rien n'est enregistré.
+func (s *Serveur) importerMedicoSoft(w http.ResponseWriter, r *http.Request) {
+	// Seul ce type, qu'un formulaire d'un autre site ne peut pas envoyer.
+	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "application/octet-stream" {
+		erreur(w, http.StatusUnsupportedMediaType, "Choisissez la sauvegarde MedicoSoft (fichier .psc).")
+		return
+	}
+	contenu, err := io.ReadAll(http.MaxBytesReader(w, r.Body, TailleMaxMedicoSoft+1))
+	if err != nil {
+		erreur(w, http.StatusRequestEntityTooLarge, "Le fichier est trop lourd : 500 Mo au maximum.")
+		return
+	}
+	sauvegarde, err := medicosoft.Lire(contenu)
+	if err != nil {
+		erreur(w, http.StatusBadRequest, "Ce fichier n'est pas une sauvegarde MedicoSoft lisible. Faites la sauvegarde avec Navicat (fichier .psc) et envoyez-la telle quelle.")
+		return
+	}
+	se := sessionDe(r)
+	essai := r.URL.Query().Get("essai") == "1"
+	rapport, err := medicosoft.Importer(se.clinique.DB, sauvegarde, se.utilisateur.Identifiant, essai)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	if !essai {
+		details := fmt.Sprintf("MedicoSoft (%s) : %d patients, %d consultations, %d examens, %d constantes, %d rendez-vous repris",
+			rapport.Clinique, rapport.Patients.Repris, rapport.Consultations.Repris, rapport.Examens.Repris,
+			rapport.Constantes.Repris, rapport.RendezVous.Repris)
+		if f := r.URL.Query().Get("nom"); f != "" {
+			details += ", fichier « " + f + " »"
+		}
+		audit.Enregistrer(se.clinique.DB, audit.Entree{UtilisateurID: &se.utilisateur.ID, Identifiant: se.utilisateur.Identifiant,
+			Action: audit.ImportMedicoSoft, Cible: "medicosoft", Details: details, AdresseIP: ip(r)})
 	}
 	envoyer(w, rapport)
 }
