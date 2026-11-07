@@ -83,6 +83,8 @@ const (
 	// Étape 10
 	ImportPatients = "import_patients"
 	ImportStock    = "import_stock"
+	// ImportMedicoSoft : reprise d'une sauvegarde de MedicoSoft.
+	ImportMedicoSoft = "import_medicosoft"
 
 	// Étape 12
 	Admission             = "admission"

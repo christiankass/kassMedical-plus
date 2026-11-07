@@ -132,9 +132,14 @@ func (s *Serveur) lireConsultation(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
+	// Une consultation clôturée montre les constantes de ce jour-là (les
+	// dernières prises avant sa clôture), pas celles d'aujourd'hui.
 	var dernieres *patients.Constantes
-	if len(constantes) > 0 {
-		dernieres = &constantes[len(constantes)-1]
+	for k := len(constantes) - 1; k >= 0; k-- {
+		if c.ClotureLe == nil || constantes[k].PriseLe <= *c.ClotureLe {
+			dernieres = &constantes[k]
+			break
+		}
 	}
 	if c.MedecinID != se.utilisateur.ID {
 		s.tracerPatient(r, audit.OuvertureConsultation, c.Patient.Numero, "lecture de la consultation n° "+itoa(c.ID)+" de "+c.Medecin)
