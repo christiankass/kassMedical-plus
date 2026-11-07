@@ -237,9 +237,10 @@ export const api = {
   // Import des données existantes (directeur)
   champsImport: () => appel('GET', '/api/parametres/import'),
   // Sauvegarde MedicoSoft (.psc) : envoyée telle quelle, sans type de tableur.
-  importerMedicoSoft: (fichier, essai) =>
-    envoyerFichier(`/api/parametres/import/medicosoft?${new URLSearchParams({ nom: fichier.name, essai: essai ? '1' : '0' })}`,
-      new File([fichier], fichier.name, { type: 'application/octet-stream' })),
+  // contenu = le fichier déjà lu en mémoire (Blob).
+  importerMedicoSoft: (nom, contenu, essai) =>
+    envoyerFichier(`/api/parametres/import/medicosoft?${new URLSearchParams({ nom, essai: essai ? '1' : '0' })}`,
+      new Blob([contenu], { type: 'application/octet-stream' })),
   importer: (quoi, fichier, essai) =>
     envoyerFichier(`/api/parametres/import/${quoi}?${new URLSearchParams({ nom: fichier.name, essai: essai ? '1' : '0' })}`, fichier),
 
