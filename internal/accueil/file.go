@@ -153,13 +153,15 @@ func CommencerTeleconsultation(db *sql.DB, rdvID, medecinID int64, auteur string
 }
 
 // TeleconsultationsDuJour renvoie les téléconsultations du jour d'un
-// médecin, prévues ou commencées.
+// médecin, prévues ou en cours (pas encore finies).
 func TeleconsultationsDuJour(db *sql.DB, medecinID int64) ([]RendezVous, error) {
 	j := maintenant().Format(formatJour)
 	fin := maintenant().AddDate(0, 0, 1).Format(formatJour)
 	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+`
-		WHERE x.teleconsultation = 1 AND x.medecin_id = ? AND x.statut IN ('prevu', 'arrive') AND x.debut >= ? AND x.debut < ?
+		WHERE x.teleconsultation = 1 AND x.medecin_id = ? AND (x.statut = 'prevu' OR (x.statut = 'arrive' AND EXISTS
+			(SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))))
+		AND x.debut >= ? AND x.debut < ?
 		ORDER BY x.debut`, medecinID, j, fin)
 }
 

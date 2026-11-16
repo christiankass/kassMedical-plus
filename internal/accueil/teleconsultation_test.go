@@ -70,4 +70,16 @@ func TestTeleconsultation(t *testing.T) {
 	if len(prochains) != 1 || len(passes) != 0 {
 		t.Fatalf("prochains %+v, passés %+v", prochains, passes)
 	}
+	// Finie (patient sorti de la file) : elle passe dans les passés.
+	if err := ChangerStatut(k.db, p.ID, "consultation"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ChangerStatut(k.db, p.ID, "sorti"); err != nil {
+		t.Fatal(err)
+	}
+	prochains, _ = ProchainsRendezVous(k.db, k.josephine)
+	passes, _ = RendezVousPasses(k.db, k.josephine, 10)
+	if len(prochains) != 0 || len(passes) != 1 {
+		t.Fatalf("après la fin : prochains %+v, passés %+v", prochains, passes)
+	}
 }

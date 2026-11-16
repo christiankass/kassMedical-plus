@@ -163,12 +163,12 @@ func Agenda(db *sql.DB, jour string, filtre Orientation) ([]RendezVous, error) {
 }
 
 // ProchainsRendezVous renvoie les rendez-vous à venir d'un patient, et
-// les téléconsultations du jour déjà commencées (l'appel peut être en
-// cours).
+// les téléconsultations commencées mais pas encore finies (l'appel peut
+// être en cours).
 func ProchainsRendezVous(db *sql.DB, patientID int64) ([]RendezVous, error) {
 	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+`
-		WHERE x.patient_id = ? AND (x.statut = 'prevu' OR (x.statut = 'arrive' AND x.teleconsultation = 1))
+		WHERE x.patient_id = ? AND (x.statut = 'prevu' OR (x.statut = 'arrive' AND x.teleconsultation = 1 AND EXISTS (SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))))
 		AND x.debut >= ? ORDER BY x.debut`,
 		patientID, maintenant().Format(formatJour))
 }
@@ -178,7 +178,7 @@ func ProchainsRendezVous(db *sql.DB, patientID int64) ([]RendezVous, error) {
 func RendezVousPasses(db *sql.DB, patientID int64, n int) ([]RendezVous, error) {
 	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+`
-		WHERE x.patient_id = ? AND ((x.statut <> 'prevu' AND NOT (x.statut = 'arrive' AND x.teleconsultation = 1 AND x.debut >= ?2))
+		WHERE x.patient_id = ? AND ((x.statut <> 'prevu' AND NOT ((x.statut = 'arrive' AND x.teleconsultation = 1 AND EXISTS (SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))) AND x.debut >= ?2))
 		OR x.debut < ?2) ORDER BY x.debut DESC LIMIT ?3`,
 		patientID, maintenant().Format(formatJour), n)
 }

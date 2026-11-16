@@ -493,8 +493,8 @@
 
 <style>
   .appel {
-    position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; background: #0b1a2e; color: #fff;
-    font-family: var(--f-texte); overflow: hidden;
+    position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 0; background: #0b1a2e; color: #fff;
+    font-family: var(--f-texte); overflow: hidden; padding: 0; max-width: none; width: auto;
   }
   .barre-haut { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; z-index: 2;
     background: linear-gradient(180deg, rgba(5, 14, 28, 0.85), rgba(5, 14, 28, 0)); }
@@ -536,7 +536,7 @@
   .rond:focus-visible :global(.icone) { outline: 3px solid #9fd8e2; outline-offset: 2px; }
   .rappel { margin-top: 0.5rem; background: #1f6fd6; color: #fff; border: 0; border-radius: 999px; padding: 0.7rem 1.4rem; font: inherit; cursor: pointer; }
   .avis {
-    position: fixed; left: 50%; bottom: 7.5rem; transform: translateX(-50%); max-width: calc(100% - 2rem); z-index: 3;
+    position: fixed; left: 50%; bottom: 9.5rem; transform: translateX(-50%); max-width: calc(100% - 2rem); z-index: 3;
     background: rgba(255, 255, 255, 0.95); color: #0d2142; padding: 0.55rem 1rem; border-radius: 999px; font-size: 0.95rem; text-align: center;
   }
   .qualite { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
