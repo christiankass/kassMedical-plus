@@ -757,6 +757,13 @@ CREATE TABLE reprises (
 	PRIMARY KEY (logiciel, tableau, ancien)
 );
 `,
+	// 27 : téléconsultation (V2, étapes 5 à 8). Un rendez-vous peut se
+	// faire à distance, par appel vidéo ; son prix est alors figé à la
+	// prise du rendez-vous, pour être payé avant l'appel.
+	`
+ALTER TABLE rendez_vous ADD COLUMN teleconsultation INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rendez_vous ADD COLUMN prix INTEGER NOT NULL DEFAULT 0;
+`,
 }
 
 const migrationPaiementMobile = `

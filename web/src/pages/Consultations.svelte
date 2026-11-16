@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api, age, heure, depuis, dateHeure } from '../lib/api.js';
   import ChoixPatient from '../lib/ChoixPatient.svelte';
+  import Icone from '../lib/Icone.svelte';
 
   // Accueil du module « Consultations » : les patients qui attendent ce
   // médecin, ses consultations du jour et les avis que ses confrères lui
@@ -54,6 +55,21 @@
     }
   }
 
+  // Téléconsultation : le patient entre dans la file sans venir, puis la
+  // consultation s'ouvre ; l'appel se lance depuis la consultation.
+  async function commencerTele(r) {
+    erreur = '';
+    envoi = true;
+    try {
+      const c = await api.consultations.commencerTeleconsultation(r.id);
+      location.hash = `#/module/consultations/${c.id}`;
+    } catch (e) {
+      if (!gerer(e)) erreur = e.message;
+    } finally {
+      envoi = false;
+    }
+  }
+
   async function repondre(ev, a) {
     ev.preventDefault();
     erreur = message = '';
@@ -72,7 +88,13 @@
   let avisEnAttente = $derived(t?.avis.filter((a) => !a.reponduLe) ?? []);
   let avisRepondus = $derived(t?.avis.filter((a) => a.reponduLe) ?? []);
   // Un patient dont la consultation est déjà ouverte n'est pas proposé deux fois.
-  let aVoir = $derived(t?.aVoir.filter((p) => !ouvertes.some((c) => c.patient.id === p.patient.id)) ?? []);
+  let teleconsultations = $derived(t?.teleconsultations ?? []);
+  // Les téléconsultations ont leur propre liste, au-dessus.
+  let aVoir = $derived(
+    t?.aVoir.filter(
+      (p) => !ouvertes.some((c) => c.patient.id === p.patient.id) && !teleconsultations.some((r) => r.id === p.rendezVousId),
+    ) ?? [],
+  );
 </script>
 
 <div class="entete">
@@ -106,6 +128,32 @@
           <div><button type="submit" class="petit-bouton">Envoyer mon avis</button></div>
         </form>
       {/each}
+    </section>
+  {/if}
+
+  {#if teleconsultations.length}
+    <section class="pile" style="gap:0.6rem">
+      <h2>Téléconsultations du jour <span class="compte">{teleconsultations.length}</span></h2>
+      <div class="grille-tele">
+        {#each teleconsultations as r (r.id)}
+          <article class="carte ticket tele" class:en-cours={r.statut === 'arrive'}>
+            <div class="ticket-tete">
+              <span class="pastille-tele"><Icone nom="video" taille={20} /></span>
+              <div class="pile" style="gap:0">
+                <strong>{r.patient.nomComplet}</strong>
+                <span class="petit">{r.patient.sexe}, {age(r.patient.age)}{r.motif ? ` · ${r.motif}` : ''}</span>
+              </div>
+              <span class="mono">{heure(r.debut)}</span>
+            </div>
+            <div class="rangee">
+              <button class="petit-bouton" disabled={envoi} onclick={() => commencerTele(r)}>
+                {r.statut === 'arrive' ? 'Ouvrir la consultation' : 'Commencer la téléconsultation'}
+              </button>
+              {#if r.patient.telephone}<span class="petit mono">{r.patient.telephone}</span>{/if}
+            </div>
+          </article>
+        {/each}
+      </div>
     </section>
   {/if}
 
@@ -191,3 +239,11 @@
     </section>
   </div>
 {/if}
+
+<style>
+  .grille-tele { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; }
+  .pastille-tele {
+    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+    border-radius: 999px; background: color-mix(in srgb, var(--accent, #1f6fd6) 12%, transparent); color: var(--accent, #1f6fd6);
+  }
+</style>

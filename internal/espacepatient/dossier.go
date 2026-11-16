@@ -39,6 +39,7 @@ func LireMoi(db *sql.DB, patientID int64) (*Moi, error) {
 
 // RendezVous est un rendez-vous vu par le patient.
 type RendezVous struct {
+	ID      int64  `json:"id"`
 	Debut   string `json:"debut"` // heure locale, AAAA-MM-JJTHH:MM
 	Duree   int    `json:"duree"`
 	Medecin string `json:"medecin"`
@@ -46,13 +47,16 @@ type RendezVous struct {
 	Salle   string `json:"salle"`
 	Motif   string `json:"motif"`
 	Statut  string `json:"statut"` // prevu, arrive, absent, annule
+	// Teleconsultation : rendez-vous à distance, rejoint depuis cet
+	// espace par un appel vidéo.
+	Teleconsultation bool `json:"teleconsultation"`
 }
 
 func rendezVous(l []accueil.RendezVous) []RendezVous {
 	res := make([]RendezVous, 0, len(l))
 	for _, r := range l {
-		res = append(res, RendezVous{Debut: r.Debut, Duree: r.Duree, Medecin: r.Medecin, Service: r.Service,
-			Salle: r.Salle, Motif: r.Motif, Statut: r.Statut})
+		res = append(res, RendezVous{ID: r.ID, Debut: r.Debut, Duree: r.Duree, Medecin: r.Medecin, Service: r.Service,
+			Salle: r.Salle, Motif: r.Motif, Statut: r.Statut, Teleconsultation: r.Teleconsultation})
 	}
 	return res
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/accueil"
 	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/espacepatient"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 )
 
@@ -169,8 +170,24 @@ func (s *Serveur) prendreRendezVous(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rdv, _ := accueil.LireRendezVous(se.clinique.DB, id)
-	s.tracerPatient(r, audit.RendezVous, rdv.Patient.Numero, "pris pour le "+rdv.Debut+" avec "+destination(rdv.Noms))
-	envoyerStatut(w, http.StatusCreated, rdv)
+	details := "pris pour le " + rdv.Debut + " avec " + destination(rdv.Noms)
+	rep := struct {
+		*accueil.RendezVous
+		SansAccesPatient bool `json:"sansAccesPatient"`
+	}{RendezVous: rdv}
+	if rdv.Teleconsultation {
+		details += ", en téléconsultation"
+		// Le patient rejoint l'appel depuis son espace : sans code
+		// d'accès, il ne le pourra pas.
+		a, err := espacepatient.LireAcces(se.clinique.DB, rdv.Patient.ID)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
+		rep.SansAccesPatient = a == nil || !a.Actif
+	}
+	s.tracerPatient(r, audit.RendezVous, rdv.Patient.Numero, details)
+	envoyerStatut(w, http.StatusCreated, rep)
 }
 
 func (s *Serveur) changerStatutRendezVous(w http.ResponseWriter, r *http.Request) {
