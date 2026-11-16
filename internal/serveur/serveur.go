@@ -54,6 +54,11 @@ type Serveur struct {
 	// (DemarrerAppels).
 	Appels *appel.Service
 
+	// EnvoiImmediat : la copie part vers le serveur en ligne dès la fin
+	// d'une téléconsultation (pas dans les tests, qui synchronisent à la
+	// main).
+	EnvoiImmediat bool
+
 	// Mise à jour automatique (absente dans les tests).
 	MiseAJour  *miseajour.Gestionnaire
 	Exe        string           // chemin du programme en cours

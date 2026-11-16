@@ -108,6 +108,30 @@
   const libellesAnormal = { haut: 'au-dessus de la normale', bas: 'en dessous de la normale', anormal: 'anormal' };
   const avec = (r) => [r.medecin, r.service].filter(Boolean).join(' · ');
 
+  // ---------- Téléconsultation ----------
+  // Le jour du rendez-vous, le patient rejoint l'appel vidéo d'ici.
+  const aujourdhui = () => {
+    const j = new Date();
+    return `${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, '0')}-${String(j.getDate()).padStart(2, '0')}`;
+  };
+  let rejoindreEnCours = $state(0);
+  let erreurAppel = $state({});
+  async function rejoindre(r) {
+    erreurAppel = {};
+    rejoindreEnCours = r.id;
+    try {
+      const rep = await api.espacePatient.appel(r.id);
+      location.href = rep.adresse;
+    } catch (e) {
+      if (!perdu(e)) {
+        message = '';
+        erreurAppel = { [r.id]: e.message };
+      }
+    } finally {
+      rejoindreEnCours = 0;
+    }
+  }
+
   // Détail d'une facture, chargé quand on l'ouvre.
   let detail = $state({});
   async function ouvrirFacture(ev, id) {
@@ -331,13 +355,55 @@
                 </div>
                 <div class="pile" style="gap:0.15rem">
                   {#if avec(r)}<strong>{avec(r)}</strong>{/if}
-                  {#if r.salle}<span class="petit">{r.salle}</span>{/if}
+                  {#if r.teleconsultation}
+                    <span class="puce info"><Icone nom="video" taille={14} />Téléconsultation, depuis chez vous</span>
+                  {:else if r.salle}<span class="petit">{r.salle}</span>{/if}
                   {#if r.motif}<span class="petit">Motif : {r.motif}</span>{/if}
                 </div>
+                {#if r.teleconsultation}
+                  <div class="appel-patient">
+                    {#if r.aPayer}
+                      <p class="petit">
+                        Payez d'abord la téléconsultation ({montant(r.aPayer.reste, monnaie)}) dans l'onglet
+                        <button class="lien-bouton" onclick={() => (onglet = 'factures')}>Factures</button>, ou à la caisse.
+                        L'appel s'ouvrira ensuite.
+                      </p>
+                    {:else if r.debut.slice(0, 10) <= aujourdhui()}
+                      <button class="rejoindre" onclick={() => rejoindre(r)} disabled={rejoindreEnCours === r.id}>
+                        <Icone nom="video" taille={20} />{rejoindreEnCours === r.id ? 'Ouverture…' : "Rejoindre l'appel"}
+                      </button>
+                      <p class="petit">Autorisez la caméra et le micro quand le téléphone le demande.</p>
+                    {:else}
+                      <p class="petit">Le jour du rendez-vous, revenez ici : un bouton « Rejoindre l'appel » apparaîtra.</p>
+                    {/if}
+                    {#if erreurAppel[r.id]}<p class="alerte" role="alert">{erreurAppel[r.id]}</p>{/if}
+                  </div>
+                {/if}
               </article>
             {:else}
               <p class="carte vide">Aucun rendez-vous prévu. Pour en prendre un, appelez la clinique{moi.clinique.telephone ? ` au ${moi.clinique.telephone}` : ''}.</p>
             {/each}
+            {#if d.teleconsultations?.length}
+              <h3>Mes téléconsultations</h3>
+              {#each d.teleconsultations as t (t.le)}
+                <article class="carte compte-rendu-tele">
+                  <div class="rangee" style="justify-content:space-between">
+                    <strong>{majuscule(jourLong(t.le.slice(0, 10)))}</strong>
+                    <span class="petit">{t.medecin}</span>
+                  </div>
+                  {#if t.diagnostics.length}
+                    <p><span class="etiquette">Ce que le médecin a trouvé</span><br />{t.diagnostics.join(', ')}</p>
+                  {/if}
+                  {#if t.conseils}
+                    <p><span class="etiquette">Conseils du médecin</span><br /><span class="texte-libre">{t.conseils}</span></p>
+                  {/if}
+                  {#if t.examens.length}
+                    <p><span class="etiquette">Examens à faire à la clinique</span><br />{t.examens.join(', ')}</p>
+                  {/if}
+                  <p class="petit">Votre ordonnance, s'il y en a une, est dans l'onglet Ordonnances.</p>
+                </article>
+              {/each}
+            {/if}
             {#if d.passes.length}
               <h3>Derniers rendez-vous</h3>
               <ul class="liste-simple">

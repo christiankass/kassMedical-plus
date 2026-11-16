@@ -204,6 +204,41 @@ func chargerElements(q requeteur, f filtre) ([]Element, error) {
 		}
 	}
 
+	// Téléconsultations : le prix figé à la prise du rendez-vous, payé
+	// avant l'appel.
+	if cond, args, ok := f.condition("teleconsultation", "x.id", "x.patient_id", []any{depuis}); ok {
+		rows, err := q.Query(`SELECT x.id, x.patient_id, x.cree_le, x.debut, coalesce(t.nom, 'Consultation'),
+			coalesce(u.nom_complet, ''), x.prix
+			FROM rendez_vous x LEFT JOIN types_consultation t ON t.id = x.type_consultation_id
+			LEFT JOIN utilisateurs u ON u.id = x.medecin_id
+			WHERE x.teleconsultation = 1 AND x.prix > 0 AND x.statut IN ('prevu', 'arrive') AND x.cree_le >= ?`+cond+
+			nonFacture("teleconsultation", "x.id"), args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var (
+				e          Element
+				patient    int64
+				debut, nom string
+				prix       int64
+			)
+			if err := rows.Scan(&e.SourceID, &patient, &e.Date, &debut, &nom, &e.Detail, &prix); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			e.Source, e.PatientID, e.Titre = "teleconsultation", &patient, "Téléconsultation"
+			id := e.SourceID
+			libelle := fmt.Sprintf("%s à distance, le %s/%s à %s", nom, debut[8:10], debut[5:7], debut[11:16])
+			e.Lignes = []Ligne{{Source: "teleconsultation", SourceID: &id, Libelle: libelle, Quantite: 1, PrixUnitaire: prix, Montant: prix}}
+			res = append(res, e)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+
 	// Examens : le prix figé par le laboratoire à la prise en charge, ou
 	// celui du catalogue si le patient paie avant le prélèvement.
 	if cond, args, ok := f.condition("examen", "d.id", "d.patient_id", []any{depuis}); ok {

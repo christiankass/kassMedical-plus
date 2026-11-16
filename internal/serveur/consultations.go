@@ -1,7 +1,9 @@
 package serveur
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -331,6 +333,21 @@ func (s *Serveur) cloturerConsultation(w http.ResponseWriter, r *http.Request) {
 	}
 	s.tracerPatient(r, audit.ClotureConsultation, s.numeroConsultation(r, id), details)
 	c, _ := consultations.Lire(se.clinique.DB, id)
+	if c != nil && !s.EnLigne && s.EnvoiImmediat {
+		// Téléconsultation : le patient attend son ordonnance chez lui. La
+		// copie part tout de suite vers le serveur en ligne, sans attendre
+		// le passage suivant.
+		if t, _ := teleconsultationDe(se.clinique.DB, c); t != nil {
+			code := se.clinique.Code
+			go func() {
+				ctx, annuler := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer annuler()
+				if err := s.synchroniserClinique(ctx, code); err != nil {
+					log.Printf("envoi après la téléconsultation : %v", err)
+				}
+			}()
+		}
+	}
 	envoyer(w, c)
 }
 

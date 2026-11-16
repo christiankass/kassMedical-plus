@@ -290,7 +290,7 @@ func executer(o *options, arret <-chan struct{}) {
 		// ordinateur d'essai, les deux connexions ne se mélangent pas.
 		url = fmt.Sprintf("%s://127.0.0.1:%d", schema, o.port)
 	}
-	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: o.enLigne, Service: enService}
+	app := &serveur.Serveur{Cliniques: registre, Plateforme: plat, EnLigne: o.enLigne, Service: enService, EnvoiImmediat: true}
 	srv := &http.Server{
 		Addr:              adresse,
 		Handler:           app.Handler(),

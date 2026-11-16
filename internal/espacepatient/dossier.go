@@ -6,6 +6,7 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/accueil"
 	"github.com/christiankass/kassmedical-plus/internal/caisse"
+	"github.com/christiankass/kassmedical-plus/internal/consultations"
 	"github.com/christiankass/kassmedical-plus/internal/laboratoire"
 	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/pharmacie"
@@ -50,6 +51,8 @@ type RendezVous struct {
 	// Teleconsultation : rendez-vous à distance, rejoint depuis cet
 	// espace par un appel vidéo.
 	Teleconsultation bool `json:"teleconsultation"`
+	// APayer : téléconsultation pas encore payée (l'appel ne s'ouvre pas).
+	APayer *caisse.PaiementTeleconsultation `json:"aPayer"`
 }
 
 func rendezVous(l []accueil.RendezVous) []RendezVous {
@@ -79,14 +82,26 @@ type Ordonnance struct {
 	Medicaments []Medicament `json:"medicaments"`
 }
 
+// Teleconsultation est le compte rendu d'une téléconsultation clôturée,
+// tel que le patient le voit : ce que le médecin a trouvé, ses conseils
+// et les examens à faire. Les notes de l'examen restent au dossier.
+type Teleconsultation struct {
+	Le          string   `json:"le"`
+	Medecin     string   `json:"medecin"`
+	Diagnostics []string `json:"diagnostics"`
+	Conseils    string   `json:"conseils"`
+	Examens     []string `json:"examens"`
+}
+
 // Dossier est tout ce que le patient voit, sauf le détail des factures.
 type Dossier struct {
-	Prochains   []RendezVous                  `json:"prochains"`
-	Passes      []RendezVous                  `json:"passes"`
-	Resultats   []laboratoire.ResultatPatient `json:"resultats"`
-	Ordonnances []Ordonnance                  `json:"ordonnances"`
-	Factures    []caisse.Resume               `json:"factures"`
-	ResteAPayer int64                         `json:"resteAPayer"`
+	Teleconsultations []Teleconsultation            `json:"teleconsultations"`
+	Prochains         []RendezVous                  `json:"prochains"`
+	Passes            []RendezVous                  `json:"passes"`
+	Resultats         []laboratoire.ResultatPatient `json:"resultats"`
+	Ordonnances       []Ordonnance                  `json:"ordonnances"`
+	Factures          []caisse.Resume               `json:"factures"`
+	ResteAPayer       int64                         `json:"resteAPayer"`
 }
 
 // NombrePasses est le nombre de rendez-vous passés montrés.
@@ -104,6 +119,21 @@ func LireDossier(db *sql.DB, patientID int64) (*Dossier, error) {
 		return nil, err
 	}
 	d.Prochains, d.Passes = rendezVous(prochains), rendezVous(passes)
+	for i, r := range prochains {
+		if !r.Teleconsultation {
+			continue
+		}
+		p, err := caisse.EtatTeleconsultation(db, r.ID, r.Prix)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil && !p.Paye {
+			d.Prochains[i].APayer = p
+		}
+	}
+	if d.Teleconsultations, err = teleconsultations(db, patientID); err != nil {
+		return nil, err
+	}
 
 	if d.Resultats, err = laboratoire.ResultatsPatient(db, patientID); err != nil {
 		return nil, err
@@ -155,4 +185,53 @@ func LireFacture(db *sql.DB, patientID, factureID int64) (*caisse.Facture, error
 		return nil, ErrIntrouvable
 	}
 	return f, nil
+}
+
+// NombreTeleconsultations est le nombre de comptes rendus montrés.
+const NombreTeleconsultations = 10
+
+// teleconsultations renvoie les comptes rendus des dernières
+// téléconsultations clôturées du patient.
+func teleconsultations(db *sql.DB, patientID int64) ([]Teleconsultation, error) {
+	rows, err := db.Query(`SELECT c.id FROM consultations c JOIN passages p ON p.id = c.passage_id
+		JOIN rendez_vous r ON r.id = p.rendez_vous_id
+		WHERE c.patient_id = ? AND c.statut = 'cloturee' AND r.teleconsultation = 1
+		ORDER BY c.cloture_le DESC LIMIT ?`, patientID, NombreTeleconsultations)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	res := []Teleconsultation{}
+	for _, id := range ids {
+		c, err := consultations.Lire(db, id)
+		if err != nil {
+			return nil, err
+		}
+		t := Teleconsultation{Le: c.CommenceLe, Medecin: c.Medecin, Conseils: c.Conduite, Diagnostics: []string{}, Examens: []string{}}
+		if c.ClotureLe != nil {
+			t.Le = *c.ClotureLe
+		}
+		for _, x := range c.Diagnostics {
+			t.Diagnostics = append(t.Diagnostics, x.Libelle)
+		}
+		for _, e := range c.Examens {
+			if e.Statut != "annule" {
+				t.Examens = append(t.Examens, e.Libelle)
+			}
+		}
+		res = append(res, t)
+	}
+	return res, nil
 }

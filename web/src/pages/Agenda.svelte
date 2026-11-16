@@ -88,6 +88,8 @@
         teleconsultation: nouveau.teleconsultation,
       });
       message = `Rendez-vous pris pour ${r.patient.nomComplet}, ${jourLong(nouveau.jour)} à ${nouveau.heure}${r.teleconsultation ? ', en téléconsultation' : ''}.`;
+      if (r.facture)
+        message += ` Facture ${r.facture} faite : le patient la paie depuis son espace patient (Mobile Money) ou à la caisse, avant l'appel.`;
       if (r.sansAccesPatient)
         message += ` Attention : ${r.patient.nomComplet} n'a pas encore de code d'accès à son espace patient. Donnez-le-lui depuis son dossier (onglet « Espace patient ») : c'est là qu'il rejoindra l'appel.`;
       jour = nouveau.jour;
@@ -104,8 +106,8 @@
     message = erreur = '';
     confirmerAnnulation = null;
     try {
-      await api.accueil.statutRendezVous(r.id, s);
-      message = texte;
+      const rep = await api.accueil.statutRendezVous(r.id, s);
+      message = rep?.avis ? `${texte} ${rep.avis}` : texte;
       await charger();
     } catch (e) {
       if (!gerer(e)) erreur = e.message;

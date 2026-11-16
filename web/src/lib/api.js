@@ -106,6 +106,7 @@ export const api = {
     facture: (id) => appel('GET', `/api/patient/factures/${id}`),
     payer: (id, d) => appel('POST', `/api/patient/factures/${id}/mobile`, d),
     suivrePaiement: (ref) => appel('GET', `/api/patient/mobile/${encodeURIComponent(ref)}`),
+    appel: (rdvId) => appel('POST', `/api/patient/rendez-vous/${rdvId}/appel`, {}),
   },
 
   // Rendez-vous et file d'attente
@@ -132,6 +133,7 @@ export const api = {
     commencer: (patientId, passageId = null) => appel('POST', '/api/consultations', { patientId, passageId }),
     commencerTeleconsultation: (rdvId) => appel('POST', `/api/teleconsultations/${rdvId}/debut`, {}),
     lire: (id) => appel('GET', `/api/consultations/${id}`),
+    appel: (id) => appel('POST', `/api/consultations/${id}/appel`, {}),
     enregistrer: (id, sections) => appel('PUT', `/api/consultations/${id}`, sections),
     diagnostics: (id, liste) => appel('PUT', `/api/consultations/${id}/diagnostics`, liste),
     demanderExamen: (id, d) => appel('POST', `/api/consultations/${id}/examens`, d),
