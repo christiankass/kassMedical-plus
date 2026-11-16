@@ -123,15 +123,16 @@ type Tableau struct {
 
 // LibellesSource nomme les sortes de lignes de facture.
 var LibellesSource = map[string]string{
-	"consultation": "Consultations",
-	"examen":       "Examens",
-	"ordonnance":   "Médicaments (ordonnances)",
-	"vente":        "Ventes au comptoir",
-	"acte":         "Actes",
-	"sejour":       "Hospitalisation",
+	"consultation":     "Consultations",
+	"examen":           "Examens",
+	"ordonnance":       "Médicaments (ordonnances)",
+	"vente":            "Ventes au comptoir",
+	"acte":             "Actes",
+	"sejour":           "Hospitalisation",
+	"teleconsultation": "Téléconsultations",
 }
 
-var ordreSources = []string{"consultation", "examen", "ordonnance", "vente", "acte", "sejour"}
+var ordreSources = []string{"consultation", "teleconsultation", "examen", "ordonnance", "vente", "acte", "sejour"}
 
 // periode est un mois local et ses bornes en UTC.
 type periode struct {

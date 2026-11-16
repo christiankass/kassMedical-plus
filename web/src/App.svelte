@@ -13,6 +13,7 @@
   import ImpressionCaisse from './pages/ImpressionCaisse.svelte';
   import ImpressionAccesPatient from './pages/ImpressionAccesPatient.svelte';
   import EspacePatient from './pages/EspacePatient.svelte';
+  import Appel from './pages/Appel.svelte';
   import MiseAJour from './lib/MiseAJour.svelte';
   import Icone from './lib/Icone.svelte';
 
@@ -27,6 +28,8 @@
   function lireRoute() {
     const morceaux = location.hash.replace(/^#\/?/, '').split('/');
     if (morceaux[0] === 'admin') return { page: 'admin' };
+    // Appel de téléconsultation (serveur en ligne) : #/appel/<invitation>.
+    if (morceaux[0] === 'appel') return { page: 'appel', jeton: morceaux[1] ?? '' };
     if (morceaux[0] === 'patient') return { page: 'patient', code: (morceaux[1] ?? '').toLowerCase() };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'acces-patient') return { page: 'imprimer-acces', id: morceaux[2] };
     if (morceaux[0] === 'imprimer' && morceaux[1] === 'ordonnance') return { page: 'imprimer', id: morceaux[2] };
@@ -100,7 +103,10 @@
   }
 </script>
 
-{#if chargement}
+{#if route.page === 'appel'}
+  <!-- L'appel n'a besoin d'aucun compte : l'invitation suffit. -->
+  <Appel jeton={route.jeton} />
+{:else if chargement}
   <p class="centre">Chargement…</p>
 {:else if config?.installation}
   <Installation {config} onInstalle={installe} />

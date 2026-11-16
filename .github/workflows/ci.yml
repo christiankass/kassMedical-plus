@@ -51,11 +51,6 @@ jobs:
       - name: Exécutable Windows
         run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X github.com/christiankass/kassmedical-plus/internal/miseajour.Numero=$NUMERO" -o kassmedical.exe ./cmd/kassmedical
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kassmedical-windows
-          path: kassmedical.exe
-
       # Chaque fusion dans main publie une version signée sur le dépôt
       # public christiankass/kassmedical-versions : les kassMedical+
       # installés la trouvent et se mettent à jour tout seuls.
@@ -72,6 +67,16 @@ jobs:
           gh release create "n$NUMERO" kassmedical.exe derniere.json derniere.json.sig \
             --repo christiankass/kassmedical-versions --latest \
             --title "Version n° $NUMERO" --notes "$NOTES"
+
+      # L'exécutable sert seulement à l'essai Windows ci-dessous : on le
+      # garde un jour (et non 90) pour ne pas remplir le quota de stockage
+      # de GitHub. Placé après la publication, pour qu'un quota plein ne
+      # bloque jamais la mise à jour des cliniques.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kassmedical-windows
+          path: kassmedical.exe
+          retention-days: 1
 
   # Essai réel sur Windows : installation comme service, réponse du
   # serveur, puis désinstallation.

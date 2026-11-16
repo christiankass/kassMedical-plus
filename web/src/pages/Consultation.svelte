@@ -4,6 +4,7 @@
   import ChoixDiagnostics from '../lib/ChoixDiagnostics.svelte';
   import RedactionOrdonnance from '../lib/RedactionOrdonnance.svelte';
   import ResultatsExamen from '../lib/ResultatsExamen.svelte';
+  import Icone from '../lib/Icone.svelte';
 
   // Une consultation, de l'ouverture à la clôture. Les textes
   // s'enregistrent tout seuls quand le médecin s'arrête d'écrire.
@@ -154,6 +155,24 @@
       avis = { medecinId: null, question: '' };
   }
 
+  // ---------- Téléconsultation ----------
+  // L'appel s'ouvre dans sa propre fenêtre (page du serveur en ligne) :
+  // le médecin écrit la consultation ici pendant qu'il parle au patient.
+  let ouvertureAppel = $state(false);
+  async function ouvrirAppel() {
+    erreurAction = '';
+    ouvertureAppel = true;
+    try {
+      const r = await api.consultations.appel(id);
+      const f = window.open(r.adresse, 'appel-kassmedical', 'width=960,height=680');
+      if (!f) location.href = r.adresse;
+    } catch (e) {
+      if (!gerer(e)) erreurAction = e.message;
+    } finally {
+      ouvertureAppel = false;
+    }
+  }
+
   // ---------- Clôture ----------
   let sortir = $state(true);
   let confirmation = $state(false);
@@ -249,6 +268,30 @@
       {#each ctx.allergies as a, i (a.id)}
         <span class:severe={a.gravite === 'severe'}>{a.substance}{a.gravite === 'severe' ? ' (sévère)' : ''}</span>{i < ctx.allergies.length - 1 ? ', ' : ''}
       {/each}
+    </div>
+  {/if}
+
+  {#if d.teleconsultation}
+    {@const t = d.teleconsultation}
+    <div class="carte bandeau-appel">
+      <span class="pastille-appel"><Icone nom="video" taille={24} /></span>
+      <div class="pile" style="gap:0.1rem">
+        <strong>Téléconsultation de {heure(t.debut)}</strong>
+        <span class="petit">
+          {#if t.paiement && !t.paiement.paye}
+            Pas encore payée ({t.paiement.reste} {t.paiement.monnaie} à payer) : le patient ne peut pas rejoindre l'appel avant.
+          {:else if c.statut === 'ouverte'}
+            L'appel s'ouvre dans une autre fenêtre. Écrivez la consultation ici pendant l'appel.
+          {:else}
+            Consultation faite à distance, par appel vidéo.
+          {/if}
+        </span>
+      </div>
+      {#if c.statut === 'ouverte' && d.auteur}
+        <button onclick={ouvrirAppel} disabled={ouvertureAppel}>
+          <Icone nom="video" taille={18} />{ouvertureAppel ? 'Préparation…' : "Ouvrir l'appel vidéo"}
+        </button>
+      {/if}
     </div>
   {/if}
 
@@ -504,3 +547,12 @@
   </div>
 
 {/if}
+<style>
+  .bandeau-appel { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
+  .bandeau-appel .pile { flex: 1 1 18rem; }
+  .bandeau-appel button { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .pastille-appel {
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent, #1f6fd6) 12%, transparent); color: var(--accent, #1f6fd6);
+  }
+</style>

@@ -50,6 +50,7 @@ func EnregistrerArrivee(db *sql.DB, a Arrivee, auteur string) (*Passage, error) 
 		return nil, err
 	}
 	jour := maintenant().Format(formatJour)
+	teleconsultation := false
 	if a.RendezVousID != nil {
 		r, err := LireRendezVous(db, *a.RendezVousID)
 		if errors.Is(err, ErrIntrouvable) || (err == nil && r.Patient.ID != a.PatientID) {
@@ -67,10 +68,16 @@ func EnregistrerArrivee(db *sql.DB, a Arrivee, auteur string) (*Passage, error) 
 		if a.Motif == "" {
 			a.Motif = r.Motif
 		}
+		teleconsultation = r.Teleconsultation
 	}
 	prix, err := a.Orientation.verifier(db)
 	if err != nil {
 		return nil, err
+	}
+	if teleconsultation {
+		// Une téléconsultation se facture avec son rendez-vous, au prix
+		// figé à sa prise : rien de plus à payer ici.
+		prix = 0
 	}
 	if a.Motif, err = motif(a.Motif); err != nil {
 		return nil, err
@@ -111,6 +118,65 @@ func EnregistrerArrivee(db *sql.DB, a Arrivee, auteur string) (*Passage, error) 
 		return nil, err
 	}
 	return LirePassage(db, id)
+}
+
+// CommencerTeleconsultation prépare l'appel d'une téléconsultation
+// prévue aujourd'hui : le patient entre dans la file du jour comme s'il
+// était arrivé (une seule fois), et le médecin peut ouvrir la
+// consultation. Seul le médecin du rendez-vous peut la commencer.
+func CommencerTeleconsultation(db *sql.DB, rdvID, medecinID int64, auteur string) (*Passage, error) {
+	r, err := LireRendezVous(db, rdvID)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !r.Teleconsultation:
+		return nil, ErreurSaisie("Ce rendez-vous n'est pas une téléconsultation.")
+	case r.MedecinID == nil || *r.MedecinID != medecinID:
+		return nil, ErreurSaisie("Cette téléconsultation est prévue avec un autre médecin.")
+	case r.Debut[:10] != maintenant().Format(formatJour):
+		return nil, ErreurSaisie("Une téléconsultation se commence le jour du rendez-vous.")
+	case r.Statut == "annule" || r.Statut == "absent":
+		return nil, ErreurSaisie("Ce rendez-vous est annulé ou noté absent. Rétablissez-le d'abord.")
+	case r.Statut == "arrive":
+		var id int64
+		err := db.QueryRow(`SELECT id FROM passages WHERE rendez_vous_id = ? ORDER BY id DESC LIMIT 1`, rdvID).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrIntrouvable
+		}
+		if err != nil {
+			return nil, err
+		}
+		return LirePassage(db, id)
+	}
+	return EnregistrerArrivee(db, Arrivee{PatientID: r.Patient.ID, RendezVousID: &rdvID}, auteur)
+}
+
+// TeleconsultationsDuJour renvoie les téléconsultations du jour d'un
+// médecin, prévues ou en cours (pas encore finies).
+func TeleconsultationsDuJour(db *sql.DB, medecinID int64) ([]RendezVous, error) {
+	j := maintenant().Format(formatJour)
+	fin := maintenant().AddDate(0, 0, 1).Format(formatJour)
+	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
+		colonnesCommunes+` FROM rendez_vous x `+jointures+`
+		WHERE x.teleconsultation = 1 AND x.medecin_id = ? AND (x.statut = 'prevu' OR (x.statut = 'arrive' AND EXISTS
+			(SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))))
+		AND x.debut >= ? AND x.debut < ?
+		ORDER BY x.debut`, medecinID, j, fin)
+}
+
+// RendezVousDuPassage renvoie le rendez-vous d'où vient un passage, s'il
+// y en a un.
+func RendezVousDuPassage(db *sql.DB, passageID int64) (*RendezVous, error) {
+	var id sql.NullInt64
+	err := db.QueryRow(`SELECT rendez_vous_id FROM passages WHERE id = ?`, passageID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !id.Valid) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return LireRendezVous(db, id.Int64)
 }
 
 // ChangerStatut fait avancer le patient dans la file : appelé en

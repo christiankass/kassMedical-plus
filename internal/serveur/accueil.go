@@ -7,6 +7,8 @@ import (
 
 	"github.com/christiankass/kassmedical-plus/internal/accueil"
 	"github.com/christiankass/kassmedical-plus/internal/audit"
+	"github.com/christiankass/kassmedical-plus/internal/caisse"
+	"github.com/christiankass/kassmedical-plus/internal/espacepatient"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 )
 
@@ -169,8 +171,28 @@ func (s *Serveur) prendreRendezVous(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rdv, _ := accueil.LireRendezVous(se.clinique.DB, id)
-	s.tracerPatient(r, audit.RendezVous, rdv.Patient.Numero, "pris pour le "+rdv.Debut+" avec "+destination(rdv.Noms))
-	envoyerStatut(w, http.StatusCreated, rdv)
+	details := "pris pour le " + rdv.Debut + " avec " + destination(rdv.Noms)
+	rep := struct {
+		*accueil.RendezVous
+		SansAccesPatient bool   `json:"sansAccesPatient"`
+		Facture          string `json:"facture"` // facture faite pour une téléconsultation
+	}{RendezVous: rdv}
+	if f := s.facturerTeleconsultation(r, rdv); f != nil {
+		rep.Facture = f.Numero
+	}
+	if rdv.Teleconsultation {
+		details += ", en téléconsultation"
+		// Le patient rejoint l'appel depuis son espace : sans code
+		// d'accès, il ne le pourra pas.
+		a, err := espacepatient.LireAcces(se.clinique.DB, rdv.Patient.ID)
+		if err != nil {
+			erreurInterne(w, err)
+			return
+		}
+		rep.SansAccesPatient = a == nil || !a.Actif
+	}
+	s.tracerPatient(r, audit.RendezVous, rdv.Patient.Numero, details)
+	envoyerStatut(w, http.StatusCreated, rep)
 }
 
 func (s *Serveur) changerStatutRendezVous(w http.ResponseWriter, r *http.Request) {
@@ -190,6 +212,28 @@ func (s *Serveur) changerStatutRendezVous(w http.ResponseWriter, r *http.Request
 	}
 	rdv, _ := accueil.LireRendezVous(se.clinique.DB, id)
 	s.tracerPatient(r, audit.RendezVous, rdv.Patient.Numero, libellesStatut[req.Statut]+" ("+rdv.Debut+")")
+	if rdv.Teleconsultation && rdv.Prix > 0 {
+		// Téléconsultation annulée : sa facture pas encore payée l'est
+		// aussi. Rétablie : elle est refaite.
+		switch req.Statut {
+		case "annule", "absent":
+			p, err := caisse.AnnulerTeleconsultation(se.clinique.DB, id, auteurCaisse(r))
+			if err != nil {
+				erreurInterne(w, err)
+				return
+			}
+			if p != nil && p.Paye {
+				envoyer(w, map[string]string{"avis": "La facture " + p.Numero + " de cette téléconsultation est déjà payée : remboursez le patient à la caisse (annuler la facture)."})
+				return
+			}
+			if p != nil {
+				envoyer(w, map[string]string{"avis": "Un paiement Mobile Money de la facture " + p.Numero + " est en cours : vérifiez-le à la caisse avant de l'annuler."})
+				return
+			}
+		case "prevu":
+			s.facturerTeleconsultation(r, rdv)
+		}
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

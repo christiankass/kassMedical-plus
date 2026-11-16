@@ -757,6 +757,34 @@ CREATE TABLE reprises (
 	PRIMARY KEY (logiciel, tableau, ancien)
 );
 `,
+	// 27 : téléconsultation (V2, étapes 5 à 8). Un rendez-vous peut se
+	// faire à distance, par appel vidéo ; son prix est alors figé à la
+	// prise du rendez-vous, pour être payé avant l'appel.
+	`
+ALTER TABLE rendez_vous ADD COLUMN teleconsultation INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rendez_vous ADD COLUMN prix INTEGER NOT NULL DEFAULT 0;
+
+-- Une ligne de facture peut venir d'une téléconsultation (facturée avec
+-- son rendez-vous). Comme pour les séjours, on recrée la table en
+-- gardant les mêmes identifiants.
+CREATE TABLE lignes_facture_nouvelle (
+	id            INTEGER PRIMARY KEY,
+	facture_id    INTEGER NOT NULL REFERENCES factures(id),
+	source        TEXT NOT NULL CHECK (source IN ('consultation', 'examen', 'ordonnance', 'vente', 'acte', 'sejour', 'teleconsultation')),
+	source_id     INTEGER,
+	code          TEXT NOT NULL DEFAULT '',
+	libelle       TEXT NOT NULL,
+	quantite      INTEGER NOT NULL DEFAULT 1,
+	prix_unitaire INTEGER NOT NULL,
+	ordre         INTEGER NOT NULL
+);
+INSERT INTO lignes_facture_nouvelle (id, facture_id, source, source_id, code, libelle, quantite, prix_unitaire, ordre)
+	SELECT id, facture_id, source, source_id, code, libelle, quantite, prix_unitaire, ordre FROM lignes_facture;
+DROP TABLE lignes_facture;
+ALTER TABLE lignes_facture_nouvelle RENAME TO lignes_facture;
+CREATE INDEX lignes_facture_facture ON lignes_facture(facture_id);
+CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
+`,
 }
 
 const migrationPaiementMobile = `

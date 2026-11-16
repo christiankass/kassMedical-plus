@@ -118,8 +118,11 @@ const (
 	PaiementEssai      = "paiement_essai"      // paiement mobile d'essai (Paramètres)
 	DemandeMobile      = "demande_mobile"      // demande Mobile Money envoyée au patient (caisse)
 	PaiementAbonnement = "paiement_abonnement" // paiement de l'abonnement kassMedical+ par Mobile Money
-	TarifAbonnement    = "tarif_abonnement"    // prix ou date de fin d'un abonnement changé (administrateur)
-	ComptePaiement     = "compte_paiement"     // compte pawaPay de kassMedical+ (administrateur)
+
+	// Téléconsultation (V2, étapes 5 à 8)
+	AppelTeleconsultation = "appel_teleconsultation" // le médecin ouvre l'appel vidéo
+	TarifAbonnement       = "tarif_abonnement"       // prix ou date de fin d'un abonnement changé (administrateur)
+	ComptePaiement        = "compte_paiement"        // compte pawaPay de kassMedical+ (administrateur)
 )
 
 // Entree est une ligne du journal.

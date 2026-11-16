@@ -3,6 +3,7 @@
   import { api, heure, jourLong, majuscule, decalerJour } from '../lib/api.js';
   import ChoixPatient from '../lib/ChoixPatient.svelte';
   import ChoixOrientation from '../lib/ChoixOrientation.svelte';
+  import Icone from '../lib/Icone.svelte';
 
   // Agenda d'un jour, filtré par médecin, service ou salle.
   let { refs, gerer } = $props();
@@ -65,6 +66,7 @@
         typeConsultationId: null,
       },
       motif: '',
+      teleconsultation: false,
     };
   }
 
@@ -83,8 +85,13 @@
         duree: Number(nouveau.duree),
         ...nouveau.orientation,
         motif: nouveau.motif,
+        teleconsultation: nouveau.teleconsultation,
       });
-      message = `Rendez-vous pris pour ${r.patient.nomComplet}, ${jourLong(nouveau.jour)} à ${nouveau.heure}.`;
+      message = `Rendez-vous pris pour ${r.patient.nomComplet}, ${jourLong(nouveau.jour)} à ${nouveau.heure}${r.teleconsultation ? ', en téléconsultation' : ''}.`;
+      if (r.facture)
+        message += ` Facture ${r.facture} faite : le patient la paie depuis son espace patient (Mobile Money) ou à la caisse, avant l'appel.`;
+      if (r.sansAccesPatient)
+        message += ` Attention : ${r.patient.nomComplet} n'a pas encore de code d'accès à son espace patient. Donnez-le-lui depuis son dossier (onglet « Espace patient ») : c'est là qu'il rejoindra l'appel.`;
       jour = nouveau.jour;
       nouveau = null;
       await charger();
@@ -99,8 +106,8 @@
     message = erreur = '';
     confirmerAnnulation = null;
     try {
-      await api.accueil.statutRendezVous(r.id, s);
-      message = texte;
+      const rep = await api.accueil.statutRendezVous(r.id, s);
+      message = rep?.avis ? `${texte} ${rep.avis}` : texte;
       await charger();
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
@@ -173,6 +180,16 @@
         </select>
       </label>
     </div>
+    <label class="case">
+      <input id="rdv-teleconsultation" type="checkbox" bind:checked={nouveau.teleconsultation} />
+      Téléconsultation : le patient reste chez lui, le médecin l'appelle en vidéo
+    </label>
+    {#if nouveau.teleconsultation}
+      <p class="petit" style="margin:0">
+        Choisissez le médecin. Le patient rejoindra l'appel depuis son espace patient, à l'heure du rendez-vous.
+        Le prix du type de consultation est facturé dès maintenant : il se paie avant l'appel.
+      </p>
+    {/if}
     <ChoixOrientation bind:orientation={nouveau.orientation} {refs} prefixe="rdv" />
     <label class="champ">Motif <input id="rdv-motif" bind:value={nouveau.motif} placeholder="Contrôle, suivi de grossesse, résultat…" /></label>
     <div class="rangee">
@@ -193,8 +210,9 @@
         <div class="rangee" style="gap:0.5rem">
           <a href="#/module/patients/{r.patient.id}" class="nom-patient">{r.patient.nomComplet}</a>
           <span class="puce rdv-{r.statut}">{libelles[r.statut]}</span>
+          {#if r.teleconsultation}<span class="puce info"><Icone nom="video" taille={14} />Téléconsultation</span>{/if}
         </div>
-        <span class="petit">{destination(r) || '—'}{r.typeConsultation ? ` · ${r.typeConsultation}` : ''}</span>
+        <span class="petit">{(r.teleconsultation ? [r.medecin, r.service].filter(Boolean).join(' · ') : destination(r)) || '—'}{r.typeConsultation ? ` · ${r.typeConsultation}` : ''}</span>
         {#if r.motif}<span class="petit">Motif : {r.motif}</span>{/if}
         {#if r.patient.telephone}<span class="petit mono">{r.patient.telephone}</span>{/if}
       </div>

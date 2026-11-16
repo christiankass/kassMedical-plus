@@ -18,6 +18,11 @@
   import globe from '@phosphor-icons/core/bold/globe-bold.svg?raw';
   import alerte from '@phosphor-icons/core/bold/warning-circle-bold.svg?raw';
   import fenetre from '@phosphor-icons/core/bold/app-window-bold.svg?raw';
+  import camera from '@phosphor-icons/core/bold/video-camera-bold.svg?raw';
+  import cameraCoupee from '@phosphor-icons/core/bold/video-camera-slash-bold.svg?raw';
+  import micro from '@phosphor-icons/core/bold/microphone-bold.svg?raw';
+  import microCoupe from '@phosphor-icons/core/bold/microphone-slash-bold.svg?raw';
+  import raccrocher from '@phosphor-icons/core/bold/phone-x-bold.svg?raw';
   import pouls from '@phosphor-icons/core/bold/heartbeat-bold.svg?raw';
 
   const icones = {
@@ -38,6 +43,11 @@
     internet: globe,
     alerte,
     application: fenetre,
+    video: camera,
+    'video-coupee': cameraCoupee,
+    micro,
+    'micro-coupe': microCoupe,
+    raccrocher,
   };
 
   let { nom, taille = 20 } = $props();

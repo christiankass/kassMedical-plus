@@ -57,6 +57,7 @@
     paiement_essai: 'Paiement mobile d\'essai',
     demande_mobile: 'Demande Mobile Money',
     paiement_abonnement: "Paiement de l'abonnement",
+    appel_teleconsultation: 'Appel de téléconsultation',
     tarif_abonnement: "Prix de l'abonnement",
     compte_paiement: 'Compte de paiement kassMedical+',
     redaction_ordonnance: 'Ordonnance rédigée',

@@ -154,7 +154,7 @@
     }
   }
 
-  const libelleSource = { consultation: 'Consultation', examen: 'Examen', ordonnance: 'Médicament', vente: 'Pharmacie', sejour: 'Hospitalisation', acte: 'Acte' };
+  const libelleSource = { consultation: 'Consultation', examen: 'Examen', ordonnance: 'Médicament', vente: 'Pharmacie', sejour: 'Hospitalisation', acte: 'Acte', teleconsultation: 'Téléconsultation' };
 </script>
 
 <div class="pile">

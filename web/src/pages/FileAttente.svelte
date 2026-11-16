@@ -40,7 +40,8 @@
     try {
       const [f, a] = await Promise.all([api.accueil.file(), api.accueil.agenda(refs.aujourdhui)]);
       passages = f.passages;
-      rdvDuJour = a.rendezVous.filter((r) => r.statut === 'prevu');
+      // Une téléconsultation ne passe pas par l'accueil : le médecin la commence.
+      rdvDuJour = a.rendezVous.filter((r) => r.statut === 'prevu' && !r.teleconsultation);
       erreur = '';
     } catch (e) {
       if (!gerer(e)) erreur = e.message;

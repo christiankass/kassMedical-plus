@@ -1,7 +1,9 @@
 package serveur
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -45,7 +47,12 @@ func (s *Serveur) tableauConsultations(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
-	envoyer(w, map[string]any{"aVoir": aVoir, "consultations": liste, "avis": avis})
+	tele, err := accueil.TeleconsultationsDuJour(db, moi)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
+	envoyer(w, map[string]any{"aVoir": aVoir, "consultations": liste, "avis": avis, "teleconsultations": tele})
 }
 
 func (s *Serveur) referencesConsultation(w http.ResponseWriter, r *http.Request) {
@@ -149,12 +156,18 @@ func (s *Serveur) lireConsultation(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
+	tele, err := teleconsultationDe(db, c)
+	if err != nil {
+		erreurInterne(w, err)
+		return
+	}
 	envoyer(w, map[string]any{
-		"consultation": c,
-		"ordonnance":   ordonnance,
-		"modifiable":   c.MedecinID == se.utilisateur.ID && c.Statut == "ouverte",
-		"auteur":       c.MedecinID == se.utilisateur.ID,
-		"contexte":     map[string]any{"infos": infos, "allergies": allergies, "constantes": dernieres},
+		"teleconsultation": tele,
+		"consultation":     c,
+		"ordonnance":       ordonnance,
+		"modifiable":       c.MedecinID == se.utilisateur.ID && c.Statut == "ouverte",
+		"auteur":           c.MedecinID == se.utilisateur.ID,
+		"contexte":         map[string]any{"infos": infos, "allergies": allergies, "constantes": dernieres},
 	})
 }
 
@@ -320,6 +333,21 @@ func (s *Serveur) cloturerConsultation(w http.ResponseWriter, r *http.Request) {
 	}
 	s.tracerPatient(r, audit.ClotureConsultation, s.numeroConsultation(r, id), details)
 	c, _ := consultations.Lire(se.clinique.DB, id)
+	if c != nil && !s.EnLigne && s.EnvoiImmediat {
+		// Téléconsultation : le patient attend son ordonnance chez lui. La
+		// copie part tout de suite vers le serveur en ligne, sans attendre
+		// le passage suivant.
+		if t, _ := teleconsultationDe(se.clinique.DB, c); t != nil {
+			code := se.clinique.Code
+			go func() {
+				ctx, annuler := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer annuler()
+				if err := s.synchroniserClinique(ctx, code); err != nil {
+					log.Printf("envoi après la téléconsultation : %v", err)
+				}
+			}()
+		}
+	}
 	envoyer(w, c)
 }
 

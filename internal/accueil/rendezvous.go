@@ -14,10 +14,14 @@ type RendezVous struct {
 	Duree   int     `json:"duree"` // minutes
 	Orientation
 	Noms
-	Motif      string `json:"motif"`
-	Statut     string `json:"statut"` // prevu, arrive, absent, annule
-	CreePar    string `json:"creePar"`
-	ModifiePar string `json:"modifiePar"`
+	Motif  string `json:"motif"`
+	Statut string `json:"statut"` // prevu, arrive, absent, annule
+	// Teleconsultation : le rendez-vous se fait à distance, par appel
+	// vidéo depuis l'espace patient.
+	Teleconsultation bool   `json:"teleconsultation"`
+	Prix             int64  `json:"prix"` // prix figé d'une téléconsultation, 0 sinon
+	CreePar          string `json:"creePar"`
+	ModifiePar       string `json:"modifiePar"`
 }
 
 // NouveauRendezVous est ce qu'on saisit pour prendre un rendez-vous.
@@ -26,7 +30,8 @@ type NouveauRendezVous struct {
 	Debut     string `json:"debut"`
 	Duree     int    `json:"duree"`
 	Orientation
-	Motif string `json:"motif"`
+	Motif            string `json:"motif"`
+	Teleconsultation bool   `json:"teleconsultation"`
 }
 
 // Durées proposées, en minutes.
@@ -61,8 +66,20 @@ func PrendreRendezVous(db *sql.DB, r NouveauRendezVous, auteur string) (int64, e
 	if r.Duree < DureeMin || r.Duree > DureeMax {
 		return 0, ErreurSaisie(fmt.Sprintf("La durée doit être entre %d et %d minutes.", DureeMin, DureeMax))
 	}
-	if _, err := r.Orientation.verifier(db); err != nil {
+	if r.Teleconsultation {
+		// À distance : le patient ne vient pas, il n'occupe aucune salle.
+		// Il faut savoir quel médecin l'appellera.
+		if r.MedecinID == nil {
+			return 0, ErreurSaisie("Choisissez le médecin qui fera la téléconsultation.")
+		}
+		r.SalleID = nil
+	}
+	prix, err := r.Orientation.verifier(db)
+	if err != nil {
 		return 0, err
+	}
+	if !r.Teleconsultation {
+		prix = 0 // payé à l'arrivée, au prix du jour
 	}
 	if r.Motif, err = motif(r.Motif); err != nil {
 		return 0, err
@@ -73,10 +90,10 @@ func PrendreRendezVous(db *sql.DB, r NouveauRendezVous, auteur string) (int64, e
 	}
 	now := horodatage()
 	res, err := db.Exec(`INSERT INTO rendez_vous (patient_id, debut, duree, medecin_id, service_id, salle_id,
-		type_consultation_id, motif, cree_le, cree_par, modifie_le, modifie_par)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		type_consultation_id, motif, teleconsultation, prix, cree_le, cree_par, modifie_le, modifie_par)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.PatientID, debut.Format(formatHeure), r.Duree, r.MedecinID, r.ServiceID, r.SalleID, r.TypeConsultationID,
-		r.Motif, now, auteur, now, auteur)
+		r.Motif, r.Teleconsultation, prix, now, auteur, now, auteur)
 	if err != nil {
 		return 0, err
 	}
@@ -130,7 +147,7 @@ func Agenda(db *sql.DB, jour string, filtre Orientation) ([]RendezVous, error) {
 	if err != nil {
 		return nil, ErreurSaisie("La date n'est pas valide.")
 	}
-	q := `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, ` + colonnesCommunes +
+	q := `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, ` + colonnesCommunes +
 		` FROM rendez_vous x ` + jointures + ` WHERE x.debut >= ? AND x.debut < ?`
 	args := []any{j.Format(formatJour), j.AddDate(0, 0, 1).Format(formatJour)}
 	for _, f := range []struct {
@@ -145,20 +162,24 @@ func Agenda(db *sql.DB, jour string, filtre Orientation) ([]RendezVous, error) {
 	return listerRendezVous(db, q+` ORDER BY x.debut, x.id`, args...)
 }
 
-// ProchainsRendezVous renvoie les rendez-vous à venir d'un patient.
+// ProchainsRendezVous renvoie les rendez-vous à venir d'un patient, et
+// les téléconsultations commencées mais pas encore finies (l'appel peut
+// être en cours).
 func ProchainsRendezVous(db *sql.DB, patientID int64) ([]RendezVous, error) {
-	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, `+
+	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+`
-		WHERE x.patient_id = ? AND x.statut = 'prevu' AND x.debut >= ? ORDER BY x.debut`,
+		WHERE x.patient_id = ? AND (x.statut = 'prevu' OR (x.statut = 'arrive' AND x.teleconsultation = 1 AND EXISTS (SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))))
+		AND x.debut >= ? ORDER BY x.debut`,
 		patientID, maintenant().Format(formatJour))
 }
 
 // RendezVousPasses renvoie les derniers rendez-vous passés d'un patient
 // (ou annulés), le plus récent d'abord.
 func RendezVousPasses(db *sql.DB, patientID int64, n int) ([]RendezVous, error) {
-	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, `+
+	return listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+`
-		WHERE x.patient_id = ? AND (x.statut <> 'prevu' OR x.debut < ?) ORDER BY x.debut DESC LIMIT ?`,
+		WHERE x.patient_id = ? AND ((x.statut <> 'prevu' AND NOT ((x.statut = 'arrive' AND x.teleconsultation = 1 AND EXISTS (SELECT 1 FROM passages pa WHERE pa.rendez_vous_id = x.id AND pa.statut IN ('attente', 'consultation'))) AND x.debut >= ?2))
+		OR x.debut < ?2) ORDER BY x.debut DESC LIMIT ?3`,
 		patientID, maintenant().Format(formatJour), n)
 }
 
@@ -172,7 +193,7 @@ func listerRendezVous(db *sql.DB, q string, args ...any) ([]RendezVous, error) {
 	for rows.Next() {
 		var r RendezVous
 		var c communs
-		cibles := append([]any{&r.ID, &r.Debut, &r.Duree, &r.Motif, &r.Statut, &r.CreePar, &r.ModifiePar},
+		cibles := append([]any{&r.ID, &r.Debut, &r.Duree, &r.Motif, &r.Statut, &r.CreePar, &r.ModifiePar, &r.Teleconsultation, &r.Prix},
 			c.cibles(&r.Patient, &r.Orientation, &r.Noms)...)
 		if err := rows.Scan(cibles...); err != nil {
 			return nil, err
@@ -185,7 +206,7 @@ func listerRendezVous(db *sql.DB, q string, args ...any) ([]RendezVous, error) {
 
 // LireRendezVous renvoie un rendez-vous.
 func LireRendezVous(db *sql.DB, id int64) (*RendezVous, error) {
-	l, err := listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, `+
+	l, err := listerRendezVous(db, `SELECT x.id, x.debut, x.duree, x.motif, x.statut, x.cree_par, x.modifie_par, x.teleconsultation, x.prix, `+
 		colonnesCommunes+` FROM rendez_vous x `+jointures+` WHERE x.id = ?`, id)
 	if err != nil {
 		return nil, err
