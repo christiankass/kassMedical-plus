@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/christiankass/kassmedical-plus/internal/appel"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -120,6 +121,24 @@ func ouvrirPortPareFeu(port int) error {
 		"dir=in", "action=allow", "protocol=TCP", "localport="+strconv.Itoa(port), "enable=yes", "profile=any").Run()
 }
 
+// nomPareFeuAppels est le nom de la règle du pare-feu des appels.
+const nomPareFeuAppels = "kassMedical+ appels"
+
+// ouvrirPareFeuAppels autorise le relais des appels de téléconsultation :
+// son port en UDP et TCP, et la plage de ports des appels en UDP. Le
+// service le refait à chaque démarrage : une mise à jour suffit.
+func ouvrirPareFeuAppels(port int) {
+	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomPareFeuAppels).Run()
+	p := strconv.Itoa(port)
+	plage := strconv.Itoa(appel.PremierPort) + "-" + strconv.Itoa(appel.DernierPort)
+	for _, r := range [][2]string{{"UDP", p + "," + plage}, {"TCP", p}} {
+		if err := exec.Command("netsh", "advfirewall", "firewall", "add", "rule", "name="+nomPareFeuAppels,
+			"dir=in", "action=allow", "protocol="+r[0], "localport="+r[1], "enable=yes", "profile=any").Run(); err != nil {
+			fmt.Println("Pare-feu des appels (" + r[0] + ") : " + err.Error())
+		}
+	}
+}
+
 // desinstallerEnLigne retire le service du serveur en ligne et son
 // programme. Les données restent dans ProgramData.
 func desinstallerEnLigne() {
@@ -128,6 +147,7 @@ func desinstallerEnLigne() {
 		fmt.Println("Service : " + err.Error())
 	}
 	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomAfficheEnLigne).Run()
+	exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+nomPareFeuAppels).Run()
 	fmt.Println("C'est fait. Les données restent dans " + dossierEnLigne() + ".")
 	exec.Command("cmd", "/c", "ping -n 4 127.0.0.1 >nul & rmdir /s /q \""+filepath.Dir(programmeEnLigne())+"\"").Start()
 	time.Sleep(5 * time.Second)

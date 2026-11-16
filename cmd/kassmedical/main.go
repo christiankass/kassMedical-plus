@@ -43,6 +43,8 @@ type options struct {
 	navigateur   bool
 	majAuto      bool
 	enLigne      bool
+	portAppels   int    // relais des appels de téléconsultation (serveur en ligne)
+	adressePub   string // adresse IP publique du serveur en ligne, pour le relais
 	https        bool
 	certificat   string
 	cleCert      string
@@ -70,6 +72,8 @@ func main() {
 	flag.BoolVar(&o.navigateur, "navigateur", true, "ouvrir le navigateur au démarrage")
 	flag.BoolVar(&o.majAuto, "mise-a-jour", true, "chercher et installer les nouvelles versions")
 	flag.BoolVar(&o.enLigne, "en-ligne", false, "serveur en ligne de kassMedical+ : reçoit la copie des données des cliniques")
+	flag.IntVar(&o.portAppels, "port-appels", 3478, "serveur en ligne : port du relais des appels de téléconsultation (UDP et TCP)")
+	flag.StringVar(&o.adressePub, "adresse-publique", "", "serveur en ligne : adresse IP publique, pour le relais des appels (trouvée seule d'habitude)")
 	flag.BoolVar(&o.https, "https", false, "HTTPS (serveur en ligne) : certificat fait maison, ou celui de -certificat")
 	flag.StringVar(&o.certificat, "certificat", "", "fichier .pem du certificat HTTPS (nom de domaine)")
 	flag.StringVar(&o.cleCert, "cle-certificat", "", "fichier .pem de la clé privée du certificat HTTPS")
@@ -332,6 +336,11 @@ func executer(o *options, arret <-chan struct{}) {
 		func(m string) { fmt.Println(m) })
 	if o.enLigne {
 		fmt.Println("Serveur en ligne : il reçoit la copie des données des cliniques.")
+		// Téléconsultation : les appels passent par ici.
+		if enService {
+			ouvrirPareFeuAppels(o.portAppels)
+		}
+		app.DemarrerAppels(o.donnees, o.portAppels, o.adressePub)
 		go app.SuivreAbonnementsEnBoucle(context.Background())
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())

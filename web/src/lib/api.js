@@ -130,6 +130,7 @@ export const api = {
     references: () => appel('GET', '/api/consultations/references'),
     cim10: (q) => appel('GET', `/api/consultations/cim10?q=${encodeURIComponent(q)}`),
     commencer: (patientId, passageId = null) => appel('POST', '/api/consultations', { patientId, passageId }),
+    commencerTeleconsultation: (rdvId) => appel('POST', `/api/teleconsultations/${rdvId}/debut`, {}),
     lire: (id) => appel('GET', `/api/consultations/${id}`),
     enregistrer: (id, sections) => appel('PUT', `/api/consultations/${id}`, sections),
     diagnostics: (id, liste) => appel('PUT', `/api/consultations/${id}/diagnostics`, liste),

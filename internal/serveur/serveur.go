@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/christiankass/kassmedical-plus/internal/appel"
 	"io/fs"
 	"log"
 	"mime"
@@ -48,6 +49,10 @@ type Serveur struct {
 	// personne. Le premier compte administrateur se crée sans code, mais
 	// seulement depuis l'ordinateur où kassMedical+ est installé.
 	Service bool
+
+	// Appels de téléconsultation : seulement sur le serveur en ligne
+	// (DemarrerAppels).
+	Appels *appel.Service
 
 	// Mise à jour automatique (absente dans les tests).
 	MiseAJour  *miseajour.Gestionnaire
@@ -135,6 +140,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("GET /api/consultations/references", cons(s.referencesConsultation))
 	mux.HandleFunc("GET /api/consultations/cim10", cons(s.chercherCIM10))
 	mux.HandleFunc("POST /api/consultations", cons(s.commencerConsultation))
+	mux.HandleFunc("POST /api/teleconsultations/{id}/debut", cons(s.commencerTeleconsultation))
+	mux.HandleFunc("POST /api/consultations/{id}/appel", cons(s.inviterMedecin))
 	mux.HandleFunc("GET /api/consultations/{id}", cons(s.lireConsultation))
 	mux.HandleFunc("PUT /api/consultations/{id}", cons(s.enregistrerConsultation))
 	mux.HandleFunc("PUT /api/consultations/{id}/diagnostics", cons(s.definirDiagnostics))
@@ -226,6 +233,14 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/patient/factures/{id}/mobile", s.patientConnecte(s.payerFacturePatient))
 	mux.HandleFunc("GET /api/patient/mobile/{ref}", s.patientConnecte(s.suivrePaiementPatient))
 	mux.HandleFunc("GET /api/patient/images/{id}/{did}", s.patientConnecte(s.imagePatient))
+	mux.HandleFunc("POST /api/patient/rendez-vous/{id}/appel", s.patientConnecte(s.inviterPatient))
+
+	// Appels de téléconsultation (serveur en ligne) : on y entre avec une
+	// invitation signée, sans compte.
+	mux.HandleFunc("POST /api/synchro/appel", s.invitationClinique)
+	mux.HandleFunc("GET /api/appel/{jeton}", s.infosAppel)
+	mux.HandleFunc("GET /api/appel/{jeton}/messages", s.messagesAppel)
+	mux.HandleFunc("POST /api/appel/{jeton}/messages", s.posterAppel)
 
 	// Mise à jour du programme (directeur et administrateur kassMedical+)
 	mux.HandleFunc("GET /api/mise-a-jour", s.authentifie(s.autorise("application", s.etatMiseAJour)))
