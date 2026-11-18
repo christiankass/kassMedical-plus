@@ -218,6 +218,7 @@ export const api = {
   },
   remiseMax: (remiseMax) => appel('PUT', '/api/parametres/caisse', { remiseMax }),
   accesDistance: (autorise) => appel('PUT', '/api/parametres/acces-distance', { autorise }),
+  medecinsDistance: (autorise) => appel('PUT', '/api/parametres/medecins-distance', { autorise }),
   marqueSite: (marque) => appel('PUT', '/api/parametres/marque-site', { marque }),
 
   // Paiement mobile : compte pawaPay de la clinique (directeur)

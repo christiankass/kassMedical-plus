@@ -7,7 +7,9 @@
   // Accueil du module « Consultations » : les patients qui attendent ce
   // médecin, ses consultations du jour et les avis que ses confrères lui
   // demandent.
-  let { onSessionPerdue } = $props();
+  // distance : médecin connecté depuis chez lui, qui ne voit que ses
+  // téléconsultations.
+  let { onSessionPerdue, distance = false } = $props();
 
   let t = $state(null);
   let erreur = $state('');
@@ -99,8 +101,13 @@
 
 <div class="entete">
   <div class="pile">
-    <h1>Consultations</h1>
-    <p class="sous-titre">Vos patients du jour, vos consultations et les avis que vos confrères vous demandent.</p>
+    {#if distance}
+      <h1>Mes téléconsultations</h1>
+      <p class="sous-titre">Depuis chez vous. Tout ce que vous écrivez est enregistré directement sur le serveur de la clinique.</p>
+    {:else}
+      <h1>Consultations</h1>
+      <p class="sous-titre">Vos patients du jour, vos consultations et les avis que vos confrères vous demandent.</p>
+    {/if}
   </div>
 </div>
 
@@ -131,6 +138,10 @@
     </section>
   {/if}
 
+  {#if distance && !teleconsultations.length}
+    <p class="vide carte">Aucune téléconsultation à faire aujourd'hui. Les rendez-vous en téléconsultation que l'accueil
+      prend pour vous apparaîtront ici le jour venu.</p>
+  {/if}
   {#if teleconsultations.length}
     <section class="pile" style="gap:0.6rem">
       <h2>Téléconsultations du jour <span class="compte">{teleconsultations.length}</span></h2>
@@ -157,6 +168,24 @@
     </section>
   {/if}
 
+  {#if distance}
+    {#if cloturees.length}
+      <section class="pile" style="gap:0.6rem">
+        <h2>Terminées aujourd'hui</h2>
+        <ul class="liste-simple carte">
+          {#each cloturees as c (c.id)}
+            <li>
+              <div class="rangee" style="justify-content:space-between">
+                <a class="nom-patient" href="#/module/consultations/{c.id}">{c.patient.nomComplet}</a>
+                <span class="puce actif">Clôturée à {heure(c.clotureLe)}</span>
+              </div>
+              <span class="petit">{#if c.code}<span class="mono code-cim">{c.code}</span>&nbsp;{/if}{c.diagnostic || '—'}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+  {:else}
   <div class="deux-colonnes">
     <section class="pile" style="gap:0.6rem">
       <h2>Patients qui vous attendent <span class="compte">{aVoir.length}</span></h2>
@@ -238,6 +267,7 @@
       {/if}
     </section>
   </div>
+  {/if}
 {/if}
 
 <style>

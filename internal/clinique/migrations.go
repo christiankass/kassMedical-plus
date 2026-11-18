@@ -785,6 +785,9 @@ ALTER TABLE lignes_facture_nouvelle RENAME TO lignes_facture;
 CREATE INDEX lignes_facture_facture ON lignes_facture(facture_id);
 CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
 `,
+	// 28 : les médecins peuvent faire leurs téléconsultations depuis chez
+	// eux, sur le serveur en ligne (choix du directeur).
+	`ALTER TABLE clinique ADD COLUMN medecins_distance INTEGER NOT NULL DEFAULT 0;`,
 }
 
 const migrationPaiementMobile = `

@@ -31,6 +31,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/coffre"
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
+	"github.com/christiankass/kassmedical-plus/internal/relais"
 	"github.com/christiankass/kassmedical-plus/internal/sauvegarde"
 	"github.com/christiankass/kassmedical-plus/internal/serveur"
 	"github.com/christiankass/kassmedical-plus/internal/synchro"
@@ -341,11 +342,15 @@ func executer(o *options, arret <-chan struct{}) {
 			ouvrirPareFeuAppels(o.portAppels)
 		}
 		app.DemarrerAppels(o.donnees, o.portAppels, o.adressePub)
+		// Médecins en téléconsultation depuis chez eux : leurs demandes
+		// attendent ici le serveur de leur clinique.
+		app.Relais = relais.Nouveau()
 		go app.SuivreAbonnementsEnBoucle(context.Background())
 	} else {
 		go app.SynchroniserEnBoucle(context.Background())
 		go app.SuivreMobileEnBoucle(context.Background())
 		go app.RelayerEnBoucle(context.Background())
+		go app.RelayerMedecinsEnBoucle(context.Background())
 	}
 	fmt.Println("kassMedical+ est démarré. Ouvrez " + url + " dans votre navigateur.")
 	fmt.Println("Données : " + o.donnees)

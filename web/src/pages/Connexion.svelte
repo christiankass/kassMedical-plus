@@ -124,7 +124,7 @@
     {/if}
 
     {#if config?.enLigne}
-      <p class="sous-titre">Accès du directeur depuis internet, en lecture seule.</p>
+      <p class="sous-titre">Accès depuis internet : le directeur (en lecture seule) et les médecins, pour leurs téléconsultations.</p>
     {/if}
     {#if message}<p class="info">{message}</p>{/if}
     {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}

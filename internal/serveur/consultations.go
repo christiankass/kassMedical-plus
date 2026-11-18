@@ -52,6 +52,17 @@ func (s *Serveur) tableauConsultations(w http.ResponseWriter, r *http.Request) {
 		erreurInterne(w, err)
 		return
 	}
+	if se.distance {
+		// Depuis chez lui, le médecin ne voit que ses téléconsultations.
+		aVoir, avis = []accueil.Passage{}, []consultations.Avis{}
+		filtre := make([]consultations.Resume, 0, len(liste))
+		for _, c := range liste {
+			if oui, _ := medecinPeutVoir(db, "consultation", c.ID, moi); oui {
+				filtre = append(filtre, c)
+			}
+		}
+		liste = filtre
+	}
 	envoyer(w, map[string]any{"aVoir": aVoir, "consultations": liste, "avis": avis, "teleconsultations": tele})
 }
 

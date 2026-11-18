@@ -5,21 +5,23 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/christiankass/kassmedical-plus/internal/appel"
 	"io/fs"
 	"log"
 	"mime"
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/christiankass/kassmedical-plus/internal/appel"
 	"github.com/christiankass/kassmedical-plus/internal/audit"
 	"github.com/christiankass/kassmedical-plus/internal/auth"
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
 	"github.com/christiankass/kassmedical-plus/internal/parametres"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
+	"github.com/christiankass/kassmedical-plus/internal/relais"
 	"github.com/christiankass/kassmedical-plus/internal/roles"
 	"github.com/christiankass/kassmedical-plus/internal/web"
 )
@@ -54,6 +56,13 @@ type Serveur struct {
 	// (DemarrerAppels).
 	Appels *appel.Service
 
+	// Relais : demandes des médecins connectés au serveur en ligne,
+	// en attente du serveur de leur clinique (serveur en ligne seulement).
+	Relais *relais.Files
+
+	routesUneFois sync.Once
+	routes        http.Handler
+
 	// EnvoiImmediat : la copie part vers le serveur en ligne dès la fin
 	// d'une téléconsultation (pas dans les tests, qui synchronisent à la
 	// main).
@@ -85,6 +94,7 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/parametres/logo", param(s.modifierLogo))
 	mux.HandleFunc("PUT /api/parametres/caisse", param(s.modifierRemiseMax))
 	mux.HandleFunc("PUT /api/parametres/acces-distance", param(s.modifierAccesDistance))
+	mux.HandleFunc("PUT /api/parametres/medecins-distance", param(s.modifierMedecinsDistance))
 	mux.HandleFunc("PUT /api/parametres/marque-site", param(s.modifierMarqueSite))
 	mux.HandleFunc("GET /api/parametres/import", param(s.champsImport))
 	mux.HandleFunc("GET /api/parametres/import/{quoi}/modele", param(s.modeleImport))
@@ -262,6 +272,8 @@ func (s *Serveur) Handler() http.Handler {
 	mux.HandleFunc("POST /api/synchro/envoi", s.recevoir)
 	mux.HandleFunc("POST /api/synchro/groupe", s.envoyerAuGroupe)
 	mux.HandleFunc("POST /api/synchro/demandes", s.echangerDemandes)
+	mux.HandleFunc("POST /api/synchro/relais", s.prendreRelais)
+	mux.HandleFunc("POST /api/synchro/relais/reponse", s.repondreRelais)
 	mux.HandleFunc("POST /api/synchro/abonnement", s.recevoirPaiementAbonnement)
 	mux.HandleFunc("POST /api/synchro/abonnement/suivi", s.suivreAbonnementEnLigne)
 	mux.HandleFunc("GET /api/admin/paiement", s.administrateur(s.comptePaiementAdmin))
@@ -308,6 +320,9 @@ type session struct {
 	clinique    *clinique.Clinique
 	utilisateur *auth.Utilisateur
 	jeton       string
+	// distance : requête d'un médecin connecté au serveur en ligne,
+	// refaite par le serveur de la clinique.
+	distance bool
 }
 
 func sessionDe(r *http.Request) *session {
@@ -317,6 +332,15 @@ func sessionDe(r *http.Request) *session {
 // authentifie n'appelle suivant que si la requête porte une session valide.
 func (s *Serveur) authentifie(suivant http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Demande d'un médecin à distance, refaite ici par le relais : le
+		// médecin et ses droits ont été vérifiés (ExecuterRelais).
+		if se, ok := r.Context().Value(cleRelais{}).(*session); ok && !s.EnLigne {
+			if s.cliniqueFermee(w, se.clinique) {
+				return
+			}
+			suivant(w, r.WithContext(context.WithValue(r.Context(), cleContexte{}, se)))
+			return
+		}
 		cookie, err := r.Cookie(NomCookie)
 		if err != nil {
 			erreur(w, http.StatusUnauthorized, "Veuillez vous connecter.")
@@ -523,9 +547,14 @@ func (s *Serveur) moi(w http.ResponseWriter, r *http.Request) {
 
 func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *auth.Utilisateur) {
 	modules := []roles.Module{}
+	medecinDistance := s.EnLigne && u.Role == roles.Medecin
 	for _, m := range roles.Autorises(u.Role) {
 		// Abonnement et mise à jour se font sur le serveur de la clinique.
 		if s.EnLigne && m.ID == "application" {
+			continue
+		}
+		// Depuis chez lui, le médecin n'a que ses téléconsultations.
+		if medecinDistance && m.ID != "consultations" {
 			continue
 		}
 		modules = append(modules, m)
@@ -546,6 +575,10 @@ func (s *Serveur) envoyerMoi(w http.ResponseWriter, c *clinique.Clinique, u *aut
 		distance := map[string]any{"copieDu": ""}
 		if a, err := s.Plateforme.LireAbonnement(c.Code); err == nil {
 			distance["copieDu"] = a.DerniereSynchro
+		}
+		if medecinDistance {
+			distance["medecin"] = true
+			distance["joignable"] = s.Relais != nil && s.Relais.Joignable(c.Code)
 		}
 		rep["distance"] = distance
 	}
