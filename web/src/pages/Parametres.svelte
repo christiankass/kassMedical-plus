@@ -72,6 +72,7 @@
   // Copie des données sur le serveur en ligne (lecture seule pour le directeur).
   let copie = $state(null);
   let accesDistance = $state(false);
+  let medecinsDistance = $state(false);
   let erreurDistance = $state('');
 
   async function changerAccesDistance() {
@@ -80,6 +81,16 @@
       await api.accesDistance(accesDistance);
     } catch (e) {
       accesDistance = !accesDistance;
+      if (!gerer(e)) erreurDistance = e.message;
+    }
+  }
+
+  async function changerMedecinsDistance() {
+    erreurDistance = '';
+    try {
+      await api.medecinsDistance(medecinsDistance);
+    } catch (e) {
+      medecinsDistance = !medecinsDistance;
       if (!gerer(e)) erreurDistance = e.message;
     }
   }
@@ -102,6 +113,7 @@
       coord = { nom: c.nom, adresse: c.adresse, telephone: c.telephone };
       remiseMax = c.remiseMax;
       accesDistance = c.accesDistance;
+      medecinsDistance = c.medecinsDistance;
       marque = c.marqueSite;
     } catch (e) {
       if (!gerer(e)) erreur = e.message;
@@ -263,6 +275,12 @@
               <input id="p-acces-distance" type="checkbox" bind:checked={accesDistance} onchange={changerAccesDistance} />
               <span>Le directeur peut consulter cette copie depuis internet, sur app.kassmedical.com, en lecture seule
                 (avec le code de son téléphone).</span>
+            </label>
+            <label class="case case-texte">
+              <input id="p-medecins-distance" type="checkbox" bind:checked={medecinsDistance} onchange={changerMedecinsDistance} />
+              <span>Les médecins peuvent faire leurs téléconsultations depuis chez eux, sur app.kassmedical.com (avec le code
+                de leur téléphone). Ils n'y voient que leurs téléconsultations, et ce qu'ils écrivent est enregistré ici, à la
+                clinique : ce serveur doit rester allumé et relié à internet.</span>
             </label>
             {#if erreurDistance}<p class="alerte" role="alert">{erreurDistance}</p>{/if}
             {#if copie.groupe}

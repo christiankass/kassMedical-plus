@@ -40,13 +40,7 @@ func (s *Serveur) noter(c *clinique.Clinique, e audit.Entree) {
 // accesDistanceOuvert dit si la clinique est abonnée, non suspendue, et a
 // autorisé l'accès à distance. Sinon, il répond lui-même.
 func (s *Serveur) accesDistanceOuvert(w http.ResponseWriter, c *clinique.Clinique) bool {
-	a, err := s.Plateforme.LireAbonnement(c.Code)
-	if err != nil {
-		erreur(w, http.StatusUnauthorized, "Code clinique, identifiant ou mot de passe incorrect.")
-		return false
-	}
-	if a.Suspendue {
-		erreur(w, http.StatusForbidden, "L'accès à kassMedical+ est suspendu pour cette clinique. Contactez kassMedical+.")
+	if !s.abonnementOuvert(w, c) {
 		return false
 	}
 	coord, err := parametres.LireCoordonnees(c.DB)
@@ -65,6 +59,9 @@ func (s *Serveur) accesDistanceOuvert(w http.ResponseWriter, c *clinique.Cliniqu
 // distanceFermee contrôle chaque requête d'une session à distance : seul
 // le directeur, et seulement pour lire (la déconnexion mise à part).
 func (s *Serveur) distanceFermee(w http.ResponseWriter, r *http.Request, c *clinique.Clinique, u *auth.Utilisateur) bool {
+	if u.Role == roles.Medecin {
+		return s.medecinDistance(w, r, c, u)
+	}
 	if !s.accesDistanceOuvert(w, c) {
 		return true
 	}
@@ -83,7 +80,7 @@ func (s *Serveur) distanceFermee(w http.ResponseWriter, r *http.Request, c *clin
 // connexionDistance vérifie le mot de passe du directeur, puis demande le
 // code de son téléphone (étape suivante : codeDistance).
 func (s *Serveur) connexionDistance(w http.ResponseWriter, r *http.Request, c *clinique.Clinique, identifiant, mdp string) {
-	if !s.accesDistanceOuvert(w, c) {
+	if !s.abonnementOuvert(w, c) {
 		return
 	}
 	maintenant := time.Now()
@@ -125,12 +122,12 @@ func (s *Serveur) connexionDistance(w http.ResponseWriter, r *http.Request, c *c
 		erreurInterne(w, err)
 		return
 	}
-	if u.Role != roles.Directeur {
+	if u.Role != roles.Directeur && u.Role != roles.Medecin {
 		entree.Action = audit.AccesRefuse
-		entree.Details = "seul le directeur se connecte depuis internet"
+		entree.Details = "seuls le directeur et les médecins se connectent depuis internet"
 		s.noter(c, entree)
-		erreur(w, http.StatusForbidden, "Depuis internet, seul le directeur peut se connecter. "+
-			"Le reste du personnel travaille sur le serveur de la clinique.")
+	}
+	if !s.accesSelonRole(w, c, u.Role) {
 		return
 	}
 	etape, err := s.Plateforme.OuvrirAttenteDistance(c.Code, u, maintenant)
@@ -189,11 +186,7 @@ func (s *Serveur) codeDistance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Tout est revérifié : l'accès a pu être fermé pendant la saisie du code.
-	if !s.accesDistanceOuvert(w, c) {
-		return
-	}
-	if u.Role != roles.Directeur {
-		erreur(w, http.StatusForbidden, "Depuis internet, seul le directeur peut se connecter.")
+	if !s.accesSelonRole(w, c, u.Role) {
 		return
 	}
 	// La session vit dans la table sessions de la copie, qui n'est jamais

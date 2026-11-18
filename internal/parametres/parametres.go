@@ -46,6 +46,9 @@ type Coordonnees struct {
 	// AccesDistance : le directeur peut consulter la copie en ligne
 	// depuis internet (lecture seule).
 	AccesDistance bool `json:"accesDistance"`
+	// MedecinsDistance : les médecins peuvent faire leurs téléconsultations
+	// depuis chez eux, sur le serveur en ligne.
+	MedecinsDistance bool `json:"medecinsDistance"`
 	// MarqueSite (TS1, TS2…) est placée devant les numéros des nouveaux
 	// dossiers, examens et séjours. Vide : les numéros restent KM-2026-…
 	MarqueSite string `json:"marqueSite"`
@@ -55,9 +58,9 @@ type Coordonnees struct {
 func LireCoordonnees(db *sql.DB) (Coordonnees, error) {
 	var c Coordonnees
 	err := db.QueryRow(`SELECT code, nom, pays, monnaie, monnaie_secondaire, adresse, telephone, logo IS NOT NULL,
-		remise_max, acces_distance, marque_site FROM clinique LIMIT 1`).
+		remise_max, acces_distance, medecins_distance, marque_site FROM clinique LIMIT 1`).
 		Scan(&c.Code, &c.Nom, &c.Pays, &c.Monnaie, &c.MonnaieSecondaire, &c.Adresse, &c.Telephone, &c.Logo, &c.RemiseMax,
-			&c.AccesDistance, &c.MarqueSite)
+			&c.AccesDistance, &c.MedecinsDistance, &c.MarqueSite)
 	if p, ok := pays.Trouver(c.Pays); ok {
 		c.NomPays = p.Nom
 	}
@@ -98,6 +101,13 @@ func DefinirRemiseMax(db *sql.DB, pourcentage int) error {
 		return ErreurSaisie("La remise maximale doit être comprise entre 0 et 100 %.")
 	}
 	_, err := db.Exec(`UPDATE clinique SET remise_max = ?`, pourcentage)
+	return err
+}
+
+// DefinirMedecinsDistance autorise ou non les médecins à faire leurs
+// téléconsultations depuis chez eux.
+func DefinirMedecinsDistance(db *sql.DB, autorise bool) error {
+	_, err := db.Exec(`UPDATE clinique SET medecins_distance = ?`, autorise)
 	return err
 }
 

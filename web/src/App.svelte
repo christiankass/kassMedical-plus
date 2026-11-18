@@ -132,7 +132,9 @@
     <nav class="menu" aria-label="Menu principal">
       <Marque />
       <p class="clinique">{moi.clinique.nom}</p>
-      <a class="lien" href="#/" class:actif={route.page === 'accueil'}><Icone nom="accueil" />Tableau de bord</a>
+      {#if !moi.distance?.medecin}
+        <a class="lien" href="#/" class:actif={route.page === 'accueil'}><Icone nom="accueil" />Tableau de bord</a>
+      {/if}
       {#each menu as g (g.titre)}
         <span class="groupe">{g.titre}</span>
         {#each g.modules as m (m.id)}
@@ -150,7 +152,13 @@
         <button class="discret" onclick={deconnecter}>Se déconnecter</button>
       </header>
       <main>
-        {#if moi.distance}
+        {#if moi.distance?.medecin}
+          <p class="bandeau-distance" role="status">
+            <Icone nom="internet" />
+            <span><strong>Téléconsultation depuis chez vous.</strong>
+              Vous ne voyez que vos téléconsultations. Ce que vous écrivez est enregistré directement à la clinique.</span>
+          </p>
+        {:else if moi.distance}
           <p class="bandeau-distance" role="status">
             <Icone nom="internet" />
             <span><strong>Consultation depuis internet, en lecture seule.</strong>
@@ -165,6 +173,9 @@
           {#key route.id}
             <Module id={route.id} sous={route.sous} {moi} onSessionPerdue={sessionPerdue} />
           {/key}
+        {:else if moi.distance?.medecin}
+          <!-- Depuis chez lui, le médecin arrive sur ses téléconsultations. -->
+          <Module id="consultations" {moi} onSessionPerdue={sessionPerdue} />
         {:else}
           <Accueil {moi} />
         {/if}

@@ -8,7 +8,8 @@
 
   // Une consultation, de l'ouverture à la clôture. Les textes
   // s'enregistrent tout seuls quand le médecin s'arrête d'écrire.
-  let { id, onSessionPerdue } = $props();
+  // distance : médecin connecté depuis chez lui (seulement ses téléconsultations).
+  let { id, onSessionPerdue, distance = false } = $props();
 
   let d = $state(null); // { consultation, modifiable, auteur, contexte }
   let refs = $state(null);
@@ -258,7 +259,7 @@
         <span class="puce actif">Clôturée le {dateHeure(c.clotureLe)}</span>
       {/if}
       <span class="petit">{c.medecin}</span>
-      <a class="petit" href="#/module/patients/{c.patient.id}">Ouvrir le dossier</a>
+      {#if !distance}<a class="petit" href="#/module/patients/{c.patient.id}">Ouvrir le dossier</a>{/if}
     </div>
   </div>
 
@@ -387,8 +388,8 @@
                     <div class="rendu-labo">
                       <ResultatsExamen rendu={e.laboratoire} type={e.type} urlImage={(im) => `/api/laboratoire/analyses/${e.laboratoire.analyseId}/images/${im.id}`} />
                       <span class="petit">
-                        Validé par {e.laboratoire.validePar}, {dateHeure(e.laboratoire.valideLe)} ·
-                        <a href="#/imprimer/resultats/{id}/{e.type}" target="_blank" rel="noopener">Imprimer la fiche</a>
+                        Validé par {e.laboratoire.validePar}, {dateHeure(e.laboratoire.valideLe)}
+                        {#if !distance}· <a href="#/imprimer/resultats/{id}/{e.type}" target="_blank" rel="noopener">Imprimer la fiche</a>{/if}
                       </span>
                     </div>
                   {/if}

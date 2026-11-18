@@ -50,7 +50,7 @@
   {/key}
 {:else if module?.id === 'consultations' && sous}
   {#key sous}
-    <Consultation id={sous} {onSessionPerdue} />
+    <Consultation id={sous} {onSessionPerdue} distance={!!moi?.distance?.medecin} />
   {/key}
 {:else if module}
   {#if !['patients', 'rendez-vous', 'consultations'].includes(module.id)}
@@ -64,7 +64,7 @@
   {:else if module.id === 'rendez-vous'}
     <RendezVous {sous} {onSessionPerdue} />
   {:else if module.id === 'consultations'}
-    <Consultations {onSessionPerdue} />
+    <Consultations {onSessionPerdue} distance={!!moi?.distance?.medecin} />
   {:else if module.id === 'patients'}
     <Patients {onSessionPerdue} />
   {:else if module.id === 'pharmacie'}

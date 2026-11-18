@@ -68,25 +68,38 @@ jobs:
             --repo christiankass/kassmedical-versions --latest \
             --title "Version n° $NUMERO" --notes "$NOTES"
 
-      # L'exécutable sert seulement à l'essai Windows ci-dessous : on le
-      # garde un jour (et non 90) pour ne pas remplir le quota de stockage
-      # de GitHub. Placé après la publication, pour qu'un quota plein ne
-      # bloque jamais la mise à jour des cliniques.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kassmedical-windows
-          path: kassmedical.exe
-          retention-days: 1
-
   # Essai réel sur Windows : installation comme service, réponse du
   # serveur, puis désinstallation.
   essai-windows:
     runs-on: windows-latest
     needs: construire
+    env:
+      NUMERO: ${{ github.run_number }}
     steps:
-      - uses: actions/download-artifact@v4
+      # L'exécutable est reconstruit ici plutôt que passé par un artefact :
+      # le stockage des artefacts de GitHub est limité, et un quota plein
+      # faisait échouer toute la vérification.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
-          name: kassmedical-windows
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Écrans Svelte
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Exécutable Windows
+        shell: bash
+        run: go build -ldflags="-s -w -X github.com/christiankass/kassmedical-plus/internal/miseajour.Numero=$NUMERO" -o kassmedical.exe ./cmd/kassmedical
 
       - name: Installer comme service
         shell: pwsh
