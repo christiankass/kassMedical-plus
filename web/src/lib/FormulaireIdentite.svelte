@@ -1,4 +1,5 @@
 <script>
+  import { majuscules } from './majuscules.js';
   // Champs de l'identité d'un patient, pour la création et la modification.
   // Les champs principaux d'abord ; le reste est replié pour aller vite à
   // l'accueil.
@@ -9,9 +10,9 @@
 
 <div class="pile">
   <div class="grille-champs">
-    <label class="champ">Nom <input id="{prefixe}-nom" bind:value={identite.nom} required autocomplete="off" /></label>
-    <label class="champ">Post-nom <input id="{prefixe}-postnom" bind:value={identite.postNom} autocomplete="off" /></label>
-    <label class="champ">Prénom <input id="{prefixe}-prenom" bind:value={identite.prenom} autocomplete="off" /></label>
+    <label class="champ">Nom <input id="{prefixe}-nom" use:majuscules class="maj" bind:value={identite.nom} required autocomplete="off" /></label>
+    <label class="champ">Post-nom <input id="{prefixe}-postnom" use:majuscules class="maj" bind:value={identite.postNom} autocomplete="off" /></label>
+    <label class="champ">Prénom <input id="{prefixe}-prenom" use:majuscules class="maj" bind:value={identite.prenom} autocomplete="off" /></label>
   </div>
   <div class="grille-champs">
     <fieldset class="champ choix-sexe">
@@ -33,8 +34,8 @@
     <summary>Autres informations (adresse, profession, personne à prévenir…)</summary>
     <div class="pile" style="padding-top:0.9rem">
       <div class="grille-champs">
-        <label class="champ">Lieu de naissance <input id="{prefixe}-lieu" bind:value={identite.lieuNaissance} /></label>
-        <label class="champ">Nationalité <input id="{prefixe}-nationalite" bind:value={identite.nationalite} /></label>
+        <label class="champ">Lieu de naissance <input id="{prefixe}-lieu" use:majuscules class="maj" bind:value={identite.lieuNaissance} /></label>
+        <label class="champ">Nationalité <input id="{prefixe}-nationalite" use:majuscules class="maj" bind:value={identite.nationalite} /></label>
         <label class="champ">
           État civil
           <select id="{prefixe}-etatcivil" bind:value={identite.etatCivil}>
@@ -42,7 +43,7 @@
             {#each etatsCivils as e (e)}<option value={e}>{e}</option>{/each}
           </select>
         </label>
-        <label class="champ">Profession <input id="{prefixe}-profession" bind:value={identite.profession} /></label>
+        <label class="champ">Profession <input id="{prefixe}-profession" use:majuscules class="maj" bind:value={identite.profession} /></label>
       </div>
       <div class="grille-champs">
         <label class="champ">Deuxième téléphone <input id="{prefixe}-tel2" type="tel" bind:value={identite.telephone2} /></label>
@@ -50,19 +51,27 @@
         <label class="champ">E-mail <input id="{prefixe}-email" type="email" bind:value={identite.email} /></label>
       </div>
       <div class="grille-champs">
-        <label class="champ">Ville <input id="{prefixe}-ville" bind:value={identite.ville} /></label>
-        <label class="champ">Commune <input id="{prefixe}-commune" bind:value={identite.commune} /></label>
-        <label class="champ">Adresse <input id="{prefixe}-adresse" bind:value={identite.adresse} placeholder="Avenue, numéro, quartier" /></label>
+        <label class="champ">Ville <input id="{prefixe}-ville" use:majuscules class="maj" bind:value={identite.ville} /></label>
+        <label class="champ">Commune <input id="{prefixe}-commune" use:majuscules class="maj" bind:value={identite.commune} /></label>
+        <label class="champ">Adresse <input id="{prefixe}-adresse" use:majuscules class="maj" bind:value={identite.adresse} placeholder="Avenue, numéro, quartier" /></label>
       </div>
       <div class="grille-champs">
-        <label class="champ">Personne à prévenir <input id="{prefixe}-contact" bind:value={identite.contactNom} /></label>
+        <label class="champ">Personne à prévenir <input id="{prefixe}-contact" use:majuscules class="maj" bind:value={identite.contactNom} /></label>
         <label class="champ">Son téléphone <input id="{prefixe}-contacttel" type="tel" bind:value={identite.contactTelephone} /></label>
         <label class="champ">
           Autre n° de dossier
-          <input id="{prefixe}-fosa" bind:value={identite.numeroFosa} />
+          <input id="{prefixe}-fosa" use:majuscules class="maj" bind:value={identite.numeroFosa} />
           <span class="aide">Son numéro de dossier dans un autre registre (cahier, autre logiciel, autre centre), s'il en a un. On peut le taper dans la recherche.</span>
         </label>
       </div>
     </div>
   </details>
 </div>
+
+<style>
+  /* Les anciens dossiers saisis en minuscules s'affichent aussi en
+     majuscules ici ; ils seront enregistrés ainsi à la prochaine
+     modification. */
+  input.maj { text-transform: uppercase; }
+  input.maj::placeholder { text-transform: none; }
+</style>

@@ -178,7 +178,7 @@ func TestEspacePatientEnLigne(t *testing.T) {
 		MisAJourLe string `json:"misAJourLe"`
 	}
 	if st := envoyerJSON(t, pat, "GET", srvEnLigne.URL+"/api/patient/moi", nil, &moi); st != http.StatusOK ||
-		moi.Patient.NomComplet != "MBUYI Kalenga Joséphine" || moi.MisAJourLe == "" {
+		moi.Patient.NomComplet != "MBUYI KALENGA JOSÉPHINE" || moi.MisAJourLe == "" {
 		t.Fatalf("moi en ligne : %d %+v", st, moi)
 	}
 	if s := statut(t, pat, srvEnLigne.URL+"/api/patient/dossier"); s != http.StatusOK {

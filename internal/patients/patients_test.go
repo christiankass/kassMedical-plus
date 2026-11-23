@@ -56,7 +56,7 @@ func TestNumerosSuccessifs(t *testing.T) {
 	if p1.Numero != fmt.Sprintf("KM-%d-00001", annee) || p2.Numero != fmt.Sprintf("KM-%d-00002", annee) {
 		t.Fatalf("numéros : %s, %s", p1.Numero, p2.Numero)
 	}
-	if p1.NomComplet() != "MBUYI Kalenga Joséphine" {
+	if p1.NomComplet() != "MBUYI KALENGA JOSÉPHINE" {
 		t.Fatalf("nom complet : %q", p1.NomComplet())
 	}
 }

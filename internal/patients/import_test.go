@@ -59,7 +59,7 @@ func TestImporter(t *testing.T) {
 		t.Fatalf("import : %+v %v", r, err)
 	}
 	l, _ := Chercher(db, "PS-1", false)
-	if len(l) != 1 || l[0].NomComplet != "KABEYA Paul" || l[0].Organisme != "Brasserie du Fleuve" {
+	if len(l) != 1 || l[0].NomComplet != "KABEYA PAUL" || l[0].Organisme != "Brasserie du Fleuve" {
 		t.Fatalf("recherche par ancien numéro : %+v %+v", l, r)
 	}
 	p, _ := Lire(db, l[0].ID)
