@@ -115,8 +115,10 @@ func TestDoublons(t *testing.T) {
 func TestRecherche(t *testing.T) {
 	db := base(t)
 	p, _ := Creer(db, josephine(), "accueil", false)
-	Creer(db, Identite{Nom: "Nzuzi", Prenom: "Patrick", Sexe: "M", Telephone1: "+243 99 123 4567"}, "accueil", false)
+	Creer(db, Identite{Nom: "Nzuzi", Prenom: "Patrick", Sexe: "M", Telephone1: "+243 99 123 4567", NumeroFOSA: "REG-2019/77"}, "accueil", false)
 	cas := map[string]int{
+		"reg-2019/77":       1,
+		"REG-2019":          1,
 		"mbuyi":             1,
 		"JOSEPHINE kalenga": 1,
 		"joséph":            1,

@@ -788,6 +788,12 @@ CREATE INDEX lignes_facture_source ON lignes_facture(source, source_id);
 	// 28 : les médecins peuvent faire leurs téléconsultations depuis chez
 	// eux, sur le serveur en ligne (choix du directeur).
 	`ALTER TABLE clinique ADD COLUMN medecins_distance INTEGER NOT NULL DEFAULT 0;`,
+
+	// 29 : l'« autre numéro » du patient (ancien « numéro FOSA ») se
+	// retrouve dans la recherche. Les numéros sont surtout des chiffres et
+	// des lettres sans accent : lower() suffit.
+	`UPDATE patients SET recherche = recherche || ' ' || lower(trim(numero_fosa))
+		WHERE trim(numero_fosa) <> '' AND instr(recherche, lower(trim(numero_fosa))) = 0;`,
 }
 
 const migrationPaiementMobile = `

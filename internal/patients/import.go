@@ -34,7 +34,7 @@ var ChampsImport = []tableur.Champ{
 	{Cle: "adresse", Titre: "Adresse", Autres: []string{"Avenue", "Domicile", "Adresse complète"}, Exemple: "12, av. de la Paix"},
 	{Cle: "contactnom", Titre: "Personne à prévenir", Autres: []string{"Personne de contact", "Contact urgence", "En cas d'urgence"}, Exemple: "MBUYI Jean (époux)"},
 	{Cle: "contacttel", Titre: "Téléphone à prévenir", Autres: []string{"Téléphone personne à prévenir", "Tél urgence", "Téléphone urgence", "Téléphone du contact"}, Exemple: "+243 990 000 002"},
-	{Cle: "fosa", Titre: "Numéro FOSA", Autres: []string{"FOSA"}},
+	{Cle: "fosa", Titre: "Autre n° de dossier", Autres: []string{"Autre numéro", "Numéro FOSA", "FOSA", "N° FOSA", "Autre n°", "Numéro registre", "N° registre"}},
 	{Cle: "organisme", Titre: "Organisme", Autres: []string{"Entreprise", "Société", "Mutuelle", "Assurance", "Convention", "Employeur", "Organisme payeur", "Prise en charge"}, Exemple: "Brasserie du Fleuve"},
 	{Cle: "matricule", Titre: "Matricule", Autres: []string{"N° matricule", "Matricule agent", "Numéro adhérent", "N° adhérent"}, Exemple: "BF-2201"},
 }

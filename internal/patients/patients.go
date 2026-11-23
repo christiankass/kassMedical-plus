@@ -100,7 +100,7 @@ func (i *Identite) nettoyer(aujourdhui time.Time) error {
 		{"La commune", &i.Commune, false, 60},
 		{"L'adresse", &i.Adresse, false, 200},
 		{"Le nom de la personne à prévenir", &i.ContactNom, false, 100},
-		{"Le numéro FOSA", &i.NumeroFOSA, false, 40},
+		{"L'autre numéro de dossier", &i.NumeroFOSA, false, 40},
 		{"L'e-mail", &i.Email, false, 120},
 	}
 	for _, c := range champs {
@@ -157,13 +157,16 @@ func chiffres(s string) string {
 }
 
 // texteRecherche fabrique le texte sur lequel porte la recherche : noms
-// sans accents, numéro du dossier, et téléphones sans espaces. Les
+// sans accents, numéro du dossier, ancien et autre numéro, et téléphones sans espaces. Les
 // numéros sont aussi gardés sans l'indicatif du pays (« 0810000000 »
 // retrouve « +243 81 000 0000 »).
 func texteRecherche(numero, ancien string, i Identite) string {
 	morceaux := []string{parametres.Cle(i.Nom + " " + i.PostNom + " " + i.Prenom), strings.ToLower(numero)}
 	if ancien != "" {
 		morceaux = append(morceaux, parametres.Cle(ancien))
+	}
+	if i.NumeroFOSA != "" {
+		morceaux = append(morceaux, parametres.Cle(i.NumeroFOSA))
 	}
 	for _, t := range []string{i.Telephone1, i.Telephone2, i.Telephone3} {
 		if c := chiffres(t); c != "" {
