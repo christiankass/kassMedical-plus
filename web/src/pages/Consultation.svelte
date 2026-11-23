@@ -339,7 +339,7 @@
         <div class="pile corps-partie">
           {#if ctx.constantes}
             <div class="constantes-rappel">
-              <span class="petit">Constantes du {dateHeure(ctx.constantes.priseLe)}</span>
+              <span class="petit">Constantes vitales du {dateHeure(ctx.constantes.priseLe)}</span>
               <div class="rangee" style="gap:0.4rem 1rem">
                 {#each CONSTANTES as k (k.cle)}
                   {@const v = valeurConstante(k.cle, ctx.constantes)}
@@ -350,7 +350,7 @@
               </div>
             </div>
           {:else if modifiable}
-            <p class="petit">Pas de constantes prises. L'infirmier peut les saisir dans le dossier du patient.</p>
+            <p class="petit">Pas de constantes vitales prises. L'infirmier peut les saisir dans le dossier du patient.</p>
           {/if}
           {#if modifiable}
             <textarea id="c-examen" rows="4" aria-label="Examen physique" bind:value={sections.examenPhysique} oninput={modifie} placeholder="État général, conjonctives, auscultation, abdomen…"></textarea>
