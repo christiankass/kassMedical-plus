@@ -105,8 +105,8 @@ func nouveauCode() (string, error) {
 	return sb.String(), nil
 }
 
-// normaliserCode enlève espaces et tirets et met en majuscules, pour
-// accepter le code tel que le patient le tape.
+// normaliserCode enlève espaces, tirets et points et met en majuscules,
+// pour accepter le code (ou le numéro de dossier) tel que le patient le tape.
 func normaliserCode(code string) string {
 	code = strings.ToUpper(code)
 	return strings.Map(func(r rune) rune {
@@ -173,7 +173,9 @@ var hashLeurre, _ = bcrypt.GenerateFromPassword([]byte("LEURRE26"), bcrypt.Defau
 // Authentifier vérifie le numéro de dossier et le code. Le numéro du
 // dossier est renvoyé (même en cas d'échec, s'il existe) pour le journal.
 func Authentifier(db *sql.DB, numero, code string) (patientID int64, numeroDossier string, err error) {
-	numero = strings.ToUpper(strings.TrimSpace(numero))
+	// Le patient peut taper le numéro avec ou sans tirets (KM202600412
+	// ou km-2026-00412) : on compare sans tirets ni espaces.
+	numero = normaliserCode(numero)
 	var (
 		hash   string
 		actif  bool
@@ -183,7 +185,7 @@ func Authentifier(db *sql.DB, numero, code string) (patientID int64, numeroDossi
 	err = db.QueryRow(`SELECT p.id, p.numero, a.code_hash, a.actif AND p.actif, coalesce(c.echecs, 0), c.bloque_jusqua
 		FROM patients p JOIN acces_patients a ON a.patient_id = p.id
 		LEFT JOIN connexions_patients c ON c.patient_id = p.id
-		WHERE upper(p.numero) = ?`, numero).Scan(&patientID, &numeroDossier, &hash, &actif, &echecs, &bloque)
+		WHERE replace(replace(replace(upper(p.numero), '-', ''), ' ', ''), '.', '') = ?`, numero).Scan(&patientID, &numeroDossier, &hash, &actif, &echecs, &bloque)
 	if errors.Is(err, sql.ErrNoRows) {
 		bcrypt.CompareHashAndPassword(hashLeurre, []byte(code))
 		return 0, "", ErrIdentifiants
