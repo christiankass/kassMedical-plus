@@ -58,6 +58,12 @@ func TestEspacePatient(t *testing.T) {
 	if st := connecterPatient(t, pat, srv.URL, "demo", strings.ToLower(numero), strings.ToLower(strings.ReplaceAll(fiche.Code, "-", ""))); st != http.StatusOK {
 		t.Fatalf("connexion du patient : %d", st)
 	}
+	// Numéro tapé sans tirets, ou avec des espaces : accepté aussi.
+	for _, n := range []string{strings.ReplaceAll(numero, "-", ""), strings.ReplaceAll(strings.ToLower(numero), "-", " ")} {
+		if st := connecterPatient(t, nouveauClient(), srv.URL, "demo", n, fiche.Code); st != http.StatusOK {
+			t.Fatalf("connexion avec le numéro %q : %d", n, st)
+		}
+	}
 	var dossier struct {
 		Prochains []struct {
 			Debut string `json:"debut"`

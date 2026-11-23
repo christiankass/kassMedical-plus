@@ -1,5 +1,6 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
+  import { formaterCode, formaterNumero, tirets } from '../lib/tirets.js';
   import { api, date, dateHeure, heure, jourLong, majuscule, montant, age } from '../lib/api.js';
   import { libellesStatut, libellesMode, telephoneLisible } from '../lib/caisse.js';
   import Marque from '../lib/Marque.svelte';
@@ -272,11 +273,12 @@
       {/if}
       <label class="champ">
         Numéro de dossier
-        <input id="numero" bind:value={numero} placeholder="KM-2026-00412" autocomplete="username" autocapitalize="characters" spellcheck="false" required />
+        <input id="numero" bind:value={numero} use:tirets={formaterNumero} placeholder="KM-2026-00412" maxlength="16" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" required />
       </label>
       <label class="champ">
         Code d'accès
-        <input id="code" bind:value={code} placeholder="K7M2-QX9P" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required class="mono" />
+        <input id="code" bind:value={code} use:tirets={formaterCode} placeholder="K7M2-QX9P" maxlength="9" autocomplete="current-password" autocapitalize="characters" autocorrect="off" spellcheck="false" required class="mono" />
+        <span class="aide">Tapez les lettres et les chiffres : les tirets se placent tout seuls.</span>
         <span class="aide">Code perdu ? Demandez-en un nouveau à l'accueil de la clinique.</span>
       </label>
       <button type="submit" disabled={envoi}>{envoi ? 'Ouverture…' : 'Ouvrir mon espace'}</button>
