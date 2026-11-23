@@ -629,6 +629,15 @@ func ecrans() http.Handler {
 				r.URL.Path = "/"
 			}
 		}
+		// index.html est toujours redemandé au serveur : sinon un
+		// téléphone (Safari surtout) garde l'ancienne version des écrans
+		// après une mise à jour. Les fichiers de assets/ portent une
+		// empreinte dans leur nom : ils peuvent rester en cache.
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		statique.ServeHTTP(w, r)
 	})
 }
