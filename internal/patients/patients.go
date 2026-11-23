@@ -62,7 +62,8 @@ type Patient struct {
 	CreePar string `json:"creePar"`
 }
 
-// NomComplet renvoie « NOM Post-nom Prénom ».
+// NomComplet renvoie « NOM POST-NOM PRÉNOM » (les anciens dossiers
+// saisis en minuscules gardent leur post-nom et prénom tels quels).
 func (i Identite) NomComplet() string {
 	return strings.Join(strings.Fields(strings.ToUpper(i.Nom)+" "+i.PostNom+" "+i.Prenom), " ")
 }
@@ -88,23 +89,30 @@ func (i *Identite) nettoyer(aujourdhui time.Time) error {
 		valeur *string
 		oblig  bool
 		max    int
+		// majuscules : le texte est enregistré en MAJUSCULES (choix de
+		// la clinique : fiches plus lisibles et homogènes). Pas l'e-mail
+		// ni l'état civil, qui vient d'une liste.
+		majuscules bool
 	}{
-		{"Le nom", &i.Nom, true, 60},
-		{"Le post-nom", &i.PostNom, false, 60},
-		{"Le prénom", &i.Prenom, false, 60},
-		{"Le lieu de naissance", &i.LieuNaissance, false, 80},
-		{"La nationalité", &i.Nationalite, false, 60},
-		{"La profession", &i.Profession, false, 80},
-		{"L'état civil", &i.EtatCivil, false, 30},
-		{"La ville", &i.Ville, false, 60},
-		{"La commune", &i.Commune, false, 60},
-		{"L'adresse", &i.Adresse, false, 200},
-		{"Le nom de la personne à prévenir", &i.ContactNom, false, 100},
-		{"L'autre numéro de dossier", &i.NumeroFOSA, false, 40},
-		{"L'e-mail", &i.Email, false, 120},
+		{"Le nom", &i.Nom, true, 60, true},
+		{"Le post-nom", &i.PostNom, false, 60, true},
+		{"Le prénom", &i.Prenom, false, 60, true},
+		{"Le lieu de naissance", &i.LieuNaissance, false, 80, true},
+		{"La nationalité", &i.Nationalite, false, 60, true},
+		{"La profession", &i.Profession, false, 80, true},
+		{"L'état civil", &i.EtatCivil, false, 30, false},
+		{"La ville", &i.Ville, false, 60, true},
+		{"La commune", &i.Commune, false, 60, true},
+		{"L'adresse", &i.Adresse, false, 200, true},
+		{"Le nom de la personne à prévenir", &i.ContactNom, false, 100, true},
+		{"L'autre numéro de dossier", &i.NumeroFOSA, false, 40, true},
+		{"L'e-mail", &i.Email, false, 120, false},
 	}
 	for _, c := range champs {
 		v := strings.Join(strings.Fields(*c.valeur), " ")
+		if c.majuscules {
+			v = strings.ToUpper(v)
+		}
 		if c.oblig && v == "" {
 			return ErreurSaisie(c.nom + " est obligatoire.")
 		}

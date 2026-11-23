@@ -216,7 +216,7 @@ func TestDossierModifieDansDeuxSites(t *testing.T) {
 	}{{ts1.DB, p.ID}, {ts2.DB, id2}} {
 		q, _ := patients.Lire(site.db, site.id)
 		m, _ := patients.LireInfosMedicales(site.db, site.id)
-		if q.Telephone1 != "0833333333" || q.Profession != "Enseignante" || m.AntecedentsMedicaux != "Asthme, diabète" || q.Nom != "KABEYA" && q.Nom != "Kabeya" {
+		if q.Telephone1 != "0833333333" || q.Profession != "ENSEIGNANTE" || m.AntecedentsMedicaux != "Asthme, diabète" || q.Nom != "KABEYA" && q.Nom != "Kabeya" {
 			t.Fatalf("dossier après fusion : %+v %+v", q.Identite, m)
 		}
 	}

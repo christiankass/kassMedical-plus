@@ -100,7 +100,7 @@ func TestRendezVousEtConflits(t *testing.T) {
 	}
 	r := l[0]
 	if r.ID != id || r.Motif != "contrôle tension" || r.Medecin != "Dr Tshibanda" || r.Salle != "Cabinet 1" ||
-		r.Patient.NomComplet != "MBUYI Joséphine" || r.Patient.Age != 38 {
+		r.Patient.NomComplet != "MBUYI JOSÉPHINE" || r.Patient.Age != 38 {
 		t.Fatalf("rendez-vous lu : %+v", r)
 	}
 	// Annulé, le créneau se libère.

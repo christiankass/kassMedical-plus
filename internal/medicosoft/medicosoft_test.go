@@ -131,7 +131,7 @@ func TestImporter(t *testing.T) {
 		Scan(&id, &numero, &ancien, &etat, &ville, &commune, &profession); err != nil {
 		t.Fatal(err)
 	}
-	if ancien != "CPAP23000001" || etat != "Marié(e)" || ville != "Kinshasa" || commune != "Lemba" || profession != "Enseignant" {
+	if ancien != "CPAP23000001" || etat != "Marié(e)" || ville != "KINSHASA" || commune != "LEMBA" || profession != "ENSEIGNANT" {
 		t.Errorf("patient : %s %s %s %s %s", ancien, etat, ville, commune, profession)
 	}
 	// Les deux consultations (dont celle de la fiche en double) vont au même dossier.

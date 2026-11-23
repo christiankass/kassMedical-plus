@@ -65,7 +65,7 @@ func TestImportParLeServeur(t *testing.T) {
 		NomComplet string `json:"nomComplet"`
 	}
 	envoyerJSON(t, acc, "GET", srv.URL+"/api/patients?q=PS-0412", nil, &trouves)
-	if len(trouves) != 1 || trouves[0].NomComplet != "MBUYI KALONJI Grâce" {
+	if len(trouves) != 1 || trouves[0].NomComplet != "MBUYI KALONJI GRÂCE" {
 		t.Fatalf("recherche par ancien numéro : %+v", trouves)
 	}
 	// Le même fichier une seconde fois : tout est reconnu.

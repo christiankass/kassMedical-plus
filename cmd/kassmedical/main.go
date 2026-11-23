@@ -13,10 +13,12 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -30,6 +32,7 @@ import (
 	"github.com/christiankass/kassmedical-plus/internal/clinique"
 	"github.com/christiankass/kassmedical-plus/internal/coffre"
 	"github.com/christiankass/kassmedical-plus/internal/miseajour"
+	"github.com/christiankass/kassmedical-plus/internal/patients"
 	"github.com/christiankass/kassmedical-plus/internal/plateforme"
 	"github.com/christiankass/kassmedical-plus/internal/relais"
 	"github.com/christiankass/kassmedical-plus/internal/sauvegarde"
@@ -253,7 +256,19 @@ func executer(o *options, arret <-chan struct{}) {
 	}
 	if !o.enLigne {
 		// Chaque changement est noté pour partir vers le serveur en ligne.
-		registre.Preparer = synchro.Preparer
+		// Les anciennes fiches patients passent ensuite en majuscules
+		// (une seule fois : il n'y a plus rien à faire après).
+		registre.Preparer = func(db *sql.DB) error {
+			if err := synchro.Preparer(db); err != nil {
+				return err
+			}
+			if n, err := patients.MettreEnMajuscules(db); err != nil {
+				log.Printf("fiches patients en majuscules : %v", err)
+			} else if n > 0 {
+				log.Printf("%d fiche(s) patient mise(s) en majuscules", n)
+			}
+			return nil
+		}
 	} else {
 		// Les lignes du dossier médical sont notées pour partir vers
 		// les autres sites du même groupe.

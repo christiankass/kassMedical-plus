@@ -50,7 +50,7 @@ func TestAccueilCreeEtCherche(t *testing.T) {
 	// Recherche par numéro de téléphone (format local).
 	var liste []map[string]any
 	envoyerJSON(t, acc, "GET", srv.URL+"/api/patients?q=0812345678", nil, &liste)
-	if len(liste) != 1 || liste[0]["nomComplet"] != "MBUYI Kalenga Joséphine" {
+	if len(liste) != 1 || liste[0]["nomComplet"] != "MBUYI KALENGA JOSÉPHINE" {
 		t.Fatalf("recherche : %v", liste)
 	}
 	// Le caissier n'a pas accès au module.
