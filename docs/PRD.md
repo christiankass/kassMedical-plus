@@ -92,7 +92,7 @@ Une *user story* est une phrase simple : « En tant que [rôle], je veux [action
 - En tant qu'administrateur kassMedical+, je veux suspendre l'accès d'une clinique qui ne paie plus son abonnement, sans effacer ses données.
 
 **Patients et dossier médical** (Module 1 du CDCF)
-- En tant que réceptionniste, je veux créer une fiche patient avec un identifiant unique dans ma clinique, pour ne jamais créer de doublon. La fiche contient : nom, post-nom et prénom, sexe, date et lieu de naissance, nationalité, jusqu'à 3 téléphones, e-mail, profession, état civil, ville, commune et adresse, personne à prévenir et son téléphone, numéro FOSA si la clinique en a un.
+- En tant que réceptionniste, je veux créer une fiche patient avec un identifiant unique dans ma clinique, pour ne jamais créer de doublon. La fiche contient : nom, post-nom et prénom, sexe, date et lieu de naissance, nationalité, jusqu'à 3 téléphones, e-mail, profession, état civil, ville, commune et adresse, personne à prévenir et son téléphone, autre numéro de dossier (cahier, autre logiciel, autre centre) s'il en a un.
 - En tant que réceptionniste, je veux indiquer si le patient est **privé** ou **conventionné**, et dans ce cas l'organisme qui le prend en charge (entreprise, mutuelle), en gardant l'historique des changements.
 - En tant que réceptionniste, je veux joindre des documents au dossier (scan, PDF, photo) et désactiver un patient sans effacer son dossier.
 - En tant que réceptionniste, je veux retrouver un patient par nom, téléphone ou identifiant en quelques secondes.

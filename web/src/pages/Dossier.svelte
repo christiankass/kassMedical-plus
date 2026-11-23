@@ -685,7 +685,7 @@
             ['Nationalité', p.nationalite], ['État civil', p.etatCivil], ['Profession', p.profession],
             ['Téléphones', [p.telephone1, p.telephone2, p.telephone3].filter(Boolean).join(' · ')], ['E-mail', p.email],
             ['Adresse', [p.adresse, p.commune, p.ville].filter(Boolean).join(', ')],
-            ['Personne à prévenir', [p.contactNom, p.contactTelephone].filter(Boolean).join(' · ')], ['Numéro FOSA', p.numeroFosa],
+            ['Personne à prévenir', [p.contactNom, p.contactTelephone].filter(Boolean).join(' · ')], ['Autre n° de dossier', p.numeroFosa],
           ] as [libelle, valeur] (libelle)}
             <div><dt class="etiquette">{libelle}</dt><dd>{valeur || '—'}</dd></div>
           {/each}

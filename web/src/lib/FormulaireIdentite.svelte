@@ -58,9 +58,9 @@
         <label class="champ">Personne à prévenir <input id="{prefixe}-contact" bind:value={identite.contactNom} /></label>
         <label class="champ">Son téléphone <input id="{prefixe}-contacttel" type="tel" bind:value={identite.contactTelephone} /></label>
         <label class="champ">
-          Numéro FOSA
+          Autre n° de dossier
           <input id="{prefixe}-fosa" bind:value={identite.numeroFosa} />
-          <span class="aide">Numéro du patient dans la formation sanitaire d'origine, s'il en a un.</span>
+          <span class="aide">Son numéro de dossier dans un autre registre (cahier, autre logiciel, autre centre), s'il en a un. On peut le taper dans la recherche.</span>
         </label>
       </div>
     </div>
