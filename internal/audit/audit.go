@@ -39,6 +39,7 @@ const (
 	// Étape 3
 	CreationPatient      = "creation_patient"
 	ModificationPatient  = "modification_patient"
+	MajusculesPatients   = "majuscules_patients" // anciennes fiches patients mises en majuscules (une fois, à la mise à jour)
 	OuvertureDossier     = "ouverture_dossier"
 	ModificationMedicale = "modification_medicale"
 	AjoutConstantes      = "ajout_constantes"
