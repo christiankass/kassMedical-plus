@@ -88,7 +88,7 @@
       ? [
           ...(d.droits.voitMedical
             ? [
-                { id: 'constantes', titre: 'Constantes' },
+                { id: 'constantes', titre: 'Constantes vitales' },
                 { id: 'consultations', titre: `Consultations${m?.consultations.length ? ` (${m.consultations.length})` : ''}` },
                 { id: 'examens', titre: "Résultats d'examens" },
                 { id: 'medical', titre: 'Antécédents et allergies' },
@@ -236,7 +236,7 @@
       }
       valeurs[c.cle] = n;
     }
-    if (await agir(() => api.patients.constantes(id, valeurs), 'Constantes enregistrées.')) saisie = saisieVide();
+    if (await agir(() => api.patients.constantes(id, valeurs), 'Constantes vitales enregistrées.')) saisie = saisieVide();
   }
 
   let historique = $derived([...(m?.constantes ?? [])].reverse()); // la plus récente d'abord
@@ -327,7 +327,7 @@
     {#if d.droits.saisitConstantes}
       <form class="panneau" onsubmit={enregistrerConstantes}>
         <div class="entete">
-          <h2>Nouvelle prise de constantes</h2>
+          <h2>Nouvelle prise de constantes vitales</h2>
           <span class="petit">Remplissez seulement ce qui a été mesuré. La date et l'heure sont ajoutées toutes seules.</span>
         </div>
         {#if erreurSaisie}<p class="alerte" role="alert">{erreurSaisie}</p>{/if}
@@ -342,7 +342,7 @@
             </label>
           {/each}
         </div>
-        <div><button type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer les constantes'}</button></div>
+        <div><button type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer les constantes vitales'}</button></div>
       </form>
     {/if}
 
@@ -608,7 +608,7 @@
         {/if}
 
         {#if s.constantes.length}
-          <h3 style="margin:0">Dernières constantes</h3>
+          <h3 style="margin:0">Dernières constantes vitales</h3>
           {#each s.constantes.slice(0, 1) as c (c.priseLe)}
             <p style="margin:0">
               <span class="petit">{dateHeure(c.priseLe)} :</span>

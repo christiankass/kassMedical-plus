@@ -440,7 +440,7 @@ func Observer(db *sql.DB, sejourID int64, n NouvelleObservation, auteur, role st
 		return nil, err
 	}
 	if obs == "" && soins == "" && n.Constantes == nil {
-		return nil, ErreurSaisie("Écrivez une observation, des soins réalisés, ou saisissez des constantes.")
+		return nil, ErreurSaisie("Écrivez une observation, des soins réalisés, ou saisissez des constantes vitales.")
 	}
 	var constantes *int64
 	if n.Constantes != nil {

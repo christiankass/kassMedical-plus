@@ -287,7 +287,7 @@ func (s *Serveur) activerAllergie(w http.ResponseWriter, r *http.Request) {
 
 func (s *Serveur) ajouterConstantes(w http.ResponseWriter, r *http.Request) {
 	id, ok := idPatient(w, r)
-	if !ok || !s.exiger(w, r, roles.SaisitConstantes, "Seuls les médecins et les infirmiers peuvent saisir les constantes.") {
+	if !ok || !s.exiger(w, r, roles.SaisitConstantes, "Seuls les médecins et les infirmiers peuvent saisir les constantes vitales.") {
 		return
 	}
 	var req patients.Constantes

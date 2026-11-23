@@ -68,7 +68,7 @@ type Module struct {
 // C'est la seule source de vérité des droits : le serveur refuse
 // toute page à un rôle qui n'est pas listé ici.
 var Modules = []Module{
-	{ID: "patients", Titre: "Patients", Description: "Fiches patients, antécédents, allergies et constantes.", Etape: 3,
+	{ID: "patients", Titre: "Patients", Description: "Fiches patients, antécédents, allergies et constantes vitales.", Etape: 3,
 		roles: []Role{Accueil, Infirmier, Medecin}},
 	{ID: "rendez-vous", Titre: "Rendez-vous et file d'attente", Description: "Agenda des médecins et suivi des patients du jour.", Etape: 4,
 		roles: []Role{Accueil, Infirmier, Medecin}},

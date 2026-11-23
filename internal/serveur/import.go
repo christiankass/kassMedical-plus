@@ -157,7 +157,7 @@ func (s *Serveur) importerMedicoSoft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !essai {
-		details := fmt.Sprintf("MedicoSoft (%s) : %d patients, %d consultations, %d examens, %d constantes, %d rendez-vous repris",
+		details := fmt.Sprintf("MedicoSoft (%s) : %d patients, %d consultations, %d examens, %d constantes vitales, %d rendez-vous repris",
 			rapport.Clinique, rapport.Patients.Repris, rapport.Consultations.Repris, rapport.Examens.Repris,
 			rapport.Constantes.Repris, rapport.RendezVous.Repris)
 		if f := r.URL.Query().Get("nom"); f != "" {

@@ -28,7 +28,7 @@
     modification_patient: 'Dossier modifié',
     ouverture_dossier: 'Dossier ouvert',
     modification_medicale: 'Partie médicale modifiée',
-    ajout_constantes: 'Constantes saisies',
+    ajout_constantes: 'Constantes vitales saisies',
     ajout_document: 'Document joint',
     consultation_document: 'Document consulté',
     mise_a_jour: 'Mise à jour du programme',
