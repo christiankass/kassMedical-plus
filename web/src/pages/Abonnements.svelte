@@ -246,9 +246,9 @@
 {#if erreur}<p class="alerte" role="alert">{erreur}</p>{/if}
 
 {#if finProche.length}
-  <div class="attention-fin pile" role="status">
+  <div class="pile gap-[0.4rem] rounded-[12px] bg-attention-pale px-4 py-[0.8rem] text-attention" role="status">
     <strong>Abonnements à surveiller</strong>
-    <ul>
+    <ul class="m-0 pl-[1.2rem]">
       {#each finProche as f (f.code)}
         <li>{f.nom} : {fin(f)}{f.suspendue ? ' · déjà suspendue' : ''}</li>
       {/each}
@@ -465,8 +465,8 @@
             {#if f.groupeId}
               <span class="petit">Avec le groupe</span>
             {:else}
-              <span class="nowrap">{f.prix > 0 ? `${f.prix.toLocaleString('fr-FR')} ${f.devise} / mois` : 'Prix non fixé'}</span>
-              <br /><span class="petit nowrap">{f.payeJusqua ? `Jusqu'au ${date(f.payeJusqua)}` : 'Aucune date de fin'}</span>
+              <span class="whitespace-nowrap">{f.prix > 0 ? `${f.prix.toLocaleString('fr-FR')} ${f.devise} / mois` : 'Prix non fixé'}</span>
+              <br /><span class="petit whitespace-nowrap">{f.payeJusqua ? `Jusqu'au ${date(f.payeJusqua)}` : 'Aucune date de fin'}</span>
             {/if}
           </td>
           <td>
@@ -512,9 +512,3 @@
     </tbody>
   </table>
 </div>
-
-<style>
-  .attention-fin { gap: 0.4rem; padding: 0.8rem 1rem; border-radius: 12px; background: var(--attention-pale); color: var(--attention); }
-  .nowrap { white-space: nowrap; }
-  .attention-fin ul { margin: 0; padding-left: 1.2rem; }
-</style>
