@@ -1,0 +1,58 @@
+/* ---------- Dossier patient (étape 3) ---------- */
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.recherche { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.recherche input[type='search'] { min-height: 48px; font-size: 1.05rem; }
+tr.cliquable { cursor: pointer; }
+tr.cliquable:hover td { background: var(--bleu-pale); }
+.nom-patient { font-weight: 600; color: var(--encre); text-decoration: none; margin-right: 0.35rem; }
+.puce.conventionne { background: var(--info-pale); color: var(--info); }
+.puce.groupe { background: var(--critique-pale); color: var(--critique); }
+.puce.groupe::before { display: none; }
+.puce.gravite-legere { background: var(--surface-2); color: var(--encre-2); }
+.puce.gravite-moderee { background: var(--attention-pale); color: var(--attention); }
+.puce.gravite-severe { background: var(--critique-pale); color: var(--critique); }
+.doublons { border-color: var(--attention); background: var(--attention-pale); gap: 0.6rem; }
+.liste-simple { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.liste-simple li { display: grid; gap: 0.15rem; padding-bottom: 0.6rem; border-bottom: 1px solid var(--trait); }
+.liste-simple li:last-child { border-bottom: 0; padding-bottom: 0; }
+.liste-simple li.inactive { opacity: 0.65; }
+.doublons .liste-simple li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; border-color: rgba(154, 91, 0, 0.25); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 0.35rem; }
+.plus-de-champs summary { cursor: pointer; color: var(--bleu); font-weight: 600; font-size: 0.95rem; }
+.retour { text-decoration: none; justify-self: start; }
+.bandeau-patient { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;}
+.infos-patient { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; color: var(--encre-2); }
+.bandeau-allergies { background: var(--critique-pale); border: 1px solid var(--critique); border-radius: var(--r-md); padding: 0.65rem 0.9rem; color: var(--encre); }
+.bandeau-allergies strong, .bandeau-allergies .severe, .texte-critique { color: var(--critique); }
+.bandeau-allergies .severe { font-weight: 700; }
+.grille-constantes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.9rem; }
+.avec-unite { display: flex; align-items: center; gap: 0.4rem; }
+.avec-unite input { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
+.unite { font-weight: 400; color: var(--encre-2); font-size: 0.85rem; min-width: 2.6rem; }
+.grille-courbes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.courbe { margin: 0; padding: 0.9rem 1rem 0.7rem; display: grid; gap: 0.4rem; min-width: 0; }
+.courbe figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.courbe svg { width: 100%; height: auto; display: block; }
+.courbe .norme { fill: var(--succes-pale); }
+.courbe .grille { stroke: var(--trait); stroke-width: 1; }
+.courbe .axe { font: 10px var(--f-donnee); fill: var(--encre-2); }
+.courbe .ligne { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.courbe .point { stroke: var(--surface); stroke-width: 1.5; }
+.courbe .ligne.serie-0 { stroke: var(--bleu); }
+.courbe .ligne.serie-1 { stroke: var(--turquoise-vif); }
+.courbe .point.serie-0 { fill: var(--bleu); }
+.courbe .point.serie-1 { fill: var(--turquoise-vif); }
+.courbe .point.anomalie { fill: var(--critique); }
+.courbe .legende { display: flex; gap: 1rem; }
+.legende .serie-0 { color: var(--bleu); }
+.legende .serie-1 { color: var(--turquoise); }
+td.haut, td.bas { color: var(--critique); font-weight: 700; background: var(--critique-pale); }
+.table-constantes td { white-space: nowrap; }
+.deux-colonnes { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.fiche { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.9rem 1.25rem; margin: 0; }
+.fiche dd { margin: 0.1rem 0 0; }
+@media (max-width: 820px) {
+  .deux-colonnes { grid-template-columns: 1fr; }
+  .grille-courbes { grid-template-columns: 1fr; }
+}

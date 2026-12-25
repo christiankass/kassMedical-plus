@@ -1,0 +1,33 @@
+/* ---------- Caisse (étape 9) ---------- */
+.bandeau-taux { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem 1rem; flex-wrap: wrap; background: var(--carte); border: 1px solid var(--trait-carte); border-radius: var(--r-md); padding: 0.6rem 0.9rem; }
+.bandeau-taux.manquant { background: var(--attention-pale); border-color: var(--attention); }
+a.compteur { text-decoration: none; }
+.puce.st-a_payer { background: var(--attention-pale); color: var(--attention); }
+.puce.st-partielle { background: var(--info-pale); color: var(--info); }
+.puce.st-payee { background: var(--succes-pale); color: var(--succes); }
+.puce.st-annulee { background: var(--critique-pale); color: var(--critique); }
+.puce.st-pro_forma { background: var(--turquoise-pale); color: var(--turquoise); }
+.barre-ligne td { color: var(--encre-2); }
+.barre-ligne td:nth-child(2) { text-decoration: line-through; }
+.totaux-facture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: 1rem 2rem; align-items: start; }
+.recap { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 1rem; margin: 0; align-items: baseline; }
+.recap dt { color: var(--encre-2); }
+.recap dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.recap .fort { color: var(--encre); font-weight: 700; }
+.encaissement { border-color: var(--bleu); }
+.modes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.modes button[aria-pressed='true'] { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+.rendu { font: 600 1.1rem var(--f-donnee); }
+.en-retard { color: var(--critique); font-weight: 600; }
+.ecart-ok { color: var(--succes); font-weight: 600; }
+.ecart-ko { color: var(--critique); font-weight: 600; }
+.ticket-caisse { width: 76mm; margin: 0 auto; padding: 4mm 3mm; background: #fff; color: #111; font: 9.5pt/1.35 var(--f-donnee); display: grid; gap: 2.5mm; }
+.ticket-caisse .centre-t { text-align: center; }
+.ticket-caisse table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.ticket-caisse td { padding: 0.4mm 0; vertical-align: top; }
+.ticket-caisse td:last-child { text-align: right; white-space: nowrap; padding-left: 2mm; }
+.ticket-caisse hr { border: 0; border-top: 1px dashed #555; margin: 0; width: 100%; }
+.facture-a4 table { width: 100%; border-collapse: collapse; }
+.facture-a4 th, .facture-a4 td { border-bottom: 1px solid #ccc; padding: 4px 6px; text-align: left; }
+.facture-a4 .nombre { text-align: right; }
+@media (max-width: 760px) { .totaux-facture { grid-template-columns: 1fr; } }

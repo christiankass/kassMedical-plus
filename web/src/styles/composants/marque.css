@@ -1,0 +1,4 @@
+/* Marque */
+.marque { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: var(--encre); font-weight: 700; font-size: 1.1rem; }
+.marque .plus { color: var(--turquoise-vif); }
+.marque .logo { width: 34px; height: 35px; flex: none; }

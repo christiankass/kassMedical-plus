@@ -1,0 +1,66 @@
+/* Point d'entrée des styles de kassMedical+.
+
+   Architecture (une couche = un niveau de priorité, la suivante gagne) :
+     theme       variables de Tailwind (générées depuis tailwind.css)
+     base        jetons du design system + éléments HTML
+     components  classes réutilisables (.bouton, .carte, .champ…) puis
+                 styles propres à chaque module
+     utilities   classes Tailwind écrites dans les écrans (flex, gap-4…)
+   Une classe Tailwind posée dans un écran gagne donc toujours sur une
+   classe de composant, sans !important.
+
+   Tout est compilé dans l'application au moment du build : rien n'est
+   chargé depuis internet (les cliniques marchent hors connexion).
+   Pas de « preflight » de Tailwind : la remise à zéro des éléments est
+   celle de base/elements.css, pour garder l'apparence actuelle.
+
+   Pour une nouvelle page : classes Tailwind d'abord, composants Svelte de
+   src/lib/ui ensuite ; un nouveau fichier ici seulement pour un style
+   qu'on ne peut pas écrire en classes (impression, SVG, :has…).
+   L'ordre des fichiers compte : ne pas le changer sans vérifier. */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './tailwind.css';
+
+@import './base/jetons.css' layer(base);
+@import './base/elements.css' layer(base);
+
+/* Composants réutilisables */
+@import './composants/mise-en-page.css' layer(components);
+@import './composants/marque.css' layer(components);
+@import './composants/carte.css' layer(components);
+@import './composants/bouton.css' layer(components);
+@import './composants/champ.css' layer(components);
+@import './composants/message.css' layer(components);
+@import './composants/puce.css' layer(components);
+@import './composants/page-seule.css' layer(components);
+@import './composants/cadre.css' layer(components);
+@import './composants/tuile.css' layer(components);
+@import './composants/onglets.css' layer(components);
+@import './composants/tableau.css' layer(components);
+@import './composants/panneau.css' layer(components);
+
+/* Modules */
+@import './modules/patients.css' layer(components);
+@import './modules/rendez-vous.css' layer(components);
+@import './modules/consultation.css' layer(components);
+@import './modules/pharmacie.css' layer(components);
+@import './modules/mise-a-jour.css' layer(components);
+@import './modules/laboratoire.css' layer(components);
+@import './modules/caisse.css' layer(components);
+@import './modules/import.css' layer(components);
+@import './modules/hospitalisation.css' layer(components);
+@import './modules/sejour.css' layer(components);
+@import './modules/espace-patient.css' layer(components);
+@import './modules/statistiques.css' layer(components);
+@import './modules/admin.css' layer(components);
+@import './modules/acces-distance.css' layer(components);
+@import './modules/paiement.css' layer(components);
+@import './modules/teleconsultation.css' layer(components);
+
+/* Choix de style de christian appliqués par-dessus (cartes vives du
+   24/10/2026 puis style clair du 28/10/2026) : toujours en dernier. */
+@import './themes/cartes-vives.css' layer(components);
+@import './themes/style-clair.css' layer(components);
