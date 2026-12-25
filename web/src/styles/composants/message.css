@@ -1,0 +1,5 @@
+/* Messages dans la page : .alerte (erreur), .info, .succes. */
+.alerte, .info, .succes { @apply rounded-md border px-[0.8rem] py-[0.65rem] text-[0.95rem]; }
+.alerte { @apply border-critique bg-critique-pale text-encre; }
+.info { @apply border-info bg-info-pale text-encre; }
+.succes { @apply border-succes bg-succes-pale text-encre; }

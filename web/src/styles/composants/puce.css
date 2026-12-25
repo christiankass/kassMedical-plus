@@ -1,0 +1,9 @@
+/* Puces d'état : petit badge arrondi précédé d'un point de couleur.
+   Composant Svelte équivalent : src/lib/ui/Puce.svelte (prop ton). */
+.puce {
+  @apply inline-flex items-center gap-[6px] rounded-full py-[2px] pr-[10px] pl-[8px] text-[0.8rem] font-semibold whitespace-nowrap;
+}
+.puce::before { @apply size-[7px] rounded-full bg-current content-['']; }
+.puce.actif { @apply bg-succes-pale text-succes; }
+.puce.inactif { @apply bg-surface-2 text-encre-2; }
+.puce.info { @apply border-0 bg-info-pale py-[2px] pr-[10px] pl-[8px] text-info; }

@@ -1,0 +1,5 @@
+/* Formulaire en panneau : carte bordée de bleu qui s'ouvre dans la page. */
+.panneau {
+  @apply grid gap-[1.1rem] rounded-lg border border-bleu bg-carte px-6 pt-5 pb-6 shadow-[0_2px_10px_rgba(23,84,154,0.07)];
+}
+.panneau > .rangee:last-child, .carte > .rangee:last-child { @apply pt-1; }

@@ -1,0 +1,23 @@
+/* Boutons. <button> est un bouton principal (bleu plein) ; un lien prend
+   la classe .bouton pour lui ressembler. Variantes : .secondaire (contour),
+   .discret (sans fond), .danger (rouge), .petit-bouton (plus bas). */
+button, .bouton {
+  @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-[0.4rem] whitespace-nowrap;
+  @apply rounded-md border border-transparent bg-degrade px-[1.1rem] py-0 text-sur-bleu no-underline;
+  @apply font-texte text-[0.9375rem] leading-none font-semibold;
+  @apply transition-[background-color] duration-150 ease-[ease-out];
+}
+button:hover { @apply bg-degrade-fort; }
+button:active { @apply translate-y-px; }
+button:disabled { @apply cursor-default opacity-55; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--bleu-medical);
+  outline-offset: 2px;
+}
+button.secondaire, .bouton.secondaire { @apply border-bleu bg-surface text-bleu; }
+button.secondaire:hover, .bouton.secondaire:hover { @apply bg-bleu-pale; }
+button.discret, .bouton.discret { @apply border-transparent bg-transparent text-encre-2; }
+button.discret:hover, .bouton.discret:hover { @apply bg-surface-2; }
+button.danger { @apply border-critique bg-surface text-critique; }
+button.danger:hover { @apply bg-critique-pale; }
+button.petit-bouton, .bouton.petit-bouton { @apply min-h-[34px] px-3 py-0 text-[0.875rem]; }
