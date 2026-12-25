@@ -3,6 +3,9 @@
   import { api, montant } from '../lib/api.js';
   import Icone from '../lib/Icone.svelte';
   import { alerteAbonnement } from '../lib/abonnement.js';
+  import Carte from '../lib/ui/Carte.svelte';
+  import TitreCarte from '../lib/ui/TitreCarte.svelte';
+  import PastilleIcone from '../lib/ui/PastilleIcone.svelte';
 
   let { moi } = $props();
 
@@ -62,11 +65,11 @@
   const heure = (d) => d.slice(11, 16);
 </script>
 
-<header class="tdb-entete">
-  <div class="pile" style="gap:0.15rem">
-    <p class="tdb-date">{aujourdhui}</p>
-    <h1>Bonjour, {prenom} !</h1>
-    <p class="tdb-role">{moi.libelleRole} · {moi.clinique.nom}</p>
+<header class="flex flex-wrap items-end justify-between gap-4">
+  <div class="pile gap-[0.15rem]">
+    <p class="m-0 text-[0.9rem] text-encre-2 first-letter:uppercase">{aujourdhui}</p>
+    <h1 class="text-[2rem] font-normal text-encre">Bonjour, {prenom} !</h1>
+    <p class="m-0 text-encre-2">{moi.libelleRole} · {moi.clinique.nom}</p>
   </div>
   {#if aModule('statistiques')}
     <a class="bouton secondaire" href="#/module/statistiques"><Icone nom="statistiques" taille={18} /> Toutes les statistiques</a>
@@ -74,86 +77,86 @@
 </header>
 
 {#if alerteAb}
-  <p class="tdb-abonnement" role="status">
+  <p class="mx-0 mt-0 mb-4 flex items-center gap-[0.6rem] rounded-[12px] border border-attention/30 bg-attention-pale px-4 py-3 text-attention" role="status">
     <Icone nom="alerte" taille={20} />
     <span>{alerteAb} <a href="#/module/application">Payer l'abonnement par Mobile Money</a></span>
   </p>
 {/if}
 
 {#if chiffres}
-  <section class="tdb-cartes" aria-label="Aujourd'hui dans la clinique">
-    <a class="tdb-carte" href="#/module/statistiques">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="consultations" taille={20} /></span>Consultations du jour</div>
-      <p class="tdb-chiffre">{chiffres.aujourdhui.consultations}</p>
-      <p class="tdb-note">{chiffres.consultations.total} ce mois-ci</p>
+  <section class="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-4" aria-label="Aujourd'hui dans la clinique">
+    <Carte href="#/module/statistiques">
+      <TitreCarte icone="consultations">Consultations du jour</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[2.4rem] leading-[1.1] font-normal text-encre">{chiffres.aujourdhui.consultations}</p>
+      <p class="m-0 text-[0.88rem] text-encre-2">{chiffres.consultations.total} ce mois-ci</p>
       {#if traceConsultations}
-        <svg class="tdb-graphique" viewBox="0 0 260 86" role="img" aria-label="Consultations des 7 derniers jours">
-          <path d={traceConsultations.aire} class="aire" />
-          <path d={traceConsultations.d} class="trait" />
-          <circle cx={traceConsultations.dernier[0]} cy={traceConsultations.dernier[1]} r="4.5" class="point" />
+        <svg class="mt-[0.4rem] h-auto w-full overflow-visible" viewBox="0 0 260 86" role="img" aria-label="Consultations des 7 derniers jours">
+          <path d={traceConsultations.aire} class="fill-bleu-pale" />
+          <path d={traceConsultations.d} class="fill-none stroke-accent stroke-[2.5]" />
+          <circle cx={traceConsultations.dernier[0]} cy={traceConsultations.dernier[1]} r="4.5" class="fill-surface stroke-bleu-fort stroke-[2.5]" />
           {#each consultations as p, i (p.jour)}
-            <text x={(i * 260) / (consultations.length - 1)} y="84" text-anchor={i === 0 ? 'start' : i === consultations.length - 1 ? 'end' : 'middle'}>{jourCourt(p.jour)}</text>
+            <text class="fill-encre-2 text-[10px]" x={(i * 260) / (consultations.length - 1)} y="84" text-anchor={i === 0 ? 'start' : i === consultations.length - 1 ? 'end' : 'middle'}>{jourCourt(p.jour)}</text>
           {/each}
         </svg>
       {/if}
-    </a>
+    </Carte>
 
-    <a class="tdb-carte" href="#/module/statistiques">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="caisse" taille={20} /></span>Encaissé aujourd'hui</div>
-      <p class="tdb-chiffre petit-chiffre">{montant(chiffres.aujourdhui.encaisse, chiffres.monnaie)}</p>
-      <p class="tdb-note">{montant(chiffres.recettes.encaisse, chiffres.monnaie)} ce mois-ci</p>
+    <Carte href="#/module/statistiques">
+      <TitreCarte icone="caisse">Encaissé aujourd'hui</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[1.9rem] leading-[1.1] font-normal text-encre">{montant(chiffres.aujourdhui.encaisse, chiffres.monnaie)}</p>
+      <p class="m-0 text-[0.88rem] text-encre-2">{montant(chiffres.recettes.encaisse, chiffres.monnaie)} ce mois-ci</p>
       {#if recettes.length}
-        <div class="tdb-barres" role="img" aria-label="Encaissements des 7 derniers jours">
+        <div class="mt-[0.4rem] grid h-[86px] auto-cols-fr grid-flow-col gap-[0.4rem]" role="img" aria-label="Encaissements des 7 derniers jours">
           {#each recettes as p (p.jour)}
-            <div class="tdb-barre" class:aujourdhui={p.jour === jourISO}>
-              <span style="height:{Math.max(4, (p.valeur / maxRecettes) * 100)}%"></span>
-              <small>{jourCourt(p.jour)}</small>
+            <div class="grid min-h-0 grid-rows-[1fr_auto] justify-items-center gap-[0.2rem]">
+              <span class="w-full max-w-[1.6rem] self-end rounded-sm {p.jour === jourISO ? 'bg-accent' : 'bg-trait'}" style="height:{Math.max(4, (p.valeur / maxRecettes) * 100)}%"></span>
+              <small class="text-[10px] text-encre-2">{jourCourt(p.jour)}</small>
             </div>
           {/each}
         </div>
       {/if}
-    </a>
+    </Carte>
 
-    <a class="tdb-carte" href="#/module/statistiques">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="hospitalisation" taille={20} /></span>Lits occupés</div>
-      <p class="tdb-chiffre">{chiffres.lits.occupes} <small>/ {chiffres.lits.actifs}</small></p>
-      <p class="tdb-note">{tauxLits} % d'occupation · {chiffres.lits.admissions} admissions ce mois-ci</p>
-      <div class="tdb-jauge" role="img" aria-label="{tauxLits} % des lits occupés"><span style="width:{tauxLits}%"></span></div>
-      <p class="tdb-note">{chiffres.aujourdhui.patients} patients reçus aujourd'hui</p>
-    </a>
+    <Carte href="#/module/statistiques">
+      <TitreCarte icone="hospitalisation">Lits occupés</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[2.4rem] leading-[1.1] font-normal text-encre">{chiffres.lits.occupes} <small class="text-[1.2rem] text-encre-2">/ {chiffres.lits.actifs}</small></p>
+      <p class="m-0 text-[0.88rem] text-encre-2">{tauxLits} % d'occupation · {chiffres.lits.admissions} admissions ce mois-ci</p>
+      <div class="mt-2 mb-[0.2rem] h-[0.8rem] overflow-hidden rounded-full bg-bleu-pale" role="img" aria-label="{tauxLits} % des lits occupés"><span class="block h-full rounded-full bg-accent" style="width:{tauxLits}%"></span></div>
+      <p class="m-0 text-[0.88rem] text-encre-2">{chiffres.aujourdhui.patients} patients reçus aujourd'hui</p>
+    </Carte>
 
-    <a class="tdb-carte" href="#/module/statistiques">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="pharmacie" taille={20} /></span>Médicaments à commander</div>
-      <p class="tdb-chiffre" class:alerte-chiffre={chiffres.stock.ruptures.length > 0}>{chiffres.stock.ruptures.length}</p>
+    <Carte href="#/module/statistiques">
+      <TitreCarte icone="pharmacie">Médicaments à commander</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[2.4rem] leading-[1.1] font-normal {chiffres.stock.ruptures.length > 0 ? 'text-critique' : 'text-encre'}">{chiffres.stock.ruptures.length}</p>
       {#if chiffres.stock.ruptures.length}
-        <ul class="tdb-liste">
+        <ul class="mt-[0.2rem] mb-0 pl-[1.1rem] text-[0.92rem]">
           {#each chiffres.stock.ruptures.slice(0, 3) as r (r.produitId)}<li>{r.produit}</li>{/each}
-          {#if chiffres.stock.ruptures.length > 3}<li class="tdb-note">et {chiffres.stock.ruptures.length - 3} {chiffres.stock.ruptures.length - 3 > 1 ? "autres" : "autre"}</li>{/if}
+          {#if chiffres.stock.ruptures.length > 3}<li class="m-0 text-[0.88rem] text-encre-2">et {chiffres.stock.ruptures.length - 3} {chiffres.stock.ruptures.length - 3 > 1 ? "autres" : "autre"}</li>{/if}
         </ul>
       {:else}
-        <p class="tdb-note">Le stock est suffisant.</p>
+        <p class="m-0 text-[0.88rem] text-encre-2">Le stock est suffisant.</p>
       {/if}
-    </a>
+    </Carte>
   </section>
 {/if}
 
 {#if rendezVous}
-  <section class="tdb-cartes" aria-label="La journée">
-    <div class="tdb-carte">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="rendez-vous" taille={20} /></span>Rendez-vous du jour</div>
-      <p class="tdb-chiffre">{rdvJour.length}</p>
-      <p class="tdb-note">{rdvJour.filter((r) => r.statut === 'arrive').length} déjà arrivés</p>
-    </div>
-    <div class="tdb-carte">
-      <div class="tdb-titre"><span class="tdb-icone"><Icone nom="patients" taille={20} /></span>Salle d'attente</div>
-      <p class="tdb-chiffre">{enAttente}</p>
-      <p class="tdb-note">{enConsultation} en consultation en ce moment</p>
-    </div>
+  <section class="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-4" aria-label="La journée">
+    <Carte>
+      <TitreCarte icone="rendez-vous">Rendez-vous du jour</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[2.4rem] leading-[1.1] font-normal text-encre">{rdvJour.length}</p>
+      <p class="m-0 text-[0.88rem] text-encre-2">{rdvJour.filter((r) => r.statut === 'arrive').length} déjà arrivés</p>
+    </Carte>
+    <Carte>
+      <TitreCarte icone="patients">Salle d'attente</TitreCarte>
+      <p class="mt-[0.35rem] mb-0 font-titre text-[2.4rem] leading-[1.1] font-normal text-encre">{enAttente}</p>
+      <p class="m-0 text-[0.88rem] text-encre-2">{enConsultation} en consultation en ce moment</p>
+    </Carte>
   </section>
 
-  <section class="tdb-carte tdb-large" aria-labelledby="titre-rdv">
-    <div class="tdb-entete-carte">
-      <div class="tdb-titre" id="titre-rdv"><span class="tdb-icone"><Icone nom="rendez-vous" taille={20} /></span>Rendez-vous d'aujourd'hui</div>
+  <Carte element="section" large aria-labelledby="titre-rdv">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <TitreCarte icone="rendez-vous" id="titre-rdv">Rendez-vous d'aujourd'hui</TitreCarte>
       <a href="#/module/rendez-vous">Voir l'agenda</a>
     </div>
     {#if rdvJour.length}
@@ -173,21 +176,21 @@
           </tbody>
         </table>
       </div>
-      {#if rdvJour.length > 8}<p class="tdb-note">et {rdvJour.length - 8} {rdvJour.length - 8 > 1 ? "autres" : "autre"} dans l'agenda.</p>{/if}
+      {#if rdvJour.length > 8}<p class="m-0 text-[0.88rem] text-encre-2">et {rdvJour.length - 8} {rdvJour.length - 8 > 1 ? "autres" : "autre"} dans l'agenda.</p>{/if}
     {:else}
-      <p class="tdb-note">Aucun rendez-vous aujourd'hui.</p>
+      <p class="m-0 text-[0.88rem] text-encre-2">Aucun rendez-vous aujourd'hui.</p>
     {/if}
-  </section>
+  </Carte>
 {/if}
 
-<section class="pile" aria-labelledby="titre-acces" style="gap:0.75rem">
-  <h2 id="titre-acces" class="tdb-h2">Accès rapide</h2>
-  <div class="tdb-acces">
+<section class="pile gap-3" aria-labelledby="titre-acces">
+  <h2 id="titre-acces" class="text-[1.15rem] font-medium">Accès rapide</h2>
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-3">
     {#each moi.modules as m (m.id)}
-      <a class="tdb-module" href="#/module/{m.id}">
-        <span class="tdb-icone"><Icone nom={m.id} taille={22} /></span>
-        <span class="pile" style="gap:0.1rem">
-          <strong>{m.titre}</strong>
+      <a class="flex items-start gap-[0.8rem] rounded-[14px] border border-trait bg-surface px-4 py-[0.9rem] text-encre no-underline hover:border-accent" href="#/module/{m.id}">
+        <PastilleIcone nom={m.id} icone={22} />
+        <span class="pile gap-[0.1rem]">
+          <strong class="font-medium">{m.titre}</strong>
           <span class="petit">{m.description}</span>
         </span>
       </a>
@@ -196,60 +199,3 @@
     {/each}
   </div>
 </section>
-
-<style>
-  .tdb-abonnement { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: 12px;
-    background: var(--attention-pale); color: var(--attention); border: 1px solid color-mix(in srgb, var(--attention) 30%, transparent); }
-  .tdb-entete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-  .tdb-entete h1 { font-size: 2rem; font-weight: 400; color: var(--encre); }
-  .tdb-date { margin: 0; font-size: 0.9rem; color: var(--encre-2); }
-  .tdb-date::first-letter { text-transform: uppercase; }
-  .tdb-role { margin: 0; color: var(--encre-2); }
-
-  .tdb-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 1rem; }
-  .tdb-carte {
-    display: grid; align-content: start; gap: 0.35rem; min-width: 0;
-    padding: 1.1rem 1.25rem; border-radius: 18px; background: var(--surface);
-    border: 1px solid var(--trait); box-shadow: var(--ombre); color: var(--encre); text-decoration: none;
-  }
-  a.tdb-carte:hover { border-color: var(--bleu-medical); }
-  .tdb-titre { display: flex; align-items: center; gap: 0.6rem; font-weight: 500; }
-  .tdb-icone {
-    display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--bleu-pale); color: var(--bleu-medical);
-  }
-  .tdb-chiffre { margin: 0.35rem 0 0; font: 400 2.4rem/1.1 var(--f-titre); color: var(--encre); }
-  .tdb-chiffre small { font-size: 1.2rem; color: var(--encre-2); }
-  .tdb-chiffre.petit-chiffre { font-size: 1.9rem; }
-  .tdb-chiffre.alerte-chiffre { color: var(--critique); }
-  .tdb-note { margin: 0; font-size: 0.88rem; color: var(--encre-2); }
-
-  .tdb-graphique { width: 100%; height: auto; margin-top: 0.4rem; overflow: visible; }
-  .tdb-graphique .trait { fill: none; stroke: var(--bleu-medical); stroke-width: 2.5; }
-  .tdb-graphique .aire { fill: var(--bleu-pale); }
-  .tdb-graphique .point { fill: var(--surface); stroke: var(--bleu-fort); stroke-width: 2.5; }
-  .tdb-graphique text { font-size: 10px; fill: var(--encre-2); }
-
-  .tdb-barres { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; height: 86px; margin-top: 0.4rem; }
-  .tdb-barre { display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 0.2rem; min-height: 0; }
-  .tdb-barre span { align-self: end; width: 100%; max-width: 1.6rem; border-radius: 6px; background: var(--trait); }
-  .tdb-barre.aujourdhui span { background: var(--bleu-medical); }
-  .tdb-barre small { font-size: 10px; color: var(--encre-2); }
-
-  .tdb-jauge { height: 0.8rem; border-radius: 99px; background: var(--bleu-pale); overflow: hidden; margin: 0.5rem 0 0.2rem; }
-  .tdb-jauge span { display: block; height: 100%; border-radius: 99px; background: var(--bleu-medical); }
-
-  .tdb-liste { margin: 0.2rem 0 0; padding-left: 1.1rem; font-size: 0.92rem; }
-
-  .tdb-large { gap: 0.75rem; }
-  .tdb-entete-carte { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
-
-  .tdb-h2 { font-size: 1.15rem; font-weight: 500; }
-  .tdb-acces { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 0.75rem; }
-  .tdb-module {
-    display: flex; gap: 0.8rem; align-items: flex-start; padding: 0.9rem 1rem; border-radius: 14px;
-    background: var(--surface); border: 1px solid var(--trait); color: var(--encre); text-decoration: none;
-  }
-  .tdb-module:hover { border-color: var(--bleu-medical); }
-  .tdb-module strong { font-weight: 500; }
-</style>

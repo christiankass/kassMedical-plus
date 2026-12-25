@@ -1,0 +1,7 @@
+/* Onglets */
+/* Les onglets passent à la ligne quand la place manque : pas de barre de
+   défilement sous les onglets (christian la trouve laide). */
+.onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--trait); }
+.onglets button { padding: 0 0.75rem; background: transparent; color: var(--encre-2); border-radius: 0; border-bottom: 3px solid transparent; min-height: 44px; white-space: nowrap; }
+.onglets button:hover { background: var(--surface-2); }
+.onglets button.actif { color: var(--turquoise); border-bottom-color: var(--turquoise-vif); }

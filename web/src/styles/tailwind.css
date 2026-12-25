@@ -1,0 +1,82 @@
+/* Tailwind CSS branché sur le design system de kassMedical+.
+
+   Les classes Tailwind ne proposent QUE les couleurs, polices, arrondis
+   et ombres de l'application (jetons de base/jetons.css) : la palette
+   par défaut de Tailwind est retirée, pour qu'aucun écran n'utilise une
+   couleur hors charte. Exemples :
+     bg-surface  text-encre  text-encre-2  border-trait  bg-accent
+     text-critique bg-critique-pale  font-donnee  rounded-lg  shadow-carte
+
+   « inline » : la classe écrit var(--surface) et non la valeur, donc un
+   changement de jeton s'applique partout d'un coup. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-blanc: #ffffff;
+
+  --color-fond: var(--fond);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-trait: var(--trait);
+  --color-carte: var(--carte);
+  --color-trait-carte: var(--trait-carte);
+  --color-encre: var(--encre);
+  --color-encre-2: var(--encre-2);
+  --color-bleu: var(--bleu);
+  --color-bleu-fort: var(--bleu-fort);
+  --color-bleu-pale: var(--bleu-pale);
+  --color-sur-bleu: var(--sur-bleu);
+  --color-accent: var(--accent);
+  --color-accent-fort: var(--accent-fort);
+  --color-turquoise: var(--turquoise);
+  --color-turquoise-vif: var(--turquoise-vif);
+  --color-turquoise-pale: var(--turquoise-pale);
+  --color-succes: var(--succes);
+  --color-succes-pale: var(--succes-pale);
+  --color-attention: var(--attention);
+  --color-attention-pale: var(--attention-pale);
+  --color-critique: var(--critique);
+  --color-critique-pale: var(--critique-pale);
+  --color-info: var(--info);
+  --color-info-pale: var(--info-pale);
+  --color-nuit: var(--nuit);
+  --color-nuit-2: var(--nuit-2);
+  --color-sur-nuit: var(--sur-nuit);
+  --color-turquoise-clair: var(--turquoise-clair);
+  --color-raccrocher: var(--raccrocher);
+  --color-signal-bon: var(--signal-bon);
+  --color-signal-moyen: var(--signal-moyen);
+  --color-signal-faible: var(--signal-faible);
+
+  --font-*: initial;
+  --font-titre: var(--f-titre);
+  --font-texte: var(--f-texte);
+  --font-donnee: var(--f-donnee);
+
+  --radius-*: initial;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-carte: var(--ombre);
+
+  /* Tailles d'écran de l'application : téléphone < 640 px, tablette
+     jusqu'à 820 px (le menu passe en haut), ordinateur au-delà. */
+  --breakpoint-*: initial;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 821px;
+  --breakpoint-lg: 1100px;
+  --breakpoint-xl: 1366px;
+}
+
+/* Fond des boutons principaux et du bandeau d'accueil. */
+@utility bg-degrade {
+  background: var(--degrade);
+}
+@utility bg-degrade-fort {
+  background: var(--degrade-fort);
+}

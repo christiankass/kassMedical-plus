@@ -2,6 +2,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, date, montant } from '../lib/api.js';
   import { alerteAbonnement, joursRestants } from '../lib/abonnement.js';
+  import Puce from '../lib/ui/Puce.svelte';
+  import Encadre from '../lib/ui/Encadre.svelte';
+  import { tonPaiement } from '../lib/ui/tons.js';
 
   // Application kassMedical+ > Abonnement (V2, étape 4) : le directeur paie l'abonnement
   // à kassMedical+ par Mobile Money. La demande passe par le serveur en
@@ -77,7 +80,7 @@
 {#if erreur}
   <p class="alerte">{erreur}</p>
 {:else if donnees}
-  <div class="abonnement">
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,27rem),1fr))] items-start gap-4">
     <div class="carte pile">
       <h2>Abonnement à kassMedical+</h2>
       {#if !donnees.liee}
@@ -88,17 +91,17 @@
       {:else if !ab}
         <p class="petit">Le serveur en ligne n'a pas encore donné l'état de l'abonnement. Il arrive avec la prochaine copie des données.</p>
       {:else}
-        {#if alerte}<p class="attention" role="status">{alerte}</p>{/if}
-        <dl class="chiffres">
+        {#if alerte}<p class="m-0 rounded-md bg-attention-pale px-[0.8rem] py-[0.6rem] text-attention" role="status">{alerte}</p>{/if}
+        <dl class="m-0 grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-[0.8rem]">
           <div>
             <dt class="etiquette">Prix par mois</dt>
-            <dd>{ab.prix > 0 ? montant(ab.prix, ab.devise) : 'Pas encore fixé'}</dd>
+            <dd class="mt-[0.2rem] mb-0 ml-0 text-[1.35rem]">{ab.prix > 0 ? montant(ab.prix, ab.devise) : 'Pas encore fixé'}</dd>
           </div>
           <div>
             <dt class="etiquette">Payé jusqu'au</dt>
-            <dd>
+            <dd class="mt-[0.2rem] mb-0 ml-0 text-[1.35rem]">
               {ab.payeJusqua ? date(ab.payeJusqua) : '—'}
-              {#if restants !== null && restants >= 0}<span class="petit">({restants === 0 ? "dernier jour" : `encore ${restants} j`})</span>{/if}
+              {#if restants !== null && restants >= 0}<span class="petit ml-[0.3rem] text-[0.85rem]">({restants === 0 ? "dernier jour" : `encore ${restants} j`})</span>{/if}
             </dd>
           </div>
         </dl>
@@ -119,13 +122,13 @@
         </p>
         {#if erreurPaiement}<p class="alerte" role="alert">{erreurPaiement}</p>{/if}
         <form class="pile" onsubmit={payer}>
-          <fieldset class="duree">
-            <legend class="etiquette">Durée</legend>
+          <fieldset class="m-0 grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2 border-0 p-0">
+            <legend class="etiquette mb-[0.4rem]">Durée</legend>
             {#each ab.mois as m (m)}
-              <label class="choix" class:actif={Number(mois) === m}>
-                <input type="radio" name="ab-mois" value={m} bind:group={mois} />
-                <span class="duree-mois">{m} mois</span>
-                <span class="duree-prix">{montant(ab.prix * m, ab.devise)}</span>
+              <label class="grid cursor-pointer gap-[0.15rem] rounded-md border px-3 py-[0.6rem] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent {Number(mois) === m ? 'border-accent shadow-[0_0_0_1px_var(--accent)]' : 'border-trait'}">
+                <input class="pointer-events-none absolute opacity-0" type="radio" name="ab-mois" value={m} bind:group={mois} />
+                <span class="font-medium">{m} mois</span>
+                <span class="text-[0.9rem] text-encre-2">{montant(ab.prix * m, ab.devise)}</span>
               </label>
             {/each}
           </fieldset>
@@ -141,43 +144,21 @@
         </form>
 
         {#if enCours}
-          <div class="pile suivi" style="gap:0.3rem" role="status">
-            <span class="puce st-{enCours.statut}">{libelles[enCours.statut]}</span>
-            <p style="margin:0">{enCours.montant} {enCours.monnaie} depuis le {tel(enCours.telephone)} ({enCours.nomOperateur})</p>
+          <Encadre role="status">
+            <Puce ton={tonPaiement[enCours.statut]} class="self-start justify-self-start">{libelles[enCours.statut]}</Puce>
+            <p class="m-0">{enCours.montant} {enCours.monnaie} depuis le {tel(enCours.telephone)} ({enCours.nomOperateur})</p>
             {#if enCours.statut === 'en_attente'}
-              <p class="petit" style="margin:0">Validez la demande sur le téléphone. Cette page se met à jour toute seule.</p>
+              <p class="petit m-0">Validez la demande sur le téléphone. Cette page se met à jour toute seule.</p>
             {:else if enCours.statut === 'paye'}
-              <p class="petit" style="margin:0">Merci ! L'abonnement est payé jusqu'au {date(ab.payeJusqua)}.</p>
+              <p class="petit m-0">Merci ! L'abonnement est payé jusqu'au {date(ab.payeJusqua)}.</p>
             {:else if enCours.statut === 'echoue'}
-              <p class="petit" style="margin:0">{enCours.motif || "Le paiement n'a pas abouti."}</p>
+              <p class="petit m-0">{enCours.motif || "Le paiement n'a pas abouti."}</p>
             {:else}
-              <p class="petit" style="margin:0">Pas encore de réponse de l'opérateur. kassMedical+ vérifie le paiement et repoussera la date s'il est arrivé.</p>
+              <p class="petit m-0">Pas encore de réponse de l'opérateur. kassMedical+ vérifie le paiement et repoussera la date s'il est arrivé.</p>
             {/if}
-          </div>
+          </Encadre>
         {/if}
       </div>
     {/if}
   </div>
 {/if}
-
-<style>
-  .abonnement { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1rem; align-items: start; }
-  .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.8rem; margin: 0; }
-  .chiffres dd { margin: 0.2rem 0 0; font-size: 1.35rem; }
-  .chiffres dd .petit { font-size: 0.85rem; margin-left: 0.3rem; }
-  .attention { margin: 0; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--attention-pale); color: var(--attention); }
-  .duree { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.5rem; }
-  .duree legend { margin-bottom: 0.4rem; }
-  .choix { display: grid; gap: 0.15rem; padding: 0.6rem 0.75rem; border: 1px solid var(--trait); border-radius: 10px; cursor: pointer; }
-  .choix.actif { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .choix input { position: absolute; opacity: 0; pointer-events: none; }
-  .choix:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .duree-mois { font-weight: 500; }
-  .duree-prix { font-size: 0.9rem; color: var(--encre-2); }
-  .puce { align-self: flex-start; justify-self: start; }
-  .puce.st-en_attente { background: var(--info-pale); color: var(--info); }
-  .puce.st-paye { background: var(--succes-pale); color: var(--succes); }
-  .puce.st-echoue { background: var(--critique-pale); color: var(--critique); }
-  .puce.st-a_verifier { background: var(--attention-pale); color: var(--attention); }
-  .suivi { padding: 0.75rem; border: 1px solid var(--trait); border-radius: 10px; }
-</style>

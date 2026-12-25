@@ -4,6 +4,8 @@
   // paiements reçus.
   import { onMount } from 'svelte';
   import { api, dateHeure } from '../lib/api.js';
+  import Puce from '../lib/ui/Puce.svelte';
+  import { tonPaiement } from '../lib/ui/tons.js';
 
   let { onErreur } = $props();
 
@@ -144,7 +146,7 @@
 
     {#if donnees.paiements.length}
       <div class="tableau">
-        <table>
+        <table class="[&_td]:whitespace-nowrap">
           <thead><tr><th>Date</th><th>Clinique</th><th>Durée</th><th>Montant</th><th>Téléphone</th><th>État</th></tr></thead>
           <tbody>
             {#each donnees.paiements as p (p.reference)}
@@ -155,7 +157,7 @@
                 <td>{p.montant.toLocaleString('fr-FR')} {p.monnaie}</td>
                 <td>{tel(p.telephone)}</td>
                 <td>
-                  <span class="puce st-{p.statut}">{libelles[p.statut] ?? p.statut}</span>
+                  <Puce ton={tonPaiement[p.statut]}>{libelles[p.statut] ?? p.statut}</Puce>
                   {#if p.motif}<br /><span class="petit">{p.motif}</span>{/if}
                 </td>
               </tr>
@@ -166,11 +168,3 @@
     {/if}
   </section>
 {/if}
-
-<style>
-  td { white-space: nowrap; }
-  .puce.st-en_attente { background: var(--info-pale); color: var(--info); }
-  .puce.st-paye { background: var(--succes-pale); color: var(--succes); }
-  .puce.st-echoue { background: var(--critique-pale); color: var(--critique); }
-  .puce.st-a_verifier { background: var(--attention-pale); color: var(--attention); }
-</style>
