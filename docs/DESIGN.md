@@ -57,6 +57,17 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans 
 - **Easing** : enter(ease-out) exit(ease-in) move(ease-in-out)
 - **Duration** : micro(50-100ms) court(150-250ms) moyen(250-400ms). Rien au-delà. Respecter `prefers-reduced-motion`.
 
+## Code : Tailwind CSS
+Règle du projet (25/12/2026) : le style s'écrit avec **Tailwind CSS** (v4, compilé dans l'application par Vite : aucun CDN, ça marche sans internet). Pas de Bootstrap ni de Materialize.
+
+- **Jetons** : `web/src/styles/base/jetons.css` est la seule source des couleurs, polices, arrondis et ombres. `web/src/styles/tailwind.css` les expose en classes ; la palette par défaut de Tailwind est retirée, donc seules les couleurs de la charte existent : `bg-surface`, `text-encre`, `text-encre-2`, `border-trait`, `bg-accent`, `bg-critique-pale`, `font-donnee`, `rounded-md` (10 px), `rounded-lg` (16 px), `rounded-xl` (18 px), `shadow-carte`…
+- **Tailles d'écran** : `sm` 640 px (téléphone → tablette), `md` 821 px (le menu passe à gauche), `lg` 1100 px, `xl` 1366 px. Toujours vérifier téléphone, tablette et ordinateur.
+- **Composants Svelte** (`web/src/lib/ui/`) : `Carte`, `TitreCarte`, `PastilleIcone`, `Puce` (prop `ton` : info, succes, attention, critique, neutre), `Encadre`. À utiliser dans les nouveaux écrans.
+- **Classes de composants** (`web/src/styles/composants/`) : `.bouton`, `.carte`, `.champ`, `.alerte`, `.puce`, `.tableau`, `.onglets`… toujours valables, écrites avec `@apply` ou en CSS simple.
+- **Couches** : base → components → utilities. Une classe Tailwind posée dans un écran gagne toujours sur une classe de composant, sans `!important`.
+- **Pas de `<style>` dans les fichiers .svelte** : classes Tailwind dans le balisage. Un fichier dans `web/src/styles/modules/` seulement pour ce qui ne s'écrit pas en classes (impression, SVG, `:has`…).
+- À garder : pas de blanc pur, textes nets (pas d'opacité sur le texte), menu sans `position: sticky`, seule la partie droite défile sur ordinateur, onglets qui passent à la ligne.
+
 ## Decisions Log
 | Date | Décision | Rationale |
 |------|----------|-----------|
@@ -72,3 +83,4 @@ Aperçu visuel : [design-preview.html](design-preview.html) (spécimen, écrans 
 | 23/10/2026 | Style « affiche » : menu latéral turquoise en dégradé (#0D8496 → #0A6880, texte blanc), titres bleu marine #13294B, boutons principaux en dégradé turquoise → bleu (#0D8798 → #1A6FC0), cartes plus arrondies (16 px) avec ombre douce, icônes Phosphor (duotone) dans le menu et les tuiles, bandeau de bienvenue sur le tableau de bord | Affiche fournie par christian ; teintes assombries par rapport à l'affiche pour que le texte blanc reste lisible (contraste ≥ 4) |
 | 23/10/2026 | Fonds plus doux : fond gris-bleu #E3EBF0, cartes et champs blanc cassé #F5F8FA (au lieu du blanc pur), traits #CBD8E0 | Retour de christian : « le blanc est tellement clair », ça pique les yeux ; contrastes du texte vérifiés (≥ 4,5 pour le texte courant) |
 | 23/10/2026 | Cartes en bleu glacé clair (dégradé #EEF7FB → #E0EFF5, bord #C3DCE6), pastilles d'icône turquoise #CDEBF1 | Photo de christian : il veut une couleur claire dans les cartes plutôt que du blanc cassé |
+| 25/12/2026 | Passage à Tailwind CSS v4 : jetons branchés sur Tailwind, styles rangés par composant et par module, composants Svelte réutilisables dans `lib/ui`, plus de `<style>` dans les écrans. Apparence inchangée (captures comparées pixel par pixel) | Règle du projet donnée par christian |

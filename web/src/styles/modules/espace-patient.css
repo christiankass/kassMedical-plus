@@ -1,0 +1,97 @@
+/* ---------- Espace patient (étape 14) ---------- */
+/* Pensé d'abord pour le téléphone : une colonne, des cibles de doigt
+   larges, les onglets en bas de l'écran comme une application. */
+.adresses-espace { display: grid; gap: 0.5rem; padding-top: 0.25rem; }
+.adresses-espace > div { display: grid; gap: 0.1rem; }
+.adresses-espace .mono { overflow-wrap: anywhere; }
+.connexion-patient .marque { justify-content: center; }
+.connexion-patient input.mono { letter-spacing: 0.08em; }
+.espace-patient { min-height: 100vh; background: var(--fond); padding-bottom: 5.5rem; }
+.barre-patient {
+  position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  padding: 0.6rem max(1rem, env(safe-area-inset-right, 0px)) 0.6rem max(1rem, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--trait);
+}
+.barre-patient .qui { min-width: 0; }
+.barre-patient .qui strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logo-mini { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; background: #fff; flex: none; }
+.contenu-patient { max-width: 640px; margin: 0 auto; padding: 1rem max(1rem, env(safe-area-inset-right, 0px)) 1.5rem max(1rem, env(safe-area-inset-left, 0px)); display: grid; gap: 1rem; }
+.accueil-patient { background: var(--degrade); color: #fff; border-radius: var(--r-lg); padding: 1.1rem 1.2rem; box-shadow: 0 10px 28px rgba(27, 79, 156, 0.18); display: grid; gap: 0.2rem; }
+.accueil-patient h1 { color: #fff; font-size: 1.4rem; }
+.accueil-patient .petit, .accueil-patient .infos-patient { color: #fff; }
+.accueil-patient .mise-a-jour { margin: 0.35rem 0 0; font-size: 0.8125rem; color: #fff; }
+.resume-patient { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0.75rem; }
+.carte.resume { display: grid; gap: 0.2rem; padding: 0.9rem 1rem; align-content: start; }
+.carte.resume strong { font-size: 1.05rem; }
+.carte.resume.a-payer { border-color: var(--attention); background: var(--attention-pale); }
+.onglets-patient {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface); border-top: 1px solid var(--trait); box-shadow: 0 -4px 16px rgba(19, 41, 75, 0.08);
+  padding: 0.25rem max(0.25rem, env(safe-area-inset-right, 0px)) max(0.25rem, env(safe-area-inset-bottom, 0px)) max(0.25rem, env(safe-area-inset-left, 0px));
+}
+.onglets-patient button {
+  position: relative; flex-direction: column; gap: 0.15rem; min-height: 58px; padding: 0.3rem 0.2rem; border-radius: var(--r-md);
+  background: transparent; color: var(--encre-2); font-size: 0.75rem; font-weight: 600; white-space: normal; line-height: 1.1;
+}
+.onglets-patient button:hover { background: var(--surface-2); }
+.onglets-patient button.actif { color: var(--turquoise); background: var(--turquoise-pale); }
+.onglets-patient .compte {
+  position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--turquoise); color: #fff; font-size: 0.6875rem; line-height: 18px; text-align: center;
+}
+.rdv-patient { display: flex; gap: 1rem; align-items: flex-start; padding: 0.9rem 1rem; }
+.rdv-patient .quand { display: grid; gap: 0.1rem; min-width: 7.5rem; flex: none; }
+.rdv-patient .jour { font-weight: 700; color: var(--encre); }
+.rdv-patient .heure { font-size: 1.35rem; font-weight: 700; color: var(--turquoise); }
+.liste-simple, .lignes-patient { list-style: none; margin: 0; padding: 0; display: grid; }
+.liste-simple li, .lignes-patient li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--trait); font-size: 0.92rem; }
+.liste-simple li:first-child, .lignes-patient li:first-child { border-top: 0; }
+.lignes-patient li > span:first-child { min-width: 0; }
+.lignes-patient .mono { white-space: nowrap; }
+.resultat-patient, .facture-patient { padding: 0.9rem 1rem; }
+.resultat-patient summary, .facture-patient summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; cursor: pointer; list-style: none; min-height: 44px;
+}
+.resultat-patient summary::-webkit-details-marker, .facture-patient summary::-webkit-details-marker { display: none; }
+.resultat-patient summary > .pile, .facture-patient summary > .pile:first-child { min-width: 0; }
+.resultat-patient .tableau { box-shadow: none; }
+.ordonnance-patient { gap: 0.75rem; padding: 0.9rem 1rem; }
+.medicaments-patient { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.6rem; }
+.medicaments-patient li { display: grid; gap: 0.1rem; }
+.medicaments-patient li span { color: var(--encre-2); font-size: 0.92rem; }
+.puce.ord-a_delivrer { background: var(--info-pale); color: var(--info); }
+.puce.ord-delivree { background: var(--succes-pale); color: var(--succes); }
+.puce.ord-partielle, .puce.ord-hors_pharmacie { background: var(--attention-pale); color: var(--attention); }
+.puce.ord-non_delivree { background: var(--surface-2); color: var(--encre-2); }
+.totaux-patient { margin: 0; display: grid; gap: 0.25rem; border-top: 1px solid var(--trait); padding-top: 0.5rem; }
+.totaux-patient > div { display: flex; justify-content: space-between; gap: 0.75rem; }
+.totaux-patient dt { color: var(--encre-2); }
+.totaux-patient dd { margin: 0; }
+.totaux-patient .reste dt, .totaux-patient .reste dd { color: var(--attention); font-weight: 700; }
+.pied-patient { text-align: center; margin: 0.5rem 0 0; }
+@media (min-width: 900px) {
+  /* Sur un grand écran, les onglets restent en haut du contenu. */
+  .espace-patient { padding-bottom: 1.5rem; }
+  .onglets-patient { position: static; max-width: 640px; margin: 0 auto; border: 1px solid var(--trait); border-radius: var(--r-lg); box-shadow: var(--ombre); }
+}
+
+/* Fiche d'accès imprimée */
+.fiche-acces { max-width: 640px; }
+.fiche-acces .identifiants { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; }
+.fiche-acces .identifiants > div { display: grid; gap: 0.2rem; border: 1px solid var(--trait); border-radius: var(--r-md); padding: 0.6rem 0.75rem; }
+.fiche-acces .identifiants .valeur { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.fiche-acces .identifiants .code { border: 2px solid var(--bleu); }
+.fiche-acces .identifiants .code .valeur { font-size: 1.6rem; letter-spacing: 0.1em; }
+.fiche-acces .adresse { display: flex; gap: 1rem; align-items: center; }
+.fiche-acces .adresse > .pile > div { display: grid; gap: 0.1rem; }
+.fiche-acces .lien-fiche { overflow-wrap: anywhere; font-size: 0.95rem; }
+.fiche-acces .consignes { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.92rem; }
+.code-qr { flex: none; }
+@media (max-width: 520px) { .fiche-acces .adresse { flex-direction: column; align-items: flex-start; } }
+.valeurs-patient { list-style: none; margin: 0; padding: 0; display: grid; }
+.valeurs-patient li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--trait); }
+.valeurs-patient li:first-child { border-top: 0; }
+.valeurs-patient .valeur { text-align: right; font-weight: 700; white-space: nowrap; }
+.valeurs-patient .normale { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--encre-2); }
+.valeurs-patient li.hors-norme .valeur, .valeurs-patient li.hors-norme .parametre { color: var(--critique); }
+.valeurs-patient .signe { margin-left: 0.2rem; }

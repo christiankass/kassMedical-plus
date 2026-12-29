@@ -405,37 +405,58 @@
     connexion: 'Connexion…',
     coupe: 'Connexion coupée, reconnexion…',
   };
+  // Classes Tailwind partagées par les blocs de l'écran d'appel.
+  const centre =
+    'absolute inset-0 z-[1] grid place-content-center justify-items-center gap-3 p-6 text-center ' +
+    '[&_h1]:text-[1.5rem] [&_h1]:font-medium [&_h1]:text-blanc max-[620px]:[&_h1]:text-[1.25rem] [&_p]:max-w-[32rem] [&_p]:text-sur-nuit';
+  const rond =
+    'grid min-w-[72px] cursor-pointer justify-items-center gap-[0.3rem] border-0 bg-transparent p-0 text-[0.8rem] text-blanc shadow-none font-[inherit] leading-[inherit] [font-weight:inherit] ' +
+    '[&_.icone]:grid [&_.icone]:size-[60px] [&_.icone]:place-items-center [&_.icone]:rounded-full ' +
+    'focus-visible:[&_.icone]:outline-3 focus-visible:[&_.icone]:outline-offset-2 focus-visible:[&_.icone]:outline-turquoise-clair';
+  const rondNormal = '[&_.icone]:bg-blanc/16 hover:[&_.icone]:bg-blanc/26';
+  const rondCoupe = '[&_.icone]:bg-blanc [&_.icone]:text-nuit';
+  const boutonRappel = 'mt-2 grid cursor-pointer gap-[0.4rem] rounded-full border-0 bg-accent px-[1.4rem] py-[0.7rem] text-blanc [font:inherit]';
+  // Barres de qualité de la connexion : 3 vertes, 2 jaunes ou 1 rouge.
+  function barreSignal(n) {
+    const allumee =
+      (qualite === 'bonne' && 'bg-signal-bon') ||
+      (qualite === 'moyenne' && n <= 2 && 'bg-signal-moyen') ||
+      (qualite === 'faible' && n === 1 && 'bg-signal-faible');
+    return `w-1 rounded-[1px] ${allumee || 'bg-blanc/30'}`;
+  }
 </script>
 
-<main class="appel" class:voix={voixSeule || etat !== 'en-cours'}>
+<main class="fixed inset-0 grid w-auto max-w-none grid-rows-[auto_1fr_auto] content-start gap-0 overflow-hidden bg-nuit p-0 font-texte text-blanc">
   {#if etat === 'erreur'}
-    <div class="centre-appel">
-      <span class="pastille alerte"><Icone nom="video-coupee" taille={32} /></span>
+    <div class={centre}>
+      <span class="grid size-[72px] place-items-center rounded-full border border-critique bg-critique"><Icone nom="video-coupee" taille={32} /></span>
       <h1>Appel impossible</h1>
       <p>{erreur}</p>
     </div>
   {:else}
-    <header class="barre-haut">
-      <div class="pile-haut">
-        <span class="clinique">{infos?.clinique ?? 'kassMedical+'}</span>
+    <header class="z-[2] flex items-center justify-between gap-4 bg-[linear-gradient(180deg,rgba(5,14,28,0.85),rgba(5,14,28,0))] px-4 py-3">
+      <div class="grid gap-[0.1rem]">
+        <span class="text-[0.8rem] tracking-[0.06em] text-turquoise-clair uppercase">{infos?.clinique ?? 'kassMedical+'}</span>
         <strong>Téléconsultation{infos?.autre ? ` avec ${infos.autre}` : ''}</strong>
       </div>
-      <div class="rangee-haut">
+      <div class="flex items-center gap-3">
         {#if etat === 'en-cours'}
-          <span class="qualite q-{qualite}" title="Qualité de la connexion">
-            <span></span><span></span><span></span>
+          <span class="inline-flex h-4 items-end gap-[2px]" title="Qualité de la connexion">
+            <span class="h-[6px] {barreSignal(1)}"></span>
+            <span class="h-[11px] {barreSignal(2)}"></span>
+            <span class="h-4 {barreSignal(3)}"></span>
           </span>
           <span class="mono">{duree(maintenant - debutAppel)}</span>
         {/if}
       </div>
     </header>
 
-    <section class="scene">
+    <section class="relative min-h-0">
       <!-- svelte-ignore a11y_media_has_caption -->
-      <video class="distante" bind:this={videoDistante} autoplay playsinline></video>
+      <video class="absolute inset-0 size-full bg-nuit object-contain {voixSeule || etat !== 'en-cours' ? 'opacity-0' : ''}" bind:this={videoDistante} autoplay playsinline></video>
       {#if voixSeule || etat !== 'en-cours'}
-        <div class="centre-appel">
-          <span class="avatar">{infos?.autre ? initiales(infos.autre) : '…'}</span>
+        <div class={centre}>
+          <span class="grid size-[112px] place-items-center rounded-full bg-accent text-[2.4rem] font-medium text-blanc shadow-[0_0_0_10px_rgba(31,111,214,0.18)]">{infos?.autre ? initiales(infos.autre) : '…'}</span>
           {#if etat === 'attente'}
             <h1>{estMedecin() ? `En attente de ${infos?.autre ?? 'votre patient'}` : 'Le médecin va vous appeler'}</h1>
             <p>
@@ -448,10 +469,10 @@
           {:else if etat === 'termine'}
             <h1>Appel terminé</h1>
             <p>{estMedecin() ? 'Vous pouvez finir la consultation dans kassMedical+.' : 'Merci. Votre ordonnance et les conseils du médecin apparaîtront dans votre espace patient.'}</p>
-            {#if estMedecin()}<button class="rappel" onclick={revenir}>Rappeler {infos?.autre}</button>{/if}
+            {#if estMedecin()}<button class={boutonRappel} onclick={revenir}>Rappeler {infos?.autre}</button>{/if}
           {:else if etat === 'quitte'}
             <h1>Vous avez quitté l'appel</h1>
-            <button class="rappel" onclick={revenir}>Rejoindre à nouveau</button>
+            <button class={boutonRappel} onclick={revenir}>Rejoindre à nouveau</button>
           {:else if etat === 'en-cours'}
             <h1>{infos?.autre}</h1>
             <p>{voixAuto ? 'Voix seule : la connexion est trop faible pour la vidéo.' : 'Voix seule'}</p>
@@ -462,27 +483,27 @@
       {/if}
       {#if !sansCamera && !voixSeule}
         <!-- svelte-ignore a11y_media_has_caption -->
-        <video class="locale" bind:this={videoLocale} autoplay playsinline muted></video>
+        <video class="absolute right-4 bottom-4 z-[2] aspect-video w-[min(30vw,220px)] -scale-x-100 rounded-[12px] border-2 border-blanc/60 bg-nuit-2 object-cover max-[620px]:right-3 max-[620px]:bottom-3 max-[620px]:w-[34vw]" bind:this={videoLocale} autoplay playsinline muted></video>
       {/if}
     </section>
 
-    {#if avis}<p class="avis" role="status">{avis}</p>{/if}
+    {#if avis}<p class="fixed bottom-[9.5rem] left-1/2 z-[3] max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full bg-blanc/95 px-4 py-[0.55rem] text-center text-[0.95rem] text-encre" role="status">{avis}</p>{/if}
 
     {#if etat !== 'termine' && etat !== 'quitte' && etat !== 'preparation'}
-      <nav class="commandes" aria-label="Commandes de l'appel">
-        <button class="rond" class:coupe={microCoupe} onclick={basculerMicro} aria-pressed={microCoupe}
+      <nav class="z-[2] flex justify-center gap-5 bg-[linear-gradient(0deg,rgba(5,14,28,0.9),rgba(5,14,28,0))] px-4 pt-4 pb-6 max-[620px]:gap-3" aria-label="Commandes de l'appel">
+        <button class="{rond} {microCoupe ? rondCoupe : rondNormal}" onclick={basculerMicro} aria-pressed={microCoupe}
           title={microCoupe ? 'Rétablir le micro' : 'Couper le micro'}>
           <Icone nom={microCoupe ? 'micro-coupe' : 'micro'} taille={26} />
           <span>{microCoupe ? 'Micro coupé' : 'Micro'}</span>
         </button>
         {#if !sansCamera}
-          <button class="rond" class:coupe={voixSeule} onclick={basculerVoix} aria-pressed={voixSeule}
+          <button class="{rond} {voixSeule ? rondCoupe : rondNormal}" onclick={basculerVoix} aria-pressed={voixSeule}
             title={voixSeule ? 'Revenir à la vidéo' : 'Passer en voix seule'}>
             <Icone nom={voixSeule ? 'video-coupee' : 'video'} taille={26} />
             <span>{voixSeule ? 'Voix seule' : 'Vidéo'}</span>
           </button>
         {/if}
-        <button class="rond raccrocher" onclick={raccrocher} title={estMedecin() ? "Terminer l'appel" : "Quitter l'appel"}>
+        <button class="{rond} [&_.icone]:bg-raccrocher hover:[&_.icone]:bg-critique" onclick={raccrocher} title={estMedecin() ? "Terminer l'appel" : "Quitter l'appel"}>
           <Icone nom="raccrocher" taille={26} />
           <span>{estMedecin() ? 'Terminer' : 'Quitter'}</span>
         </button>
@@ -490,66 +511,3 @@
     {/if}
   {/if}
 </main>
-
-<style>
-  .appel {
-    position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; gap: 0; background: #0b1a2e; color: #fff;
-    font-family: var(--f-texte); overflow: hidden; padding: 0; max-width: none; width: auto;
-  }
-  .barre-haut { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; z-index: 2;
-    background: linear-gradient(180deg, rgba(5, 14, 28, 0.85), rgba(5, 14, 28, 0)); }
-  .pile-haut { display: grid; gap: 0.1rem; }
-  .clinique { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: #9fd8e2; }
-  .rangee-haut { display: flex; align-items: center; gap: 0.75rem; }
-  .scene { position: relative; min-height: 0; }
-  .distante { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #0b1a2e; }
-  .voix .distante { opacity: 0; }
-  .locale {
-    position: absolute; right: 1rem; bottom: 1rem; width: min(30vw, 220px); aspect-ratio: 16 / 9; object-fit: cover;
-    border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.6); background: #12263f; transform: scaleX(-1); z-index: 2;
-  }
-  .centre-appel {
-    position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.75rem; padding: 1.5rem;
-    text-align: center; z-index: 1;
-  }
-  .centre-appel h1 { color: #fff; font-size: 1.5rem; font-weight: 500; }
-  .centre-appel p { color: #d5e3ee; max-width: 32rem; }
-  .avatar {
-    display: grid; place-items: center; width: 112px; height: 112px; border-radius: 999px; font-size: 2.4rem; font-weight: 500;
-    background: #1f6fd6; color: #fff; box-shadow: 0 0 0 10px rgba(31, 111, 214, 0.18);
-  }
-  .attente .avatar, .appel:not(.voix) .avatar { animation: none; }
-  .pastille { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 999px; background: #b42318; }
-  .commandes { display: flex; justify-content: center; gap: 1.25rem; padding: 1rem 1rem 1.5rem; z-index: 2;
-    background: linear-gradient(0deg, rgba(5, 14, 28, 0.9), rgba(5, 14, 28, 0)); }
-  .rond {
-    display: grid; justify-items: center; gap: 0.3rem; min-width: 72px; padding: 0; background: none; border: 0; color: #fff;
-    font: inherit; font-size: 0.8rem; cursor: pointer; box-shadow: none;
-  }
-  .rond :global(.icone) {
-    display: grid; place-items: center; width: 60px; height: 60px; border-radius: 999px; background: rgba(255, 255, 255, 0.16);
-  }
-  .rond:hover :global(.icone) { background: rgba(255, 255, 255, 0.26); }
-  .rond.coupe :global(.icone) { background: #fff; color: #0b1a2e; }
-  .raccrocher :global(.icone) { background: #d92d20; }
-  .raccrocher:hover :global(.icone) { background: #b42318; }
-  .rond:focus-visible :global(.icone) { outline: 3px solid #9fd8e2; outline-offset: 2px; }
-  .rappel { margin-top: 0.5rem; background: #1f6fd6; color: #fff; border: 0; border-radius: 999px; padding: 0.7rem 1.4rem; font: inherit; cursor: pointer; }
-  .avis {
-    position: fixed; left: 50%; bottom: 9.5rem; transform: translateX(-50%); max-width: calc(100% - 2rem); z-index: 3;
-    background: rgba(255, 255, 255, 0.95); color: #0d2142; padding: 0.55rem 1rem; border-radius: 999px; font-size: 0.95rem; text-align: center;
-  }
-  .qualite { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
-  .qualite span { width: 4px; background: rgba(255, 255, 255, 0.3); border-radius: 1px; }
-  .qualite span:nth-child(1) { height: 6px; }
-  .qualite span:nth-child(2) { height: 11px; }
-  .qualite span:nth-child(3) { height: 16px; }
-  .q-bonne span { background: #4ade80; }
-  .q-moyenne span:nth-child(-n + 2) { background: #facc15; }
-  .q-faible span:nth-child(1) { background: #f87171; }
-  @media (max-width: 620px) {
-    .locale { width: 34vw; right: 0.75rem; bottom: 0.75rem; }
-    .commandes { gap: 0.75rem; }
-    .centre-appel h1 { font-size: 1.25rem; }
-  }
-</style>

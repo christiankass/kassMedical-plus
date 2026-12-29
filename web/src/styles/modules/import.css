@@ -1,0 +1,20 @@
+/* ---------- Import Excel (étape 10) ---------- */
+.choix-import { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0.75rem; max-width: 40rem; }
+.choix-import .compteur { cursor: pointer; }
+.etapes-import { display: grid; gap: 1.25rem; }
+.etape-import { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.9rem; align-items: start; }
+.etape-import + .etape-import { border-top: 1px solid var(--trait); padding-top: 1.25rem; }
+.numero-etape { width: 2rem; height: 2rem; border-radius: 50%; background: var(--bleu-pale); color: var(--bleu); display: grid; place-items: center; font: 700 0.95rem var(--f-donnee); }
+.etape-import details summary { cursor: pointer; color: var(--bleu); font-weight: 600; font-size: 0.95rem; }
+.etape-import details[open] summary { margin-bottom: 0.5rem; }
+.import h3, .import h4 { margin: 0; }
+.compteur.resume-ok .chiffre { color: var(--succes); }
+.compteur.resume-doublon .chiffre { color: var(--attention); }
+.compteur.resume-erreur .chiffre { color: var(--critique); }
+.compteur:disabled { opacity: 1; cursor: default; }
+.compteur:disabled .chiffre { color: var(--encre-2); }
+.puce.remarque-erreur { background: var(--critique-pale); color: var(--critique); }
+.puce.remarque-doublon { background: var(--attention-pale); color: var(--attention); }
+.puce.remarque-avertissement { background: var(--info-pale); color: var(--info); }
+.import, .etape-import > .pile { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.choix-import .compteur { white-space: normal; }

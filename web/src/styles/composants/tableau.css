@@ -1,0 +1,13 @@
+/* Tableaux */
+.tableau { background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); overflow-x: auto; box-shadow: var(--ombre); }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--turquoise); font-weight: 700; padding: 0.7rem 0.9rem; background: var(--surface-2); white-space: nowrap; }
+td { padding: 0.6rem 0.9rem; border-top: 1px solid var(--trait); vertical-align: middle; }
+td.nombre, th.nombre { text-align: right; white-space: nowrap; }
+td.nombre { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
+/* Le mono paraît plus gros que le texte : on le ramène à la même taille visuelle dans les tableaux. */
+td.nombre, td.mono, td .mono { font-size: 0.85rem; }
+tr.inactive td { color: var(--encre-2); }
+tr.refus td { color: var(--critique); }
+td.actions { text-align: right; white-space: nowrap; }
+.vide { padding: 1.25rem; color: var(--encre-2); text-align: center; }

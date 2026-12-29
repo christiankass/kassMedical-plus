@@ -1,0 +1,59 @@
+/* ---------- Suivi du séjour (étape 13) ---------- */
+.texte-libre { white-space: pre-line; }
+.vide-carte { display: grid; gap: 0.3rem; }
+.navigation-jour strong { min-width: 14rem; text-align: center; }
+.pastille-retard { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-left: 0.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--critique); color: #fff; font-size: 0.75rem; font-weight: 700; }
+.texte-retard { color: var(--critique); }
+
+.ligne-traitement { display: grid; gap: 0.8rem; }
+.ligne-traitement.arretee { opacity: 0.75; }
+.ligne-traitement h3 { font-size: 1.05rem; }
+.ligne-traitement .dose { font-weight: 400; color: var(--encre-2); }
+.prises { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.prise { display: grid; justify-content: center; justify-items: center; gap: 0.05rem; min-width: 7.5rem; max-width: 14rem; min-height: 0; padding: 0.45rem 0.7rem; text-align: center; font-weight: 400; color: var(--encre); background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-md); }
+.prise:hover:not(:disabled) { background: var(--surface); border-color: var(--bleu-medical); }
+.prise:disabled { cursor: default; opacity: 1; }
+.prise[aria-pressed='true'] { border-color: var(--bleu); box-shadow: inset 0 0 0 1px var(--bleu); }
+.prise .heure-prise { font-size: 1.05rem; font-weight: 700; }
+.prise .etat-prise { font-size: 0.8rem; font-weight: 600; color: var(--encre-2); }
+.prise .note-prise { font-size: 0.8rem; color: var(--encre-2); overflow-wrap: anywhere; }
+.prise.prise-administre { background: var(--succes-pale); border-color: #b9dfc5; }
+.prise.prise-administre .etat-prise { color: var(--succes); }
+.prise.prise-refuse { background: var(--critique-pale); border-color: #f0c2bc; }
+.prise.prise-refuse .etat-prise { color: var(--critique); }
+.prise.prise-reporte { background: var(--attention-pale); border-color: #ecd3a6; }
+.prise.prise-reporte .etat-prise { color: var(--attention); }
+.prise.retard { border-color: var(--critique); box-shadow: inset 3px 0 0 var(--critique); }
+.prise.retard .etat-prise { color: var(--critique); }
+.noter-prise { padding: 0.9rem; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--trait); }
+.choix-statut { background: var(--surface); color: var(--encre); border: 1px solid var(--trait); }
+.choix-statut:hover { background: var(--surface-2); }
+.choix-statut[aria-checked='true'].statut-administre { background: var(--succes); border-color: var(--succes); color: #fff; }
+.choix-statut[aria-checked='true'].statut-refuse { background: var(--critique); border-color: var(--critique); color: #fff; }
+.choix-statut[aria-checked='true'].statut-reporte { background: var(--attention); border-color: var(--attention); color: #fff; }
+.arretes summary { cursor: pointer; color: var(--encre-2); font-weight: 600; }
+.arretes ul { margin: 0.5rem 0 0; padding-left: 1.2rem; color: var(--encre-2); }
+
+.fil-soins { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.fil-soins li { display: grid; gap: 0.4rem; padding: 0.9rem 1.1rem; }
+.constantes-fil { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; }
+.constantes-fil .anomalie { color: var(--critique); font-weight: 700; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.texte-long { min-height: 12rem; line-height: 1.55; }
+.enregistrer-modele { flex: 1 1 30rem; justify-content: flex-end; flex-wrap: nowrap; }
+.enregistrer-modele label { white-space: nowrap; }
+.enregistrer-modele input { flex: 1 1 12rem; width: auto; min-width: 0; }
+.enregistrer-modele button { white-space: nowrap; }
+.detail-cr { display: grid; gap: 0.8rem; margin: 0; }
+.detail-cr dd { margin: 0.2rem 0 0; }
+@media (max-width: 640px) {
+  .navigation-jour strong { min-width: 0; }
+  .enregistrer-modele { flex-wrap: wrap; justify-content: flex-start; }
+  .enregistrer-modele input { width: 100%; }
+  .prise { min-width: calc(50% - 0.25rem); }
+}
+
+/* Impression du compte rendu opératoire */
+.impression .texte-libre { line-height: 1.55; }
+.impression .bloc-cr { display: grid; gap: 0.25rem; break-inside: avoid; }

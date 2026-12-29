@@ -95,7 +95,7 @@
         qu'à leur dernière copie reçue par le serveur en ligne.
       </p>
       <div class="tableau">
-        <table class="groupe">
+        <table class="[&_td:first-child]:whitespace-nowrap [&_tfoot_:is(th,td)]:border-t-2 [&_tfoot_:is(th,td)]:border-trait [&_tfoot_:is(th,td)]:font-medium">
           <thead>
             <tr>
               <th>Site</th>
@@ -110,10 +110,10 @@
           <tbody>
             {#each groupe.sites as s (s.code)}
               {@const c = s.chiffres}
-              <tr class:ici={s.ici}>
+              <tr class={s.ici ? '[&>td]:bg-surface' : ''}>
                 <td>
                   {s.nom}{#if s.marque}&nbsp;<span class="puce mono">{s.marque}</span>{/if}
-                  <span class="petit date-copie">{s.ici ? 'Ce site, chiffres du moment' : s.copieDu ? `Copie du ${copieDu(s)}` : 'Aucune copie reçue'}</span>
+                  <span class="petit block">{s.ici ? 'Ce site, chiffres du moment' : s.copieDu ? `Copie du ${copieDu(s)}` : 'Aucune copie reçue'}</span>
                 </td>
                 {#if c}
                   <td class="nombre mono">{nombre.format(c.consultations)}</td>
@@ -319,11 +319,3 @@
 {:else if !erreur}
   <p>Chargement…</p>
 {/if}
-
-<style>
-  .groupe tr.ici td { background: var(--surface, #f5f8fa); }
-  .groupe tfoot th,
-  .groupe tfoot td { border-top: 2px solid var(--trait, #cbd8e0); font-weight: 500; }
-  .groupe td:first-child { white-space: nowrap; }
-  .date-copie { display: block; }
-</style>

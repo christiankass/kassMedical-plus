@@ -6,7 +6,7 @@ import '@fontsource/ubuntu/latin-500.css';
 import '@fontsource/ubuntu/latin-700.css';
 import '@fontsource/ubuntu-mono/latin-400.css';
 import '@fontsource/ubuntu-mono/latin-700.css';
-import './app.css';
+import './styles/index.css';
 import App from './App.svelte';
 
 mount(App, { target: document.getElementById('app') });

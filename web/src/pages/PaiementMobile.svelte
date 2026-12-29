@@ -1,6 +1,9 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import { api, dateHeure } from '../lib/api.js';
+  import Puce from '../lib/ui/Puce.svelte';
+  import { tonPaiement } from '../lib/ui/tons.js';
+  import Encadre from '../lib/ui/Encadre.svelte';
 
   // Paramètres > Paiement mobile (V2, étape 1) : le compte marchand de la
   // clinique chez pawaPay, puis un paiement d'essai pour vérifier que
@@ -150,7 +153,7 @@
 {#if erreur}
   <p class="alerte">{erreur}</p>
 {:else if donnees}
-  <div class="paiement">
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,27rem),1fr))] items-start gap-4">
     <form class="carte pile" onsubmit={enregistrer}>
       <h2>Compte de paiement de la clinique</h2>
       <p class="petit">
@@ -258,27 +261,27 @@
         </form>
 
         {#if enCours}
-          <div class="pile suivi" style="gap:0.3rem" role="status">
-            <span class="puce st-{enCours.statut}">{libelles[enCours.statut]}</span>
-            <p style="margin:0">
+          <Encadre role="status">
+            <Puce ton={tonPaiement[enCours.statut]} class="self-start">{libelles[enCours.statut]}</Puce>
+            <p class="m-0">
               {enCours.montant} {enCours.monnaie} depuis le {tel(enCours.telephone)} ({enCours.nomOperateur})
             </p>
             {#if enCours.statut === 'en_attente'}
-              <p class="petit" style="margin:0">Validez la demande sur le téléphone. Cette page se met à jour toute seule.</p>
+              <p class="petit m-0">Validez la demande sur le téléphone. Cette page se met à jour toute seule.</p>
             {:else if enCours.statut === 'paye'}
-              <p class="petit" style="margin:0">L'argent est sur le compte de la clinique{enCours.refOperateur ? ` (référence ${enCours.refOperateur})` : ''}.</p>
+              <p class="petit m-0">L'argent est sur le compte de la clinique{enCours.refOperateur ? ` (référence ${enCours.refOperateur})` : ''}.</p>
             {:else if enCours.statut === 'echoue'}
-              <p class="petit" style="margin:0">{enCours.motif || "Le paiement n'a pas abouti."}</p>
+              <p class="petit m-0">{enCours.motif || "Le paiement n'a pas abouti."}</p>
             {:else}
-              <p class="petit" style="margin:0">Pas de réponse après 5 minutes. Vérifiez sur le tableau de bord pawaPay avant de considérer le paiement comme reçu.</p>
+              <p class="petit m-0">Pas de réponse après 5 minutes. Vérifiez sur le tableau de bord pawaPay avant de considérer le paiement comme reçu.</p>
             {/if}
-          </div>
+          </Encadre>
         {/if}
 
         {#if donnees.essais.length}
           <h3 style="margin:0.6rem 0 0">Derniers essais</h3>
           <div class="tableau">
-            <table>
+            <table class="[&_td]:whitespace-nowrap">
               <thead><tr><th>Date</th><th>Téléphone</th><th>Montant</th><th>État</th><th></th></tr></thead>
               <tbody>
                 {#each donnees.essais as p (p.id)}
@@ -286,7 +289,7 @@
                     <td>{dateHeure(p.creeLe)}</td>
                     <td>{tel(p.telephone)}</td>
                     <td>{p.montant} {p.monnaie}</td>
-                    <td><span class="puce st-{p.statut}">{libelles[p.statut]}</span></td>
+                    <td><Puce ton={tonPaiement[p.statut]} class="self-start">{libelles[p.statut]}</Puce></td>
                     <td>{#if p.statut === 'a_verifier'}<button type="button" class="secondaire petit-bouton" onclick={() => reverifier(p)}>Redemander</button>{/if}</td>
                   </tr>
                 {/each}
@@ -314,14 +317,3 @@
     {/if}
   </div>
 {/if}
-
-<style>
-  .puce.st-en_attente { background: var(--info-pale); color: var(--info); }
-  .puce.st-paye { background: var(--succes-pale); color: var(--succes); }
-  .puce.st-echoue { background: var(--critique-pale); color: var(--critique); }
-  .puce.st-a_verifier { background: var(--attention-pale); color: var(--attention); }
-  .paiement { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1rem; align-items: start; }
-  .puce { align-self: flex-start; }
-  td { white-space: nowrap; }
-  .suivi { padding: 0.75rem; border: 1px solid var(--trait); border-radius: 10px; }
-</style>

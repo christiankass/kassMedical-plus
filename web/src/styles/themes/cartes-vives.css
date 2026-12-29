@@ -1,0 +1,34 @@
+/* ---------- Cartes de couleur vive (choix de christian, 24/10/2026) ----------
+   Chaque carte de chiffres et chaque tuile de module a sa propre couleur.
+   La couleur suit ce que la carte montre : « Consultations » a la même
+   couleur partout. Texte blanc ; les longues pages restent claires. */
+:root {
+  --vif-patients: #006ef6;
+  --vif-rendez-vous: #884dff;
+  --vif-consultations: #008191;
+  --vif-laboratoire: #4b63ff;
+  --vif-hospitalisation: #c05500;
+  --vif-pharmacie: #008830;
+  --vif-caisse: #00856a;
+  --vif-statistiques: #e60068;
+  --vif-parametres: #4278af;
+  --vif-journal: #a26900;
+  --vif-stock: #e90f00;
+}
+/* Couleurs pleines et nettes (24/10/2026) : pas de dégradé ni d'ombre floue. */
+.vif { border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(19, 41, 75, 0.2); }
+.vif .titre, .vif .chiffre, .vif .chiffre small, .vif .petit, .vif h3, .vif p { color: #fff; }
+.vif .petit, .vif p, .vif .chiffre small { opacity: 1; }
+.compteur.vif:hover, .tuile.vif:hover { border-color: transparent; filter: brightness(1.07); }
+.tuile.vif .pastille { color: #fff; }
+.vif.vif-patients { background: var(--vif-patients); }
+.vif.vif-rendez-vous { background: var(--vif-rendez-vous); }
+.vif.vif-consultations { background: var(--vif-consultations); }
+.vif.vif-laboratoire { background: var(--vif-laboratoire); }
+.vif.vif-hospitalisation, .vif.vif-lits { background: var(--vif-hospitalisation); }
+.vif.vif-pharmacie { background: var(--vif-pharmacie); }
+.vif.vif-caisse, .vif.vif-encaisse { background: var(--vif-caisse); }
+.vif.vif-statistiques { background: var(--vif-statistiques); }
+.vif.vif-parametres { background: var(--vif-parametres); }
+.vif.vif-journal { background: var(--vif-journal); }
+.vif.vif-stock { background: var(--vif-stock); }

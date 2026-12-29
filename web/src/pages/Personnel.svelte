@@ -153,7 +153,7 @@
   </div>
 
   {#if duGroupe.length}
-    <div class="pile groupe-personnel">
+    <div class="pile mt-4">
       <h3>Personnel des autres sites du groupe</h3>
       <p class="petit">
         Une personne qui travaille aussi ici garde son compte : même identifiant, même mot de passe. Choisissez son rôle
@@ -188,7 +188,3 @@
     </div>
   {/if}
 </section>
-
-<style>
-  .groupe-personnel { margin-top: 1rem; }
-</style>

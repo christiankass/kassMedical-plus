@@ -1,0 +1,11 @@
+/* Petites classes de texte et de mise en page, utilisées partout. */
+/* Chiffres et codes alignés (aussi dans les champs : passe avant `input`). */
+.mono { font-family: var(--f-donnee); font-variant-numeric: tabular-nums; }
+.etiquette { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--encre-2); }
+.sous-titre { color: var(--encre-2); }
+.petit { font-size: 0.875rem; color: var(--encre-2); }
+.centre { text-align: center; margin-top: 20vh; color: var(--encre-2); }
+.pile { display: grid; gap: 1rem; align-content: start; }
+.rangee { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.entete { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.entete .pile { gap: 0.25rem; }

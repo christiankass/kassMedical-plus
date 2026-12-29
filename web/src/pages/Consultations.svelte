@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { api, age, heure, depuis, dateHeure } from '../lib/api.js';
   import ChoixPatient from '../lib/ChoixPatient.svelte';
-  import Icone from '../lib/Icone.svelte';
+  import PastilleIcone from '../lib/ui/PastilleIcone.svelte';
 
   // Accueil du module « Consultations » : les patients qui attendent ce
   // médecin, ses consultations du jour et les avis que ses confrères lui
@@ -145,11 +145,11 @@
   {#if teleconsultations.length}
     <section class="pile" style="gap:0.6rem">
       <h2>Téléconsultations du jour <span class="compte">{teleconsultations.length}</span></h2>
-      <div class="grille-tele">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
         {#each teleconsultations as r (r.id)}
           <article class="carte ticket tele" class:en-cours={r.statut === 'arrive'}>
             <div class="ticket-tete">
-              <span class="pastille-tele"><Icone nom="video" taille={20} /></span>
+              <PastilleIcone nom="video" taille="l" />
               <div class="pile" style="gap:0">
                 <strong>{r.patient.nomComplet}</strong>
                 <span class="petit">{r.patient.sexe}, {age(r.patient.age)}{r.motif ? ` · ${r.motif}` : ''}</span>
@@ -269,11 +269,3 @@
   </div>
   {/if}
 {/if}
-
-<style>
-  .grille-tele { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.75rem; }
-  .pastille-tele {
-    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px;
-    border-radius: 999px; background: color-mix(in srgb, var(--accent, #1f6fd6) 12%, transparent); color: var(--accent, #1f6fd6);
-  }
-</style>

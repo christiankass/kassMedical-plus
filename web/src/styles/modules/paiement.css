@@ -1,0 +1,12 @@
+/* Mobile Money à la caisse (V2) */
+.puce.mob-en_attente { background: var(--info-pale); color: var(--info); }
+.puce.mob-paye { background: var(--succes-pale); color: var(--succes); }
+.puce.mob-echoue { background: var(--critique-pale); color: var(--critique); }
+.puce.mob-a_verifier { background: var(--attention-pale); color: var(--attention); }
+.puce.mob-nouvelle { background: var(--info-pale); color: var(--info); }
+.puce.mob-refusee { background: var(--critique-pale); color: var(--critique); }
+/* Paiement depuis l'espace patient (V2, étape 3) */
+.suivi-paiement { gap: 0.35rem; padding: 0.75rem; border: 1px solid var(--trait); border-radius: 10px; }
+.suivi-paiement .puce { justify-self: start; align-self: start; }
+.payer-patient { gap: 0.6rem; padding: 0.75rem; border: 1px solid var(--trait); border-radius: 10px; }
+.mobile-suivi .puce { align-self: flex-start; justify-self: start; width: max-content; }

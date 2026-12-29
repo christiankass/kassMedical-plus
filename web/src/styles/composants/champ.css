@@ -1,0 +1,30 @@
+/* Champs */
+/* Un champ = libellé, puis la case, puis une aide éventuelle. align-content: start
+   empêche la case de s'étirer quand un voisin de la même ligne a une aide plus longue. */
+.champ { display: grid; gap: 0.35rem; align-content: start; font-size: 0.875rem; font-weight: 600; }
+.champ .aide { font-weight: 400; color: var(--encre-2); font-size: 0.8125rem; line-height: 1.4; }
+input, select, textarea {
+  font: 1rem var(--f-texte);
+  color: var(--encre);
+  background: var(--surface);
+  border: 1px solid var(--trait);
+  border-radius: var(--r-md);
+  height: 42px;
+  padding: 0 0.75rem;
+  width: 100%;
+}
+textarea { height: auto; min-height: 84px; padding: 0.55rem 0.75rem; line-height: 1.45; resize: vertical; }
+select { padding-right: 0.5rem; }
+input[type='file'] { padding: 0 0.4rem 0 0; display: flex; align-items: center; font-size: 0.875rem; color: var(--encre-2); cursor: pointer; }
+input[type='file']::file-selector-button {
+  font: 600 0.875rem var(--f-texte); height: 100%; margin-right: 0.75rem; padding: 0 0.9rem; border: 0;
+  border-right: 1px solid var(--trait); border-radius: var(--r-md) 0 0 var(--r-md); background: var(--surface-2); color: var(--bleu); cursor: pointer;
+}
+input[type='file']:hover::file-selector-button { background: var(--bleu-pale); }
+input:focus, select:focus, textarea:focus { border-color: var(--bleu-medical); box-shadow: 0 0 0 3px var(--bleu-pale); outline: none; }
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--bleu); }
+.case { display: flex; gap: 0.5rem; align-items: center; font-weight: 600; font-size: 0.875rem; min-height: 42px; }
+/* auto-fill (et non auto-fit) : toutes les lignes d'un formulaire gardent les mêmes colonnes. */
+.grille-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 1rem 1.1rem; align-items: start; }
+.grille-champs .large { grid-column: 1 / -1; }
+.actions-formulaire { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding-top: 0.25rem; }

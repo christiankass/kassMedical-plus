@@ -5,6 +5,7 @@
   import RedactionOrdonnance from '../lib/RedactionOrdonnance.svelte';
   import ResultatsExamen from '../lib/ResultatsExamen.svelte';
   import Icone from '../lib/Icone.svelte';
+  import PastilleIcone from '../lib/ui/PastilleIcone.svelte';
 
   // Une consultation, de l'ouverture à la clôture. Les textes
   // s'enregistrent tout seuls quand le médecin s'arrête d'écrire.
@@ -274,9 +275,9 @@
 
   {#if d.teleconsultation}
     {@const t = d.teleconsultation}
-    <div class="carte bandeau-appel">
-      <span class="pastille-appel"><Icone nom="video" taille={24} /></span>
-      <div class="pile" style="gap:0.1rem">
+    <div class="carte flex flex-wrap items-center gap-[0.9rem]">
+      <PastilleIcone nom="video" taille="xl" icone={24} />
+      <div class="pile flex-[1_1_18rem] gap-[0.1rem]">
         <strong>Téléconsultation de {heure(t.debut)}</strong>
         <span class="petit">
           {#if t.paiement && !t.paiement.paye}
@@ -289,7 +290,7 @@
         </span>
       </div>
       {#if c.statut === 'ouverte' && d.auteur}
-        <button onclick={ouvrirAppel} disabled={ouvertureAppel}>
+        <button class="gap-[0.45rem]" onclick={ouvrirAppel} disabled={ouvertureAppel}>
           <Icone nom="video" taille={18} />{ouvertureAppel ? 'Préparation…' : "Ouvrir l'appel vidéo"}
         </button>
       {/if}
@@ -548,12 +549,3 @@
   </div>
 
 {/if}
-<style>
-  .bandeau-appel { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; }
-  .bandeau-appel .pile { flex: 1 1 18rem; }
-  .bandeau-appel button { display: inline-flex; align-items: center; gap: 0.45rem; }
-  .pastille-appel {
-    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px;
-    background: color-mix(in srgb, var(--accent, #1f6fd6) 12%, transparent); color: var(--accent, #1f6fd6);
-  }
-</style>

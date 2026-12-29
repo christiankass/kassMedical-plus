@@ -1,0 +1,41 @@
+/* ---------- Tableau de bord du directeur (étape 15) ---------- */
+.barre-mois { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.barre-mois .mois { min-width: 11rem; text-align: center; text-transform: capitalize; font-weight: 700; color: var(--encre); }
+.barre-mois .fleche { font-size: 1.3rem; min-width: 2.5rem; }
+.stat-section { gap: 0.75rem; }
+.stat-section > h2, .carte > h2 { font-weight: 700; color: var(--encre); }
+.compteur .chiffre small { font-size: 1.1rem; color: var(--encre-2); font-weight: 500; }
+.compteur .chiffre.montant-stat { font-size: 1.45rem; }
+.deux-graphes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 1rem; align-items: start; }
+.graphe { gap: 0.5rem; }
+.barres-jour { margin: 0; }
+.barres-jour .zone { position: relative; }
+.barres-jour svg { display: block; width: 100%; height: auto; overflow: visible; }
+.barres-jour .grille { stroke: var(--trait-carte); stroke-width: 1; }
+.barres-jour .base { stroke: var(--encre-2); stroke-width: 1; }
+.barres-jour .axe { font: 15px var(--f-donnee); fill: var(--encre-2); }
+.barres-jour .barre { fill: var(--bleu-medical); pointer-events: none; }
+.barres-jour .barre.active { fill: var(--bleu-fort); }
+.barres-jour .cible { fill: transparent; }
+.barres-jour .bulle { position: absolute; top: -0.25rem; transform: translateX(-50%); display: grid; gap: 0.1rem; padding: 0.35rem 0.6rem; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-sm); box-shadow: var(--ombre); font-size: 0.8125rem; white-space: nowrap; pointer-events: none; }
+.barres-jour .bulle strong { font-family: var(--f-donnee); font-size: 0.95rem; }
+.classement { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.classement li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 0.75rem; }
+.classement .libelle { min-width: 0; overflow-wrap: anywhere; }
+.classement .code-cim { margin-right: 0.45rem; font-size: 0.85rem; }
+.classement .jauge { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.classement .jauge span { display: block; height: 100%; min-width: 4px; background: var(--turquoise); border-radius: 999px; }
+.classement .nombre { text-align: right; font-weight: 600; white-space: nowrap; }
+.totaux-stat { margin: 0; display: grid; gap: 0; }
+.totaux-stat div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--trait-carte); }
+.totaux-stat div:first-child { border-top: 0; }
+.totaux-stat dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.totaux-stat .reste dd { color: var(--attention); }
+.puce.etat-rupture { background: var(--critique-pale); color: var(--critique); }
+.puce.etat-bas { background: var(--attention-pale); color: var(--attention); }
+.chiffres-jour { display: grid; gap: 0.6rem; }
+.chiffres-jour .entete-chiffres { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .classement li { grid-template-columns: minmax(0, 1fr) auto; }
+  .classement .jauge { grid-column: 1 / -1; grid-row: 2; }
+}

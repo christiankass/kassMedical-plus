@@ -1,0 +1,6 @@
+/* Téléconsultation dans l'espace patient : le bouton passe sous le rendez-vous. */
+.rdv-patient:has(.appel-patient) { flex-wrap: wrap; }
+.appel-patient { flex-basis: 100%; display: grid; gap: 0.4rem; justify-items: start; }
+.appel-patient .rejoindre { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; padding: 0.75rem 1.4rem; }
+.compte-rendu-tele { display: grid; gap: 0.6rem; }
+.compte-rendu-tele .texte-libre { white-space: pre-line; }

@@ -1,0 +1,67 @@
+/* Jetons du système de design kassMedical+ (voir docs/DESIGN.md).
+   C'est la SEULE source des couleurs, polices, arrondis et ombres :
+   les classes de composants les lisent avec var(--…), et Tailwind les
+   expose en classes (bg-surface, text-encre, rounded-md…) dans
+   ../tailwind.css. Clair uniquement ; les couleurs d'état ont le même
+   sens dans tous les modules. */
+:root {
+  /* Fonds gris-bleu et cartes blanc cassé : moins éblouissant que le
+     blanc pur (choix de christian, 23/10/2026 ; ne pas revenir au blanc). */
+  --fond: #e3ebf0;
+  --surface: #f5f8fa;
+  --surface-2: #e8eff3;
+  --trait: #cbd8e0;
+  /* Style clair (28/10/2026) : les cartes ont la couleur des surfaces. */
+  --carte: var(--surface);
+  --trait-carte: var(--trait);
+  /* Textes foncés et nets (christian les trouvait flous, 24/10/2026). */
+  --encre: #0d2142;
+  --encre-2: #33475d;
+  --bleu: #1b4f9c;
+  --bleu-fort: #143d7c;
+  --bleu-pale: #e5eef9;
+  --sur-bleu: #ffffff;
+  /* Une seule couleur d'accent bleue pour les boutons, onglets et
+     graphiques (contraste blanc 4,9:1, style clair du 28/10/2026). */
+  --accent: #1f6fd6;
+  --accent-fort: #1a5cb4;
+  --bleu-medical: var(--accent);
+  /* Le turquoise reste pour le menu et les statuts. */
+  --turquoise: #0b7f8c;
+  --turquoise-vif: #18b3c3;
+  --turquoise-pale: #dcf4f6;
+  /* Fond des boutons principaux et du bandeau d'accueil : uni depuis le
+     style clair (les noms « dégradé » sont restés). */
+  --degrade: var(--accent);
+  --degrade-fort: var(--accent-fort);
+  /* Menu latéral turquoise. */
+  --menu: linear-gradient(180deg, #0d8496 0%, #0a6880 100%);
+  --ombre: 0 1px 2px rgba(19, 41, 75, 0.05), 0 6px 18px rgba(19, 41, 75, 0.06);
+  --succes: #1e7f3e;
+  --succes-pale: #e0f2e6;
+  --attention: #9a5b00;
+  --attention-pale: #fbefd9;
+  --critique: #b42318;
+  --critique-pale: #fbe4e1;
+  --info: #1b67a3;
+  --info-pale: #e2effa;
+
+  /* Écran d'appel vidéo (téléconsultation) : fond nuit, textes clairs. */
+  --nuit: #0b1a2e;
+  --nuit-2: #12263f;
+  --sur-nuit: #d5e3ee;
+  --turquoise-clair: #9fd8e2;
+  --raccrocher: #d92d20;
+  --signal-bon: #4ade80;
+  --signal-moyen: #facc15;
+  --signal-faible: #f87171;
+
+  --f-titre: 'Ubuntu', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --f-texte: 'Ubuntu', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --f-donnee: 'Ubuntu Mono', Consolas, 'Courier New', monospace;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 18px;
+}
